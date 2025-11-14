@@ -1,0 +1,104 @@
+import { useMemo, useState } from 'react';
+import BookCard from '../components/cards/BookCard';
+import FilterPanel from '../components/filters/FilterPanel';
+import { apiClient } from '../services/ApiClient';
+import { useAsyncData } from '../hooks/useAsyncData';
+
+const defaultFilters = {
+  categories: [] as string[],
+  priceRange: [0, 500000] as [number, number],
+  publishers: [] as string[],
+  minRating: 0,
+  query: '',
+};
+
+const sortOptions = [
+  { label: 'Popularity', value: 'popularity' },
+  { label: 'Newest', value: 'newest' },
+  { label: 'Price: Low to High', value: 'price_asc' },
+  { label: 'Price: High to Low', value: 'price_desc' },
+];
+
+const CategoriesPage = () => {
+  const [filters, setFilters] = useState(defaultFilters);
+  const [sort, setSort] = useState(sortOptions[0].value);
+  const [page, setPage] = useState(1);
+
+  const categoriesState = useAsyncData(() => apiClient.getCategories(), []);
+  const booksState = useAsyncData(
+    () =>
+      apiClient.getBooks({
+        categories: filters.categories,
+        publisher: filters.publishers[0],
+        minPrice: filters.priceRange[0],
+        maxPrice: filters.priceRange[1],
+        minRating: filters.minRating || undefined,
+        search: filters.query || undefined,
+        sort,
+        page,
+        pageSize: 12,
+      }),
+    [filters, sort, page]
+  );
+
+  const publisherOptions = useMemo(() => {
+    if (!booksState.data) return [];
+    const set = new Set<string>();
+    booksState.data.items.forEach((book) => {
+      if (book.publisher) set.add(book.publisher);
+    });
+    return Array.from(set);
+  }, [booksState.data]);
+
+  if (booksState.loading || !booksState.data) return <p>Loading books...</p>;
+  if (booksState.error) return <p>{booksState.error}</p>;
+
+  const totalPages = Math.max(1, Math.ceil(booksState.data.total / booksState.data.pageSize));
+
+  return (
+    <div style={{ display: 'flex', gap: 40 }}>
+      <FilterPanel
+        filters={filters}
+        availableCategories={(categoriesState.data ?? []).map((cat) => cat.name)}
+        availablePublishers={publisherOptions}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+      />
+      <section style={{ flex: 1 }}>
+        <div className="section-header">
+          <div>
+            <h2>All Books ({booksState.data.total})</h2>
+            <p style={{ color: '#94a3b8', margin: 0 }}>Filters and sorting run directly against MySQL.</p>
+          </div>
+          <select value={sort} onChange={(event) => setSort(event.target.value)} style={{ padding: '10px 16px', borderRadius: 999, border: '1px solid var(--border-color)' }}>
+            {sortOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="card-grid">
+          {booksState.data.items.map((book) => (
+            <BookCard key={book.productId} book={book} />
+          ))}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 24 }}>
+          <button className="btn btn-secondary" disabled={page === 1} onClick={() => setPage((prev) => Math.max(1, prev - 1))}>
+            Previous
+          </button>
+          <span>
+            Page {page} / {totalPages}
+          </span>
+          <button className="btn btn-secondary" disabled={page === totalPages} onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}>
+            Next
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export default CategoriesPage;
