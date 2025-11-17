@@ -107,36 +107,38 @@ const AdminProductsPage = () => {
           </button>
         </div>
         {inventoryState.error && <p style={{ color: '#ef4444' }}>{inventoryState.error}</p>}
-        <table className="table-card">
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Authors</th>
-              <th>Price</th>
-              <th>Stock</th>
-              <th>Publisher</th>
-              <th>Manufacturer</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {inventoryState.data?.map((product) => (
-              <tr key={product.productId}>
-                <td>{product.name}</td>
-                <td>{product.authors.join(', ')}</td>
-                <td>{formatCurrency(product.price)}</td>
-                <td>{product.stockQuantity}</td>
-                <td>{product.publisher ?? 'N/A'}</td>
-                <td>{product.manufacturer ?? 'N/A'}</td>
-                <td>
-                  <button type="button" className="btn btn-ghost" onClick={() => handleDeleteProduct(product.productId)}>
-                    Delete
-                  </button>
-                </td>
+        <div style={{ maxHeight: 480, overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: 12 }}>
+          <table className="table-card" style={{ margin: 0 }}>
+            <thead style={{ position: 'sticky', top: 0, background: '#fff' }}>
+              <tr>
+                <th>Title</th>
+                <th>Authors</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Publisher</th>
+                <th>Manufacturer</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {inventoryState.data?.map((product) => (
+                <tr key={product.productId}>
+                  <td>{product.name}</td>
+                  <td>{product.authors.join(', ')}</td>
+                  <td>{formatCurrency(product.price)}</td>
+                  <td>{product.stockQuantity}</td>
+                  <td>{product.publisher ?? 'N/A'}</td>
+                  <td>{product.manufacturer ?? 'N/A'}</td>
+                  <td>
+                    <button type="button" className="btn btn-ghost" onClick={() => handleDeleteProduct(product.productId)}>
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="panel">
@@ -164,13 +166,6 @@ const AdminProductsPage = () => {
             </thead>
             <tbody>
               {ordersState.data?.map((order) => {
-                const shippingDestination = order.shippingAddress ?? order.customerAddress ?? 'N/A';
-                const logisticsAddress =
-                  order.shippingAddress &&
-                  order.customerAddress &&
-                  order.shippingAddress !== order.customerAddress
-                    ? order.shippingAddress
-                    : null;
                 const placedDate = new Date(order.orderDate).toLocaleString();
                 return (
                   <>
@@ -202,13 +197,6 @@ const AdminProductsPage = () => {
                                   <p style={{ margin: '4px 0', color: '#475569' }}>Email: {order.customerEmail}</p>
                                 )}
                                 <p style={{ margin: '4px 0', color: '#475569' }}>Customer Address: {order.customerAddress ?? 'N/A'}</p>
-                                <p style={{ margin: '4px 0', color: '#475569' }}>Shipping To: {shippingDestination}</p>
-                                {logisticsAddress && (
-                                  <p style={{ margin: '4px 0', color: '#475569' }}>Logistics Route: {logisticsAddress}</p>
-                                )}
-                                {order.shippingMethod && (
-                                  <p style={{ margin: '4px 0', color: '#475569' }}>Method: {order.shippingMethod}</p>
-                                )}
                               </div>
                               <div style={{ minWidth: 220, flex: '1 1 240px' }}>
                                 <h4 style={{ marginTop: 0 }}>Payment Information</h4>

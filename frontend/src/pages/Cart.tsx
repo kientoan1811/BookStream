@@ -17,10 +17,15 @@ const CartPage = () => {
     return <p>Loading cart...</p>;
   }
 
+  const isCartEmpty = cart.items.length === 0;
+  const discount = cart.discount ?? 0;
+  const previewTotal = Math.max(0, cart.subtotal + cart.tax - discount);
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 30, alignItems: 'start' }}>
       <section className="panel">
         <h2>Your Shopping Cart</h2>
+        {isCartEmpty && <p style={{ color: '#94a3b8' }}>Your cart is empty. Add items from the store to continue.</p>}
         {cart.items.map((item) => (
           <div key={item.productId} style={{ display: 'flex', gap: 20, borderBottom: '1px solid var(--border-color)', padding: '20px 0' }}>
             <div
@@ -66,18 +71,20 @@ const CartPage = () => {
           <span>{formatCurrency(cart.subtotal)}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', margin: '12px 0' }}>
-          <span>Shipping</span>
-          <span>{cart.shipping === 0 ? 'Free' : formatCurrency(cart.shipping)}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', margin: '12px 0' }}>
           <span>Estimated Tax</span>
           <span>{formatCurrency(cart.tax)}</span>
         </div>
+        {discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', margin: '12px 0', color: '#16a34a' }}>
+            <span>Discount</span>
+            <span>-{formatCurrency(discount)}</span>
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'space-between', margin: '20px 0', fontWeight: 700, fontSize: 18 }}>
           <span>Order Total</span>
-          <span>{formatCurrency(cart.total)}</span>
+          <span>{formatCurrency(previewTotal)}</span>
         </div>
-        <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => navigate('/checkout')}>
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => !isCartEmpty && navigate('/checkout')} disabled={isCartEmpty}>
           Proceed to Checkout
         </button>
         <button className="btn btn-secondary" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/categories')}>

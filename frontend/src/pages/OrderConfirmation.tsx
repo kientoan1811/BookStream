@@ -29,10 +29,29 @@ const OrderConfirmationPage = () => {
 
   const data = state.data;
 
+  const paymentMethod = data.payment?.method ?? 'online';
   const paymentStatus = data.payment?.status ?? 'Pending';
-  const paymentCopy = paymentStatus === 'Paid'
-    ? { title: 'Payment Successful', description: 'Your VNPay transaction has been confirmed.', accent: '#15803d', bg: '#dcfce7' }
-    : { title: 'Payment Pending', description: 'Awaiting confirmation from VNPay. You can safely leave this page.', accent: '#b45309', bg: '#fef3c7' };
+  const paymentCopy =
+    paymentMethod === 'in_person'
+      ? {
+          title: 'Cash Payment Confirmed',
+          description: 'We will collect payment upon delivery. No further action is needed.',
+          accent: '#15803d',
+          bg: '#dcfce7',
+        }
+      : paymentStatus === 'Paid'
+        ? {
+            title: 'Payment Successful',
+            description: 'Your VNPay transaction has been confirmed.',
+            accent: '#15803d',
+            bg: '#dcfce7',
+          }
+        : {
+            title: 'Payment Pending',
+            description: 'Awaiting confirmation from VNPay. You can safely leave this page.',
+            accent: '#b45309',
+            bg: '#fef3c7',
+          };
 
   return (
     <section className="panel" style={{ textAlign: 'center' }}>
@@ -50,7 +69,7 @@ const OrderConfirmationPage = () => {
         <div style={{ marginTop: 16, padding: 16, borderRadius: 12, background: paymentCopy.bg }}>
           <strong style={{ color: paymentCopy.accent }}>{paymentCopy.title}</strong>
           <p style={{ margin: '6px 0 0', color: '#475569' }}>{paymentCopy.description}</p>
-          {data.payment?.transactionReference && (
+          {paymentMethod !== 'in_person' && data.payment?.transactionReference && (
             <small style={{ color: '#475569' }}>Reference: {data.payment.transactionReference}</small>
           )}
         </div>
@@ -59,7 +78,7 @@ const OrderConfirmationPage = () => {
           {data.items.map((item) => (
             <div key={item.productId} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
               <span>
-                {item.name} (Qty: {item.quantity})
+                {item.name} (Quantity: {item.quantity})
               </span>
               <strong>{formatCurrency(item.price)}</strong>
             </div>

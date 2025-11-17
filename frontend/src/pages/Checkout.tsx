@@ -7,6 +7,65 @@ import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
 
+const SHIPPING_FEES: Record<'standard' | 'express', number> = {
+  standard: 10000,
+  express: 20000,
+};
+
+type PaymentOptionId = 'cod' | 'vnpay' | 'momo' | 'zalopay';
+
+type PaymentOption = {
+  id: PaymentOptionId;
+  title: string;
+  description: string;
+  method: CheckoutPayload['payment']['method'];
+  provider: string;
+  iconUrl: string;
+  iconAlt: string;
+  comingSoon?: boolean;
+};
+
+const PAYMENT_OPTIONS: PaymentOption[] = [
+  {
+    id: 'cod',
+    title: 'Cash - COD',
+    description: 'Pay in cash when your package arrives.',
+    method: 'in_person',
+    provider: 'Cash',
+    iconUrl: 'https://icon-library.com/images/money-png-icon/money-png-icon-29.jpg',
+    iconAlt: 'Cash on Delivery',
+  },
+  {
+    id: 'vnpay',
+    title: 'VNPay',
+    description: 'Secure payment via VNPay with your preferred bank.',
+    method: 'online',
+    provider: 'VNPAY',
+    iconUrl: 'https://vinadesign.vn/uploads/thumbnails/800/2023/05/vnpay-logo-vinadesign-25-12-59-16.jpg',
+    iconAlt: 'VNPay',
+  },
+  {
+    id: 'momo',
+    title: 'MoMo',
+    description: 'MoMo e-wallet integration',
+    method: 'online',
+    provider: 'MoMo',
+    iconUrl: 'https://cdn.haitrieu.com/wp-content/uploads/2022/10/Logo-MoMo-Square.png',
+    iconAlt: 'MoMo',
+    comingSoon: true,
+  },
+  {
+    id: 'zalopay',
+    title: 'ZaloPay',
+    description: 'ZaloPay quick checkout',
+    method: 'online',
+    provider: 'ZaloPay',
+    iconUrl: 'https://cdn.moveek.com/bundles/ornweb/partners/zalopay-icon.png',
+    iconAlt: 'ZaloPay',
+    comingSoon: true,
+  },
+];
+
 const createDefaultForm = (): CheckoutPayload => ({
   shipping: {
     fullName: 'Lan Anh',
@@ -21,7 +80,7 @@ const createDefaultForm = (): CheckoutPayload => ({
   },
   payment: {
     method: 'online',
-    provider: 'MoMo',
+    provider: 'VNPAY',
     transactionReference: '',
   },
 });
@@ -32,7 +91,9 @@ const CheckoutPage = () => {
   const [form, setForm] = useState<CheckoutPayload>(() => createDefaultForm());
   const [voucherId, setVoucherId] = useState<number | undefined>();
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedPaymentOption, setSelectedPaymentOption] = useState<PaymentOptionId>('vnpay');
   const navigate = useNavigate();
 
   if (!customerToken) {
@@ -47,24 +108,45 @@ const CheckoutPage = () => {
     setForm((prev) => ({ ...prev, shipping: { ...prev.shipping, [field]: value } }));
   };
 
-  const handlePaymentChange = (field: keyof CheckoutPayload['payment'], value: string) => {
-    setForm((prev) => {
-      const nextPayment: CheckoutPayload['payment'] = { ...prev.payment, [field]: value };
-      if (field === 'method' && value !== 'online') {
-        nextPayment.transactionReference = undefined;
-      }
-      return { ...prev, payment: nextPayment };
-    });
-    if (field === 'method' && value !== 'online') {
+  const handlePaymentOptionSelect = (optionId: PaymentOptionId) => {
+    const option = PAYMENT_OPTIONS.find((item) => item.id === optionId);
+    if (!option || option.comingSoon) return;
+    setSelectedPaymentOption(optionId);
+    setForm((prev) => ({
+      ...prev,
+      payment: {
+        ...prev.payment,
+        method: option.method,
+        provider: option.provider,
+        transactionReference: optionId === 'vnpay' ? prev.payment.transactionReference : undefined,
+      },
+    }));
+    if (option.method !== 'online') {
       setPaymentError(null);
     }
   };
+
+  const shippingCost = SHIPPING_FEES[form.shipping.method] ?? SHIPPING_FEES.standard;
+  const summaryTotal = cart.total - cart.shipping + shippingCost;
+
+  if (cart.items.length === 0) {
+    return (
+      <section className="panel" style={{ maxWidth: 480, margin: '0 auto' }}>
+        <h2>Your cart is empty</h2>
+        <p style={{ color: '#64748b' }}>Add at least one product to your cart before proceeding to checkout.</p>
+        <button className="btn btn-primary" onClick={() => navigate('/categories')}>
+          Browse Products
+        </button>
+      </section>
+    );
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!customerToken) return;
     setSubmitting(true);
     setPaymentError(null);
+    setSuccessMessage(null);
     try {
       let transactionReference = form.payment.transactionReference;
       let paymentUrl: string | null = null;
@@ -97,6 +179,7 @@ const CheckoutPage = () => {
         window.location.assign(paymentUrl);
         return;
       }
+      setSuccessMessage('Order placed successfully. Our team will contact you soon!');
       await refresh();
       navigate(`/order-confirmation/${order.orderId}`);
     } catch (error) {
@@ -132,66 +215,101 @@ const CheckoutPage = () => {
         </div>
         <div style={{ marginTop: 20 }}>
           <h3>Shipping Method</h3>
-          <label style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
+          <label style={{ display: 'flex', gap: 12, marginBottom: 10, alignItems: 'flex-start' }}>
             <input
               type="radio"
               checked={form.shipping.method === 'standard'}
               onChange={() => handleShippingChange('method', 'standard')}
             />
-            Standard Shipping (3-5 business days)
+            <span>
+              <strong>Standard Shipping</strong>
+              <br />
+              <small>
+                3-5 business days · {formatCurrency(SHIPPING_FEES.standard)}
+              </small>
+            </span>
           </label>
-          <label style={{ display: 'flex', gap: 10 }}>
+          <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
             <input
               type="radio"
               checked={form.shipping.method === 'express'}
               onChange={() => handleShippingChange('method', 'express')}
             />
-            Express Shipping (1-2 business days)
+            <span>
+              <strong>Express Shipping</strong>
+              <br />
+              <small>
+                1-2 business days · {formatCurrency(SHIPPING_FEES.express)}
+              </small>
+            </span>
           </label>
         </div>
 
         <div style={{ marginTop: 20 }}>
           <h2>Payment Details</h2>
-          <label style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
-            <input type="radio" checked={form.payment.method === 'online'} onChange={() => handlePaymentChange('method', 'online')} />
-            Online Payment (MoMo, ZaloPay, etc.)
-          </label>
-          <label style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-            <input type="radio" checked={form.payment.method === 'in_person'} onChange={() => handlePaymentChange('method', 'in_person')} />
-            Pay at Store / COD
-          </label>
-
-          {form.payment.method === 'online' ? (
-            <>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-                Provider
-                <input value={form.payment.provider ?? ''} onChange={(event) => handlePaymentChange('provider', event.target.value)} />
-              </label>
-              <div style={{ background: '#f1f5f9', borderRadius: 12, padding: 12, marginBottom: 12, textAlign: 'center' }}>
-                <p style={{ margin: 0, color: '#0f172a', fontWeight: 600 }}>
-                  A VNPay reference will be generated automatically after you click <strong>Place Order</strong>.
-                </p>
-                <small style={{ color: '#475569' }}>
-                  Sandbox TMN Code: <strong>2SB2KEXZ</strong>
-                </small>
-              </div>
-              {form.payment.transactionReference && (
-                <div style={{ marginBottom: 12 }}>
-                  <small style={{ color: '#64748b' }}>Current VNPay reference</small>
-                  <p style={{ margin: '4px 0 0', fontFamily: 'monospace' }}>{form.payment.transactionReference}</p>
-                </div>
-              )}
-              {paymentError && (
-                <p style={{ color: '#dc2626', margin: '12px 0 0' }}>
-                  {paymentError}
-                </p>
-              )}
-            </>
-          ) : (
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-              Invoice ID
-              <input value={form.payment.invoiceId ?? ''} onChange={(event) => handlePaymentChange('invoiceId', event.target.value)} />
-            </label>
+          <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
+            {PAYMENT_OPTIONS.map((option) => {
+              const isSelected = selectedPaymentOption === option.id;
+              return (
+                <button
+                  type="button"
+                  key={option.id}
+                  onClick={() => handlePaymentOptionSelect(option.id)}
+                  disabled={option.comingSoon}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 16,
+                    padding: '12px 16px',
+                    borderRadius: 12,
+                    border: isSelected ? '2px solid #0ea5e9' : '1px solid var(--border-color)',
+                    background: isSelected ? '#f0f9ff' : '#fff',
+                    cursor: option.comingSoon ? 'not-allowed' : 'pointer',
+                    opacity: option.comingSoon ? 0.6 : 1,
+                    textAlign: 'left',
+                  }}
+                >
+                  <div style={{ width: 48, height: 48, flexShrink: 0 }}>
+                    <img
+                      src={option.iconUrl}
+                      alt={option.iconAlt}
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 12,
+                        objectFit: 'cover',
+                        border: '1px solid #e2e8f0',
+                      }}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <strong>{option.title}</strong>
+                    <p style={{ margin: '4px 0 0', color: option.comingSoon ? '#94a3b8' : '#475569' }}>
+                      {option.comingSoon ? 'Coming soon' : option.description}
+                    </p>
+                  </div>
+                  {option.comingSoon ? (
+                    <span style={{ fontWeight: 600, color: '#f97316' }}>Soon</span>
+                  ) : (
+                    isSelected && <span style={{ color: '#0ea5e9', fontWeight: 700 }}>Selected</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {successMessage && (
+            <p style={{ marginTop: 12, color: '#16a34a', fontWeight: 600 }}>{successMessage}</p>
+          )}
+          {selectedPaymentOption === 'vnpay' && form.payment.transactionReference && (
+            <div style={{ marginTop: 12 }}>
+              <small style={{ color: '#64748b' }}>VNPay reference</small>
+              <p style={{ margin: '4px 0 0', fontFamily: 'monospace' }}>{form.payment.transactionReference}</p>
+            </div>
+          )}
+          {paymentError && (
+            <p style={{ color: '#dc2626', margin: '12px 0 0' }}>
+              {paymentError}
+            </p>
           )}
         </div>
 
@@ -221,7 +339,7 @@ const CheckoutPage = () => {
               </div>
               <div>
                 <p style={{ margin: 0 }}>{item.name}</p>
-                <small>Qty: {item.quantity}</small>
+                <small>Quantity: {item.quantity}</small>
                 <p style={{ fontWeight: 600 }}>{formatCurrency(item.price)}</p>
               </div>
             </div>
@@ -233,8 +351,8 @@ const CheckoutPage = () => {
             <span>{formatCurrency(cart.subtotal)}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>Shipping</span>
-            <span>{cart.shipping ? formatCurrency(cart.shipping) : 'Free'}</span>
+            <span>Shipping ({form.shipping.method === 'express' ? 'Express' : 'Standard'})</span>
+            <span>{formatCurrency(shippingCost)}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>Estimated Tax</span>
@@ -242,16 +360,13 @@ const CheckoutPage = () => {
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 18, fontWeight: 700, fontSize: 18 }}>
             <span>Order Total</span>
-            <span>{formatCurrency(cart.total)}</span>
+            <span>{formatCurrency(summaryTotal)}</span>
           </div>
         </div>
         <button className="btn btn-primary" style={{ width: '100%', marginTop: 24 }} disabled={submitting}>
           {submitting ? 'Placing Order...' : 'Place Order'}
         </button>
       </section>
-      {paymentError && form.payment.method !== 'online' && (
-        <p style={{ color: '#dc2626', marginTop: 12 }}>{paymentError}</p>
-      )}
     </form>
   );
 };
