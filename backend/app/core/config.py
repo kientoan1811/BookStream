@@ -29,6 +29,10 @@ class Settings:
     jwt_secret: str = os.getenv("JWT_SECRET", "change-me")
     jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")
     access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+    vnpay_tmn_code: str = os.getenv("VNPAY_TMN_CODE", "")
+    vnpay_hash_secret: str = os.getenv("VNPAY_HASH_SECRET", "")
+    vnpay_payment_url: str = os.getenv("VNPAY_PAYMENT_URL", "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html")
+    vnpay_return_url: str = os.getenv("VNPAY_RETURN_URL", "http://localhost:5173/vnpay-return")
 
     @property
     def database_url(self) -> str:

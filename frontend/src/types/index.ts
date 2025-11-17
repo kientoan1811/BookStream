@@ -9,6 +9,8 @@ export interface Review {
   reviewDate: string;
   content: string | null;
   customerName: string;
+  productId?: number;
+  productName?: string | null;
 }
 
 export interface BookSummary {
@@ -91,6 +93,18 @@ export interface CheckoutPayload {
   shipping: CheckoutShipping;
   payment: CheckoutPayment;
   voucherId?: number;
+}
+
+export interface VnPayInitResponse {
+  paymentUrl: string;
+  transactionReference: string;
+  amount: number;
+}
+
+export interface VnPayConfirmResponse {
+  orderId: number;
+  paymentStatus: string;
+  message: string;
 }
 
 export interface OrderItemDetail {

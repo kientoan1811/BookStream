@@ -34,17 +34,15 @@ def profile_orders(db: Session = Depends(get_db), customer: Customer = Depends(g
 
 @router.get("/reviews", response_model=list[ReviewOut])
 def profile_reviews(db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)):
-    reviews = profile_service.list_reviews_by_customer(db, customer)
-    return [
-        ReviewOut(
-            review_id=review.review_id,
-            rating=review.rating,
-            review_date=review.review_date,
-            content=review.content,
-            customer_name=customer.username,
-        )
-        for review in reviews
-    ]
+    return [ReviewOut(
+        review_id=review.review_id,
+        rating=review.rating,
+        review_date=review.review_date,
+        content=review.content,
+        customer_name=review.customer.username if review.customer else customer.username,
+        product_id=review.product_id,
+        product_name=review.product.name if review.product else None,
+    ) for review in profile_service.list_reviews_by_customer(db, customer)]
 
 
 @router.delete("/reviews/{review_id}")

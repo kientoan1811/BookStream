@@ -6,6 +6,7 @@ import ProductDetailPage from './pages/ProductDetail';
 import CartPage from './pages/Cart';
 import CheckoutPage from './pages/Checkout';
 import OrderConfirmationPage from './pages/OrderConfirmation';
+import VnPayReturnPage from './pages/VnPayReturn';
 import AccountDashboardPage from './pages/AccountDashboard';
 import AdminProductsPage from './pages/AdminProducts';
 
@@ -18,6 +19,7 @@ const App = () => (
       <Route path="/cart" element={<CartPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/order-confirmation/:orderId" element={<OrderConfirmationPage />} />
+      <Route path="/vnpay-return" element={<VnPayReturnPage />} />
       <Route path="/account" element={<AccountDashboardPage />} />
       <Route path="/admin" element={<AdminProductsPage />} />
       <Route path="*" element={<Navigate to="/" />} />

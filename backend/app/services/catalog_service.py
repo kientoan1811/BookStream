@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from math import ceil
+from datetime import datetime
 from typing import Iterable, List, Optional, Sequence
 
 from sqlalchemy import desc, func, select
@@ -214,8 +215,11 @@ def list_reviews(db: Session, product_id: int) -> List[ReviewOut]:
             Review.review_date,
             Review.content,
             Customer.username.label("customer_name"),
+            Product.name.label("product_name"),
+            Product.product_id,
         )
         .join(Customer, Customer.customer_id == Review.customer_id)
+        .join(Product, Product.product_id == Review.product_id)
         .where(Review.product_id == product_id)
         .order_by(desc(Review.review_date))
     )
@@ -232,8 +236,16 @@ def save_review(db: Session, customer_id: int, product_id: int, payload: ReviewC
         review.rating = payload.rating
         review.content = payload.content
     else:
-        review = Review(customer_id=customer_id, product_id=product_id, rating=payload.rating, content=payload.content)
+        review = Review(
+            customer_id=customer_id,
+            product_id=product_id,
+            rating=payload.rating,
+            content=payload.content,
+            review_date=datetime.utcnow().date(),
+        )
         db.add(review)
+    if not review.review_date:
+        review.review_date = datetime.utcnow().date()
     db.commit()
     db.refresh(review)
     customer = db.get(Customer, customer_id)
@@ -243,6 +255,8 @@ def save_review(db: Session, customer_id: int, product_id: int, payload: ReviewC
         review_date=review.review_date,
         content=review.content,
         customer_name=customer.username if customer else "Customer",
+        product_name=review.product.name if review.product else None,
+        product_id=review.product_id,
     )
 
 

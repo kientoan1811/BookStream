@@ -25,7 +25,14 @@ def get_db() -> Session:
 
 
 def _decode_token(token: str, expected_scope: str) -> int:
-    payload = decode_access_token(token)
+    try:
+        payload = decode_access_token(token)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
     if payload.get("scope") != expected_scope:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token scope")
     return int(payload.get("sub"))

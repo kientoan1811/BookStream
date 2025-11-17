@@ -12,6 +12,8 @@ import type {
   Review,
   TokenResponse,
   UpsertProductPayload,
+  VnPayConfirmResponse,
+  VnPayInitResponse,
 } from '../types';
 
 class ApiClient {
@@ -116,6 +118,65 @@ class ApiClient {
     customerName: raw.customerName ?? raw.customer_name ?? 'Customer',
   });
 
+  private mapOrderItemDetail = (raw: any): OrderSummary['items'][number] => ({
+    productId: raw.productId ?? raw.product_id,
+    name: raw.name,
+    quantity: raw.quantity,
+    price: Number(raw.price ?? 0),
+    categories: raw.categories ?? raw.category_names ?? [],
+  });
+
+  private mapShippingDetail = (raw: any): OrderSummary['shipping'] => (!raw ? null : ({
+    deliveryId: raw.deliveryId ?? raw.delivery_id,
+    address: raw.address,
+    method: raw.method,
+    status: raw.status,
+    startDeliveryDate: raw.startDeliveryDate ?? raw.start_delivery_date ?? null,
+    arrivalDate: raw.arrivalDate ?? raw.arrival_date ?? null,
+  }));
+
+  private mapPaymentDetail = (raw: any): OrderSummary['payment'] => (!raw ? null : ({
+    paymentId: raw.paymentId ?? raw.payment_id,
+    status: raw.status,
+    transactionReference: raw.transactionReference ?? raw.transaction_reference,
+    method: raw.method,
+    provider: raw.provider,
+    paidAt: raw.paidAt ?? raw.paid_at ?? null,
+    invoiceId: raw.invoiceId ?? raw.invoice_id ?? null,
+  }));
+
+  private mapOrderSummary = (raw: any): OrderSummary => ({
+    orderId: raw.orderId ?? raw.order_id,
+    orderStatus: raw.orderStatus ?? raw.order_status,
+    orderDate: raw.orderDate ?? raw.order_date,
+    customerName: raw.customerName ?? raw.customer_name,
+    total: Number(raw.total ?? raw.order_total ?? 0),
+    voucherId: raw.voucherId ?? raw.voucher_id ?? null,
+    items: (raw.items ?? raw.order_items ?? []).map(this.mapOrderItemDetail),
+    shipping: this.mapShippingDetail(raw.shipping ?? raw.shipping_detail),
+    payment: this.mapPaymentDetail(raw.payment ?? raw.payment_detail),
+  });
+
+  private mapCartItem = (raw: any): CartSummary['items'][number] => ({
+    productId: raw.productId ?? raw.product_id ?? raw.id,
+    name: raw.name ?? raw.product_name ?? 'Product',
+    quantity: Number(raw.quantity ?? raw.qty ?? 0),
+    price: Number(raw.price ?? raw.unit_price ?? 0),
+    subtotal: Number(raw.subtotal ?? raw.sub_total ?? (Number(raw.price ?? 0) * Number(raw.quantity ?? 0))),
+    authors: raw.authors ?? raw.author_names ?? [],
+    categories: raw.categories ?? raw.category_names ?? [],
+  });
+
+  private mapCartSummary = (raw: any): CartSummary => ({
+    items: (raw.items ?? raw.cart_items ?? []).map(this.mapCartItem),
+    subtotal: Number(raw.subtotal ?? raw.sub_total ?? 0),
+    shipping: Number(raw.shipping ?? raw.shipping_fee ?? 0),
+    tax: Number(raw.tax ?? raw.tax_amount ?? 0),
+    discount: Number(raw.discount ?? raw.discount_amount ?? 0),
+    total: Number(raw.total ?? raw.order_total ?? 0),
+    voucherId: raw.voucherId ?? raw.voucher_id ?? null,
+  });
+
   getHome() {
     return this.request<any>('/home').then(
       (data) =>
@@ -198,11 +259,11 @@ class ApiClient {
   }
 
   getProfileOrders(token: string) {
-    return this.request<OrderSummary[]>('/profile/orders', {}, token);
+    return this.request<any[]>('/profile/orders', {}, token).then((rows) => rows.map(this.mapOrderSummary));
   }
 
   getProfileReviews(token: string) {
-    return this.request<Review[]>('/profile/reviews', {}, token);
+    return this.request<any[]>('/profile/reviews', {}, token).then((rows) => rows.map(this.mapReview));
   }
 
   deleteReview(reviewId: number, token: string) {
@@ -211,27 +272,27 @@ class ApiClient {
 
   // Cart
   getCart(token: string) {
-    return this.request<CartSummary>('/cart', {}, token);
+    return this.request<any>('/cart', {}, token).then(this.mapCartSummary);
   }
 
   addCartItem(productId: number, quantity: number, token: string) {
-    return this.request<CartSummary>('/cart/items', {
+    return this.request<any>('/cart/items', {
       method: 'POST',
       body: JSON.stringify({ product_id: productId, quantity }),
-    }, token);
+    }, token).then(this.mapCartSummary);
   }
 
   updateCartItem(productId: number, quantity: number, token: string) {
-    return this.request<CartSummary>(`/cart/items/${productId}`, {
+    return this.request<any>(`/cart/items/${productId}`, {
       method: 'PATCH',
       body: JSON.stringify({ product_id: productId, quantity }),
-    }, token);
+    }, token).then(this.mapCartSummary);
   }
 
   removeCartItem(productId: number, token: string) {
-    return this.request<CartSummary>(`/cart/items/${productId}`, {
+    return this.request<any>(`/cart/items/${productId}`, {
       method: 'DELETE',
-    }, token);
+    }, token).then(this.mapCartSummary);
   }
 
   checkout(payload: CheckoutPayload, token: string) {
@@ -255,11 +316,40 @@ class ApiClient {
       },
       voucher_id: payload.voucherId,
     });
-    return this.request<OrderSummary>('/cart/checkout', { method: 'POST', body }, token);
+    return this.request<any>('/cart/checkout', { method: 'POST', body }, token).then(this.mapOrderSummary);
+  }
+
+  async createVnPayPaymentLink(
+    payload: { bankCode?: string; locale?: string; transactionReference?: string; orderInfo?: string },
+    token: string,
+  ): Promise<VnPayInitResponse> {
+    const body = JSON.stringify({
+      bank_code: payload.bankCode,
+      locale: payload.locale,
+      transaction_reference: payload.transactionReference,
+      order_info: payload.orderInfo,
+    });
+    const response = await this.request<{ payment_url: string; transaction_reference: string; amount: number }>(
+      '/cart/vnpay/url',
+      { method: 'POST', body },
+      token,
+    );
+    return {
+      paymentUrl: response.payment_url ?? (response as any).paymentUrl,
+      transactionReference: response.transaction_reference ?? (response as any).transactionReference,
+      amount: response.amount,
+    };
   }
 
   getOrder(orderId: number, token: string) {
-    return this.request<OrderSummary>(`/cart/orders/${orderId}`, {}, token);
+    return this.request<any>(`/cart/orders/${orderId}`, {}, token).then(this.mapOrderSummary);
+  }
+
+  confirmVnPayPayment(payload: Record<string, string>, token: string) {
+    return this.request<VnPayConfirmResponse>('/cart/vnpay/confirm', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, token);
   }
 
   // Admin

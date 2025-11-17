@@ -56,6 +56,8 @@ class ReviewOut(ORMModel):
     review_date: date
     content: Optional[str]
     customer_name: str
+    product_id: int
+    product_name: Optional[str]
 
 
 class ReviewCreate(BaseModel):

@@ -20,6 +20,7 @@ from ..models.entities import (
     InPersonPayment,
 )
 from ..schemas.cart import CartItem, CartSummary, CheckoutRequest, OrderItemDetail, OrderSummary, PaymentDetail, ShippingDetail
+from .vnpay_service import generate_reference as generate_transaction_reference
 
 
 def _get_or_create_cart(db: Session, customer_id: int) -> CustomerOrder:
@@ -148,18 +149,51 @@ def _record_voucher_use(db: Session, customer_id: int, voucher_id: int) -> None:
 
 
 def _create_payment_records(db: Session, order: CustomerOrder, payload: CheckoutRequest, total: float) -> Payment:
-    payment = Payment(order_id=order.order_id, status="Pending", transaction_reference=payload.payment.transaction_reference)
+    reference = payload.payment.transaction_reference or generate_transaction_reference()
+    payment = Payment(order_id=order.order_id, status="Pending", transaction_reference=reference)
     db.add(payment)
     db.flush()
 
     if payload.payment.method == "online":
-        payment.status = "Paid"
-        online = OnlinePayment(payment_id=payment.payment_id, provider=payload.payment.provider, paid_at=datetime.utcnow())
+        online = OnlinePayment(
+            payment_id=payment.payment_id,
+            provider=payload.payment.provider,
+            paid_at=datetime.utcnow(),
+        )
         db.add(online)
     else:
-        payment.status = "Pending"
         in_person = InPersonPayment(payment_id=payment.payment_id, physical_address=payload.shipping.address, invoice_id=payload.payment.invoice_id)
         db.add(in_person)
+    return payment
+
+
+def mark_vnpay_payment_status(db: Session, params: dict[str, str]) -> Payment:
+    txn_ref = params.get("vnp_TxnRef")
+    if not txn_ref:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing transaction reference")
+    payment = (
+        db.query(Payment)
+        .options(joinedload(Payment.order), joinedload(Payment.online_payment))
+        .filter(Payment.transaction_reference == txn_ref)
+        .first()
+    )
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+
+    success = params.get("vnp_ResponseCode") == "00" and params.get("vnp_TransactionStatus") == "00"
+    if success:
+        payment.status = "Paid"
+        if payment.online_payment:
+            payment.online_payment.paid_at = datetime.utcnow()
+            payment.online_payment.provider = params.get("vnp_BankCode") or payment.online_payment.provider
+        payment.order.order_status = "Paid"
+    else:
+        payment.status = "Failed"
+        payment.order.order_status = "Failed"
+
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
     return payment
 
 
@@ -267,7 +301,7 @@ def get_order(db: Session, order_id: int, customer: Optional[Customer] = None) -
 
     return OrderSummary(
         order_id=order.order_id,
-        order_status=order.order_status,
+        order_status=payment.status or order.order_status if payment else order.order_status,
         order_date=order.order_date,
         customer_name=order.customer.username,
         total=sum(item.quantity * float(item.product.price) for item in order.items),
@@ -298,7 +332,7 @@ def get_order(db: Session, order_id: int, customer: Optional[Customer] = None) -
             transaction_reference=payment.transaction_reference,
             method="online" if payment.online_payment else "in_person",
             provider=payment.online_payment.provider if payment.online_payment else None,
-            paid_at=payment.online_payment.paid_at.isoformat() if payment.online_payment else None,
+            paid_at=payment.online_payment.paid_at.isoformat() if (payment.online_payment and payment.online_payment.paid_at) else None,
             invoice_id=payment.in_person_payment.invoice_id if payment.in_person_payment else None,
         )
         if payment

@@ -50,3 +50,11 @@ By default the frontend targets `http://127.0.0.1:8000`. If you change the backe
 1. Start the backend (ensure `.env` is configured and MySQL is running).
 2. Start the frontend dev server.
 3. Visit `http://localhost:5173` and log in with any seeded credentials from `data.sql` (customer usernames share their password; staff accounts unlock the admin panel).
+
+## 5. VNPay Sandbox Checkout
+
+Online checkout now uses VNPay's sandbox gateway. The backend signs each payment request and the frontend opens the VNPay form in a new tab while also embedding it underneath the payment section for convenience.
+
+### Sandbox Credentials
+
+For test transactions, grab the sample bank/VISA accounts listed at https://sandbox.vnpayment.vn/apis/vnpay-demo/ and use them while completing the VNPay form

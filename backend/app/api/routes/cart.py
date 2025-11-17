@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ...api.deps import get_current_customer, get_db
 from ...models.entities import Customer
 from ...schemas.cart import CartSummary, CheckoutRequest, OrderSummary
-from ...services import cart_service
+from ...schemas.payment import VnPayConfirmResponse, VnPayInitRequest, VnPayInitResponse
+from ...services import cart_service, vnpay_service
 
 
 class CartItemRequest(BaseModel):
@@ -46,6 +47,53 @@ def remove_item(product_id: int, db: Session = Depends(get_db), customer: Custom
 @router.post("/checkout", response_model=OrderSummary)
 def checkout(payload: CheckoutRequest, db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)):
     return cart_service.checkout(db, customer, payload)
+
+
+@router.post("/vnpay/url", response_model=VnPayInitResponse)
+def create_vnpay_url(
+    payload: VnPayInitRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> VnPayInitResponse:
+    cart = cart_service.get_cart(db, customer)
+    if not cart.items:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cart is empty")
+
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    txn_ref = payload.transaction_reference or vnpay_service.generate_reference()
+    order_desc = payload.order_info or f"BookStream order {txn_ref}"
+    try:
+        payment_url = vnpay_service.generate_payment_url(
+            amount=cart.total,
+            txn_ref=txn_ref,
+            order_desc=order_desc,
+            ip_address=client_ip,
+            bank_code=payload.bank_code,
+            locale=payload.locale,
+        )
+    except vnpay_service.VnPayConfigurationError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    return VnPayInitResponse(payment_url=payment_url, transaction_reference=txn_ref, amount=cart.total)
+
+
+@router.post("/vnpay/confirm", response_model=VnPayConfirmResponse)
+def confirm_vnpay_payment(
+    payload: dict[str, str],
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> VnPayConfirmResponse:
+    params = {key: str(value) for key, value in payload.items()}
+    if not vnpay_service.verify_signature(params):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid VNPay signature")
+    payment = cart_service.mark_vnpay_payment_status(db, params)
+    if payment.order.customer_id != customer.customer_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Payment does not belong to this customer")
+    message = "Payment confirmed" if payment.status == "Paid" else "Payment failed"
+    return VnPayConfirmResponse(order_id=payment.order_id, payment_status=payment.status or "Pending", message=message)
 
 
 @router.get("/orders/{order_id}", response_model=OrderSummary)

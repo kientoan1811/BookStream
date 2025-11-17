@@ -7,7 +7,7 @@ import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
 
-const defaultForm: CheckoutPayload = {
+const createDefaultForm = (): CheckoutPayload => ({
   shipping: {
     fullName: 'Lan Anh',
     email: 'lananh94@example.com',
@@ -22,15 +22,16 @@ const defaultForm: CheckoutPayload = {
   payment: {
     method: 'online',
     provider: 'MoMo',
-    transactionReference: 'WEB-CHECKOUT',
+    transactionReference: '',
   },
-};
+});
 
 const CheckoutPage = () => {
   const { customerToken } = useAuth();
   const { cart, refresh } = useCart();
-  const [form, setForm] = useState(defaultForm);
+  const [form, setForm] = useState<CheckoutPayload>(() => createDefaultForm());
   const [voucherId, setVoucherId] = useState<number | undefined>();
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
@@ -47,17 +48,63 @@ const CheckoutPage = () => {
   };
 
   const handlePaymentChange = (field: keyof CheckoutPayload['payment'], value: string) => {
-    setForm((prev) => ({ ...prev, payment: { ...prev.payment, [field]: value } }));
+    setForm((prev) => {
+      const nextPayment: CheckoutPayload['payment'] = { ...prev.payment, [field]: value };
+      if (field === 'method' && value !== 'online') {
+        nextPayment.transactionReference = undefined;
+      }
+      return { ...prev, payment: nextPayment };
+    });
+    if (field === 'method' && value !== 'online') {
+      setPaymentError(null);
+    }
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!customerToken) return;
     setSubmitting(true);
-    const payload: CheckoutPayload = { ...form, voucherId };
-    const order = await apiClient.checkout(payload, customerToken);
-    await refresh();
-    setSubmitting(false);
-    navigate(`/order-confirmation/${order.orderId}`);
+    setPaymentError(null);
+    try {
+      let transactionReference = form.payment.transactionReference;
+      let paymentUrl: string | null = null;
+      if (form.payment.method === 'online') {
+        const response = await apiClient.createVnPayPaymentLink(
+          {
+            transactionReference: transactionReference || undefined,
+            orderInfo: `Checkout for ${form.shipping.fullName}`,
+          },
+          customerToken,
+        );
+        transactionReference = response.transactionReference;
+        paymentUrl = response.paymentUrl;
+        setForm((prev) => ({
+          ...prev,
+          payment: { ...prev.payment, transactionReference: response.transactionReference },
+        }));
+      }
+      const payload: CheckoutPayload = {
+        ...form,
+        payment: { ...form.payment, transactionReference },
+        voucherId,
+      };
+      const order = await apiClient.checkout(payload, customerToken);
+      if (form.payment.method === 'online') {
+        if (!paymentUrl) {
+          throw new Error('Unable to initialize VNPay. Please try again.');
+        }
+        sessionStorage.setItem('vnpay_pending_order', String(order.orderId));
+        window.location.assign(paymentUrl);
+        return;
+      }
+      await refresh();
+      navigate(`/order-confirmation/${order.orderId}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to complete checkout';
+      setPaymentError(message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -120,13 +167,25 @@ const CheckoutPage = () => {
                 Provider
                 <input value={form.payment.provider ?? ''} onChange={(event) => handlePaymentChange('provider', event.target.value)} />
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-                Transaction Reference
-                <input
-                  value={form.payment.transactionReference ?? ''}
-                  onChange={(event) => handlePaymentChange('transactionReference', event.target.value)}
-                />
-              </label>
+              <div style={{ background: '#f1f5f9', borderRadius: 12, padding: 12, marginBottom: 12, textAlign: 'center' }}>
+                <p style={{ margin: 0, color: '#0f172a', fontWeight: 600 }}>
+                  A VNPay reference will be generated automatically after you click <strong>Place Order</strong>.
+                </p>
+                <small style={{ color: '#475569' }}>
+                  Sandbox TMN Code: <strong>2SB2KEXZ</strong>
+                </small>
+              </div>
+              {form.payment.transactionReference && (
+                <div style={{ marginBottom: 12 }}>
+                  <small style={{ color: '#64748b' }}>Current VNPay reference</small>
+                  <p style={{ margin: '4px 0 0', fontFamily: 'monospace' }}>{form.payment.transactionReference}</p>
+                </div>
+              )}
+              {paymentError && (
+                <p style={{ color: '#dc2626', margin: '12px 0 0' }}>
+                  {paymentError}
+                </p>
+              )}
             </>
           ) : (
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
@@ -190,6 +249,9 @@ const CheckoutPage = () => {
           {submitting ? 'Placing Order...' : 'Place Order'}
         </button>
       </section>
+      {paymentError && form.payment.method !== 'online' && (
+        <p style={{ color: '#dc2626', marginTop: 12 }}>{paymentError}</p>
+      )}
     </form>
   );
 };

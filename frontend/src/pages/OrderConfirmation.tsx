@@ -13,6 +13,9 @@ const OrderConfirmationPage = () => {
     if (!customerToken) {
       return Promise.reject(new Error('Please log in to view order details.'));
     }
+    if (!Number.isFinite(numericId) || numericId <= 0) {
+      return Promise.reject(new Error('Invalid order reference.'));
+    }
     return apiClient.getOrder(numericId, customerToken);
   }, [numericId, customerToken]);
 
@@ -21,10 +24,15 @@ const OrderConfirmationPage = () => {
   }
 
   if (state.loading || !state.data) {
-    return <p>{state.error ?? 'Loading order...'}</p>;
+    return <p>{state.error ? String(state.error) : 'Loading order...'}</p>;
   }
 
   const data = state.data;
+
+  const paymentStatus = data.payment?.status ?? 'Pending';
+  const paymentCopy = paymentStatus === 'Paid'
+    ? { title: 'Payment Successful', description: 'Your VNPay transaction has been confirmed.', accent: '#15803d', bg: '#dcfce7' }
+    : { title: 'Payment Pending', description: 'Awaiting confirmation from VNPay. You can safely leave this page.', accent: '#b45309', bg: '#fef3c7' };
 
   return (
     <section className="panel" style={{ textAlign: 'center' }}>
@@ -38,6 +46,13 @@ const OrderConfirmationPage = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
           <span>Status</span>
           <strong>{data.orderStatus}</strong>
+        </div>
+        <div style={{ marginTop: 16, padding: 16, borderRadius: 12, background: paymentCopy.bg }}>
+          <strong style={{ color: paymentCopy.accent }}>{paymentCopy.title}</strong>
+          <p style={{ margin: '6px 0 0', color: '#475569' }}>{paymentCopy.description}</p>
+          {data.payment?.transactionReference && (
+            <small style={{ color: '#475569' }}>Reference: {data.payment.transactionReference}</small>
+          )}
         </div>
         <div style={{ marginTop: 20 }}>
           <h3>Purchased Items</h3>

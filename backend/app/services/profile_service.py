@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import List
 
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from ..models.entities import Customer, CustomerPhone, CustomerOrder, Review
 from ..schemas.cart import OrderSummary
@@ -46,6 +46,7 @@ def list_orders(db: Session, customer: Customer) -> List[OrderSummary]:
 def list_reviews_by_customer(db: Session, customer: Customer):
     reviews = (
         db.query(Review)
+        .options(joinedload(Review.product))
         .filter(Review.customer_id == customer.customer_id)
         .order_by(Review.review_date.desc())
         .all()
