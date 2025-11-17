@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import List, Optional
 
 from pydantic import BaseModel
@@ -16,6 +17,30 @@ class AdminProduct(ORMModel):
     manufacturer: Optional[str]
     categories: List[str]
     authors: List[str]
+
+
+class AdminOrderItem(ORMModel):
+    product_id: int
+    name: str
+    quantity: int
+    price: float
+
+
+class AdminOrderSummary(ORMModel):
+    order_id: int
+    order_status: str
+    order_date: date
+    customer_name: str
+    customer_email: Optional[str] = None
+    customer_address: Optional[str] = None
+    total: float
+    payment_status: Optional[str] = None
+    payment_provider: Optional[str] = None
+    payment_reference: Optional[str] = None
+    payment_bank: Optional[str] = None
+    shipping_address: Optional[str] = None
+    shipping_method: Optional[str] = None
+    items: List[AdminOrderItem]
 
 
 class UpsertProductRequest(BaseModel):

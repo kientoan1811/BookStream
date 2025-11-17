@@ -5,20 +5,24 @@ from typing import List
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from ..models.entities import (
     Author,
     AuthorBook,
     Book,
+    CustomerOrder,
     Hardcopy,
     NonBook,
+    OrderItem,
+    Payment,
     Product,
     ProductCategory,
+    ShippingRecord,
     Softcopy,
     Staff,
 )
-from ..schemas.admin import AdminProduct, UpsertProductRequest
+from ..schemas.admin import AdminOrderItem, AdminOrderSummary, AdminProduct, UpsertProductRequest
 
 
 def list_products(db: Session) -> List[AdminProduct]:
@@ -195,5 +199,71 @@ def delete_product(db: Session, product_id: int) -> None:
     product = db.get(Product, product_id)
     if not product:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    if product.book:
+        if product.book.hardcopy:
+            db.delete(product.book.hardcopy)
+        if product.book.softcopy:
+            db.delete(product.book.softcopy)
+        db.delete(product.book)
+    if product.non_book:
+        db.delete(product.non_book)
     db.delete(product)
     db.commit()
+
+
+def list_orders(db: Session) -> List[AdminOrderSummary]:
+    orders = (
+        db.query(CustomerOrder)
+        .options(
+            joinedload(CustomerOrder.customer),
+            joinedload(CustomerOrder.items).joinedload(OrderItem.product),
+            joinedload(CustomerOrder.payments).joinedload(Payment.online_payment),
+            joinedload(CustomerOrder.payments).joinedload(Payment.in_person_payment),
+            joinedload(CustomerOrder.shipping_records),
+        )
+        .filter(CustomerOrder.order_status != "Cart")
+        .order_by(CustomerOrder.order_date.desc())
+        .all()
+    )
+
+    summaries: List[AdminOrderSummary] = []
+    for order in orders:
+        payment = order.payments[0] if order.payments else None
+        shipping = order.shipping_records[0] if order.shipping_records else None
+        total = sum(item.quantity * float(item.product.price if item.product else 0) for item in order.items)
+        payment_provider = None
+        payment_bank = None
+        if payment:
+            if payment.online_payment:
+                payment_provider = "VNPAY"
+                payment_bank = payment.online_payment.provider
+            elif payment.in_person_payment:
+                payment_provider = "In Person"
+        payment_reference = payment.transaction_reference if payment else None
+        summaries.append(
+            AdminOrderSummary(
+                order_id=order.order_id,
+                order_status=payment.status or order.order_status if payment else order.order_status,
+                order_date=order.order_date.isoformat(),
+                customer_name=order.customer.username if order.customer else "Customer",
+                customer_email=None,
+                customer_address=order.customer.address if order.customer else None,
+                total=round(total, 2),
+                payment_status=payment.status if payment else None,
+                payment_provider=payment_provider,
+                payment_reference=payment_reference,
+                payment_bank=payment_bank,
+                shipping_address=shipping.address if shipping else (order.customer.address if order.customer else None),
+                shipping_method=shipping.method if shipping else None,
+                items=[
+                    AdminOrderItem(
+                        product_id=item.product_id,
+                        name=item.product.name if item.product else f"Product #{item.product_id}",
+                        quantity=item.quantity,
+                        price=float(item.product.price) if item.product else 0,
+                    )
+                    for item in order.items
+                ],
+            )
+        )
+    return summaries

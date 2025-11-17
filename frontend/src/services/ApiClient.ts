@@ -1,4 +1,5 @@
 import type {
+  AdminOrderSummary,
   AdminProduct,
   BookDetail,
   BookListResponse,
@@ -354,7 +355,7 @@ class ApiClient {
 
   // Admin
   getAdminProducts(token: string) {
-    return this.request<AdminProduct[]>('/admin/products', {}, token);
+    return this.request<any[]>('/admin/products', {}, token).then((rows) => rows.map(this.mapAdminProduct));
   }
 
   createAdminProduct(payload: UpsertProductPayload, token: string) {
@@ -373,6 +374,10 @@ class ApiClient {
 
   deleteAdminProduct(productId: number, token: string) {
     return this.request(`/admin/products/${productId}`, { method: 'DELETE' }, token);
+  }
+
+  getAdminOrders(token: string) {
+    return this.request<any[]>('/admin/orders', {}, token).then((rows) => rows.map(this.mapAdminOrderSummary));
   }
 
   private transformProductPayload(payload: UpsertProductPayload) {
@@ -401,6 +406,44 @@ class ApiClient {
       non_book_brand: payload.nonBookBrand,
     };
   }
+  private mapAdminProduct = (raw: any): AdminProduct => ({
+    productId: raw.productId ?? raw.product_id,
+    name: raw.name,
+    price: Number(raw.price ?? 0),
+    stockQuantity: raw.stockQuantity ?? raw.stock_quantity ?? 0,
+    publisher: raw.publisher,
+    manufacturer: raw.manufacturer,
+    categories: raw.categories ?? raw.category_names ?? [],
+    authors: raw.authors ?? raw.author_names ?? [],
+  });
+
+  private mapAdminOrderItem = (raw: any): AdminOrderSummary['items'][number] => ({
+    productId: raw.productId ?? raw.product_id,
+    name: raw.name,
+    quantity: Number(raw.quantity ?? 0),
+    price: Number(raw.price ?? raw.unit_price ?? 0),
+  });
+
+  private mapAdminOrderSummary = (raw: any): AdminOrderSummary => {
+    const orderDate = raw.orderDate ?? raw.order_date ?? raw.created_at ?? null;
+    const rawItems = raw.items ?? raw.order_items ?? [];
+    return {
+      orderId: raw.orderId ?? raw.order_id,
+      orderStatus: raw.orderStatus ?? raw.order_status ?? raw.status ?? 'Pending',
+      orderDate: orderDate ?? new Date().toISOString(),
+      customerName: raw.customerName ?? raw.customer_name ?? 'Customer',
+      customerEmail: raw.customerEmail ?? raw.customer_email ?? null,
+      customerAddress: raw.customerAddress ?? raw.customer_address ?? raw.shipping_address ?? null,
+      total: Number(raw.total ?? raw.order_total ?? raw.grand_total ?? 0),
+      paymentStatus: raw.paymentStatus ?? raw.payment_status ?? raw.payment?.status ?? null,
+      paymentProvider: raw.paymentProvider ?? raw.payment_provider ?? raw.payment?.provider ?? null,
+      paymentBank: raw.paymentBank ?? raw.payment_bank ?? raw.payment?.bank ?? null,
+      transactionReference: raw.transactionReference ?? raw.transaction_reference ?? raw.payment?.transaction_reference ?? null,
+      shippingAddress: raw.shippingAddress ?? raw.shipping_address ?? raw.shipping?.address ?? null,
+      shippingMethod: raw.shippingMethod ?? raw.shipping_method ?? raw.shipping?.method ?? null,
+      items: Array.isArray(rawItems) ? rawItems.map(this.mapAdminOrderItem) : [],
+    };
+  };
 }
 
 export const apiClient = new ApiClient();

@@ -9,6 +9,7 @@ import OrderConfirmationPage from './pages/OrderConfirmation';
 import VnPayReturnPage from './pages/VnPayReturn';
 import AccountDashboardPage from './pages/AccountDashboard';
 import AdminProductsPage from './pages/AdminProducts';
+import LoginPage from './pages/Login';
 
 const App = () => (
   <Layout>
@@ -21,6 +22,7 @@ const App = () => (
       <Route path="/order-confirmation/:orderId" element={<OrderConfirmationPage />} />
       <Route path="/vnpay-return" element={<VnPayReturnPage />} />
       <Route path="/account" element={<AccountDashboardPage />} />
+      <Route path="/login" element={<LoginPage />} />
       <Route path="/admin" element={<AdminProductsPage />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>

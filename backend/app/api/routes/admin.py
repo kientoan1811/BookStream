@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ...api.deps import get_current_staff, get_db
 from ...models.entities import Staff
-from ...schemas.admin import AdminProduct, UpsertProductRequest
+from ...schemas.admin import AdminOrderSummary, AdminProduct, UpsertProductRequest
 from ...services import admin_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -39,3 +39,8 @@ def update_product(
 def delete_product(product_id: int, db: Session = Depends(get_db), staff: Staff = Depends(get_current_staff)):
     admin_service.delete_product(db, product_id)
     return {"status": "deleted"}
+
+
+@router.get("/orders", response_model=list[AdminOrderSummary])
+def admin_orders(db: Session = Depends(get_db), staff: Staff = Depends(get_current_staff)):
+    return admin_service.list_orders(db)

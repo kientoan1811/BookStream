@@ -166,6 +166,30 @@ export interface AdminProduct {
   authors: string[];
 }
 
+export interface AdminOrderItem {
+  productId: number;
+  name: string;
+  quantity: number;
+  price: number;
+}
+
+export interface AdminOrderSummary {
+  orderId: number;
+  orderStatus: string;
+  orderDate: string;
+  customerName: string;
+  customerEmail?: string | null;
+  customerAddress?: string | null;
+  total: number;
+  paymentStatus?: string | null;
+  paymentProvider?: string | null;
+  paymentBank?: string | null;
+  transactionReference?: string | null;
+  shippingAddress?: string | null;
+  shippingMethod?: string | null;
+  items: AdminOrderItem[];
+}
+
 export interface UpsertProductPayload {
   name: string;
   description?: string;

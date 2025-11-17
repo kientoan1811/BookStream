@@ -57,8 +57,8 @@ const Header = () => {
             <FiSearch style={{ position: 'absolute', left: 16, color: '#94a3b8' }} />
             <input className="search-input" placeholder="Search books, authors..." style={{ paddingLeft: 40 }} />
           </label>
-          <Link to="/account" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FiUser /> {profile ? profile.username : 'Account'}
+          <Link to={profile ? '/account' : '/login'} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <FiUser /> {profile ? profile.username : 'Login'}
           </Link>
           <Link to="/cart" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <FiShoppingCart /> Cart ({cartCount})

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useAuth } from '../context/AuthContext';
@@ -7,11 +7,9 @@ import type { CustomerProfile, OrderSummary } from '../types';
 import { formatCurrency } from '../utils/format';
 
 const AccountDashboardPage = () => {
-  const { customerToken, profile, loadingProfile, loginCustomer, registerCustomer, logoutCustomer, refreshProfile } = useAuth();
+  const { customerToken, profile, loadingProfile, logoutCustomer, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [editableProfile, setEditableProfile] = useState<CustomerProfile | null>(profile);
-  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
-  const [registerForm, setRegisterForm] = useState({ username: '', password: '', address: '', birthdate: '' });
 
   useEffect(() => {
     setEditableProfile(profile ?? null);
@@ -42,36 +40,7 @@ const AccountDashboardPage = () => {
   };
 
   if (!customerToken) {
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 30 }}>
-        <section className="panel">
-          <h2>Customer Login</h2>
-          <label style={{ display: 'flex', flexDirection: 'column', marginTop: 16, gap: 6 }}>
-            Username
-            <input value={loginForm.username} onChange={(event) => setLoginForm({ ...loginForm, username: event.target.value })} />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', marginTop: 16, gap: 6 }}>
-            Password
-            <input type="password" value={loginForm.password} onChange={(event) => setLoginForm({ ...loginForm, password: event.target.value })} />
-          </label>
-          <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={() => loginCustomer(loginForm.username, loginForm.password)}>
-            Log In
-          </button>
-        </section>
-        <section className="panel">
-          <h2>Register</h2>
-          {(['username', 'password', 'address', 'birthdate'] as (keyof typeof registerForm)[]).map((field) => (
-            <label key={field} style={{ display: 'flex', flexDirection: 'column', marginTop: 16, gap: 6 }}>
-              {field}
-              <input value={registerForm[field]} onChange={(event) => setRegisterForm({ ...registerForm, [field]: event.target.value })} />
-            </label>
-          ))}
-          <button className="btn btn-secondary" style={{ marginTop: 16 }} onClick={() => registerCustomer(registerForm.username, registerForm.password, registerForm.address, registerForm.birthdate)}>
-            Create Account
-          </button>
-        </section>
-      </div>
-    );
+    return <Navigate to="/login" replace />;
   }
 
   if (loadingProfile || !editableProfile) {
