@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from ..core.config import settings
 from ..core.security import decode_access_token
 from ..db.session import get_session
-from ..models.entities import Customer, Staff
+from ..db.sql_utils import fetch_one
+from ..models.context import CustomerContext, StaffContext
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{settings.api_v1_str}/auth/customer/login",
@@ -38,17 +39,39 @@ def _decode_token(token: str, expected_scope: str) -> int:
     return int(payload.get("sub"))
 
 
-def get_current_customer(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> Customer:
+def get_current_customer(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> CustomerContext:
     user_id = _decode_token(token, "customer")
-    customer = db.get(Customer, user_id)
+    customer = fetch_one(
+        db,
+        """
+        SELECT customer_id, username, address, birthdate, loyalty_points
+        FROM customer
+        WHERE customer_id = :customer_id
+        """,
+        {"customer_id": user_id},
+    )
     if not customer:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Customer not found")
-    return customer
+    return CustomerContext(
+        customer_id=customer["customer_id"],
+        username=customer["username"],
+        address=customer["address"],
+        birthdate=customer["birthdate"],
+        loyalty_points=customer["loyalty_points"],
+    )
 
 
-def get_current_staff(db: Session = Depends(get_db), token: str = Depends(staff_oauth2_scheme)) -> Staff:
+def get_current_staff(db: Session = Depends(get_db), token: str = Depends(staff_oauth2_scheme)) -> StaffContext:
     staff_id = _decode_token(token, "staff")
-    staff = db.get(Staff, staff_id)
+    staff = fetch_one(
+        db,
+        """
+        SELECT staff_id, username
+        FROM staff
+        WHERE staff_id = :staff_id
+        """,
+        {"staff_id": staff_id},
+    )
     if not staff:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Staff not found")
-    return staff
+    return StaffContext(staff_id=staff["staff_id"], username=staff["username"])

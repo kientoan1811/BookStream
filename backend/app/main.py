@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api.router import api_router
+from .controllers.router import api_router
 from .core.config import settings
 
 app = FastAPI(title=settings.app_name)

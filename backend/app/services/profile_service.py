@@ -3,64 +3,125 @@ from __future__ import annotations
 from typing import List
 
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
-from ..models.entities import Customer, CustomerPhone, CustomerOrder, Review
-from ..schemas.cart import OrderSummary
-from ..schemas.profile import CustomerProfile, UpdateProfileRequest
+from ..db.sql_utils import execute, fetch_all, fetch_one
+from ..models.context import CustomerContext
+from ..views.cart import OrderSummary
+from ..views.catalog import ReviewOut
+from ..views.profile import CustomerProfile, UpdateProfileRequest
 from .cart_service import get_order
 
 
-def get_profile(db: Session, customer: Customer) -> CustomerProfile:
-    phones = [phone.phone_number for phone in customer.phones]
+def get_profile(db: Session, customer: CustomerContext) -> CustomerProfile:
+    row = fetch_one(
+        db,
+        """
+        SELECT customer_id, username, address, birthdate, loyalty_points
+        FROM customer
+        WHERE customer_id = :customer_id
+        """,
+        {"customer_id": customer.customer_id},
+    )
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    phones = [
+        entry["phone_number"]
+        for entry in fetch_all(
+            db,
+            "SELECT phone_number FROM customer_phone WHERE customer_id = :customer_id",
+            {"customer_id": customer.customer_id},
+        )
+    ]
     return CustomerProfile(
-        customer_id=customer.customer_id,
-        username=customer.username,
-        address=customer.address,
-        birthdate=customer.birthdate,
-        loyalty_points=customer.loyalty_points,
+        customer_id=row["customer_id"],
+        username=row["username"],
+        address=row["address"],
+        birthdate=row["birthdate"],
+        loyalty_points=row["loyalty_points"],
         phones=phones,
     )
 
 
-def update_profile(db: Session, customer: Customer, payload: UpdateProfileRequest) -> CustomerProfile:
-    customer.address = payload.address
-    customer.birthdate = payload.birthdate
-    db.query(CustomerPhone).filter(CustomerPhone.customer_id == customer.customer_id).delete()
+def update_profile(db: Session, customer: CustomerContext, payload: UpdateProfileRequest) -> CustomerProfile:
+    execute(
+        db,
+        """
+        UPDATE customer
+        SET address = :address, birthdate = :birthdate
+        WHERE customer_id = :customer_id
+        """,
+        {"address": payload.address, "birthdate": payload.birthdate, "customer_id": customer.customer_id},
+    )
+    execute(db, "DELETE FROM customer_phone WHERE customer_id = :customer_id", {"customer_id": customer.customer_id})
     for phone in payload.phones:
-        db.add(CustomerPhone(customer_id=customer.customer_id, phone_number=phone))
+        execute(
+            db,
+            "INSERT INTO customer_phone (customer_id, phone_number) VALUES (:customer_id, :phone_number)",
+            {"customer_id": customer.customer_id, "phone_number": phone},
+        )
     db.commit()
-    db.refresh(customer)
     return get_profile(db, customer)
 
 
-def list_orders(db: Session, customer: Customer) -> List[OrderSummary]:
-    orders = (
-        db.query(CustomerOrder)
-        .filter(CustomerOrder.customer_id == customer.customer_id, CustomerOrder.order_status != "Cart")
-        .order_by(CustomerOrder.order_date.desc())
+def list_orders(db: Session, customer: CustomerContext) -> List[OrderSummary]:
+    order_ids = [
+        row["order_id"]
+        for row in fetch_all(
+            db,
+            """
+            SELECT order_id
+            FROM customer_order
+            WHERE customer_id = :customer_id AND order_status != 'Cart'
+            ORDER BY order_date DESC
+            """,
+            {"customer_id": customer.customer_id},
+        )
+    ]
+    return [get_order(db, order_id, customer.customer_id) for order_id in order_ids]
+
+
+def list_reviews_by_customer(db: Session, customer: CustomerContext):
+    rows = fetch_all(
+        db,
+        """
+        SELECT
+            r.review_id,
+            r.rating,
+            r.review_date,
+            r.content,
+            c.username AS customer_name,
+            r.product_id,
+            p.name AS product_name
+        FROM review r
+        JOIN customer c ON c.customer_id = r.customer_id
+        JOIN product p ON p.product_id = r.product_id
+        WHERE r.customer_id = :customer_id
+        ORDER BY r.review_date DESC
+        """,
+        {"customer_id": customer.customer_id},
     )
-    return [get_order(db, order.order_id, customer) for order in orders]
+    return [
+        ReviewOut(
+            review_id=row["review_id"],
+            rating=row["rating"],
+            review_date=row["review_date"],
+            content=row["content"],
+            customer_name=row["customer_name"],
+            product_id=row["product_id"],
+            product_name=row["product_name"],
+        )
+        for row in rows
+    ]
 
 
-def list_reviews_by_customer(db: Session, customer: Customer):
-    reviews = (
-        db.query(Review)
-        .options(joinedload(Review.product))
-        .filter(Review.customer_id == customer.customer_id)
-        .order_by(Review.review_date.desc())
-        .all()
+def delete_review(db: Session, customer_id: int, review_id: int) -> None:
+    result = execute(
+        db,
+        "DELETE FROM review WHERE review_id = :review_id AND customer_id = :customer_id",
+        {"review_id": review_id, "customer_id": customer_id},
     )
-    return reviews
-
-
-def delete_review(db: Session, customer: Customer, review_id: int) -> None:
-    review = (
-        db.query(Review)
-        .filter(Review.review_id == review_id, Review.customer_id == customer.customer_id)
-        .first()
-    )
-    if not review:
+    if result.rowcount == 0:
+        db.rollback()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
-    db.delete(review)
     db.commit()

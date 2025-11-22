@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ...api.deps import get_current_customer, get_db
-from ...models.entities import Customer
-from ...schemas.cart import CartSummary, CheckoutRequest, OrderSummary
-from ...schemas.payment import VnPayConfirmResponse, VnPayInitRequest, VnPayInitResponse
+from .deps import get_current_customer, get_db
+from ...models.context import CustomerContext
+from ...views.cart import CartSummary, CheckoutRequest, OrderSummary
+from ...views.payment import VnPayConfirmResponse, VnPayInitRequest, VnPayInitResponse
 from ...services import cart_service, vnpay_service
 
 
@@ -20,12 +20,12 @@ router = APIRouter(prefix="/cart", tags=["cart"])
 
 
 @router.get("", response_model=CartSummary)
-def get_cart(db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)):
+def get_cart(db: Session = Depends(get_db), customer: CustomerContext = Depends(get_current_customer)):
     return cart_service.get_cart(db, customer)
 
 
 @router.post("/items", response_model=CartSummary)
-def add_item(payload: CartItemRequest, db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)):
+def add_item(payload: CartItemRequest, db: Session = Depends(get_db), customer: CustomerContext = Depends(get_current_customer)):
     return cart_service.add_item(db, customer, payload.product_id, payload.quantity)
 
 
@@ -34,18 +34,18 @@ def update_item(
     product_id: int,
     payload: CartItemRequest,
     db: Session = Depends(get_db),
-    customer: Customer = Depends(get_current_customer),
+    customer: CustomerContext = Depends(get_current_customer),
 ):
     return cart_service.update_item(db, customer, product_id, payload.quantity)
 
 
 @router.delete("/items/{product_id}", response_model=CartSummary)
-def remove_item(product_id: int, db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)):
+def remove_item(product_id: int, db: Session = Depends(get_db), customer: CustomerContext = Depends(get_current_customer)):
     return cart_service.remove_item(db, customer, product_id)
 
 
 @router.post("/checkout", response_model=OrderSummary)
-def checkout(payload: CheckoutRequest, db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)):
+def checkout(payload: CheckoutRequest, db: Session = Depends(get_db), customer: CustomerContext = Depends(get_current_customer)):
     return cart_service.checkout(db, customer, payload)
 
 
@@ -54,7 +54,7 @@ def create_vnpay_url(
     payload: VnPayInitRequest,
     request: Request,
     db: Session = Depends(get_db),
-    customer: Customer = Depends(get_current_customer),
+    customer: CustomerContext = Depends(get_current_customer),
 ) -> VnPayInitResponse:
     cart = cart_service.get_cart(db, customer)
     if not cart.items:
@@ -84,18 +84,18 @@ def create_vnpay_url(
 def confirm_vnpay_payment(
     payload: dict[str, str],
     db: Session = Depends(get_db),
-    customer: Customer = Depends(get_current_customer),
+    customer: CustomerContext = Depends(get_current_customer),
 ) -> VnPayConfirmResponse:
     params = {key: str(value) for key, value in payload.items()}
     if not vnpay_service.verify_signature(params):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid VNPay signature")
     payment = cart_service.mark_vnpay_payment_status(db, params)
-    if payment.order.customer_id != customer.customer_id:
+    if payment["customer_id"] != customer.customer_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Payment does not belong to this customer")
-    message = "Payment confirmed" if payment.status == "Paid" else "Payment failed"
-    return VnPayConfirmResponse(order_id=payment.order_id, payment_status=payment.status or "Pending", message=message)
+    message = "Payment confirmed" if payment["status"] == "Paid" else "Payment failed"
+    return VnPayConfirmResponse(order_id=payment["order_id"], payment_status=payment["status"], message=message)
 
 
 @router.get("/orders/{order_id}", response_model=OrderSummary)
-def order_detail(order_id: int, db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)):
-    return cart_service.get_order(db, order_id, customer)
+def order_detail(order_id: int, db: Session = Depends(get_db), customer: CustomerContext = Depends(get_current_customer)):
+    return cart_service.get_order(db, order_id, customer.customer_id)

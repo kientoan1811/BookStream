@@ -3,7 +3,7 @@ USE bookstore;
 INSERT INTO manufacturer (tax_id_number, address, website, phone_no) VALUES
                                                                          ('MFRVN01', '123 Đường Nguyễn Huệ, Quận 1, Hồ Chí Minh', 'https://saigonprint.vn', '+84-28-3821-0001'),
                                                                          ('MFRVN02', '45 Nguyễn Văn Trỗi, Phú Nhuận, Hồ Chí Minh', 'https://vietquangmedia.vn', '+84-28-3999-1122'),
-                                                                         ('MFRVN03', '89 Trần Hưng Đạo, Quận 5, Hồ Chí Minh', 'https://sakurastationery.vn', '+84-28-3855-7788'),
+                                                                            ('MFRVN03', '89 Trần Hưng Đạo, Quận 5, Hồ Chí Minh', 'https://sakurastationery.vn', '+84-28-3855-7788'),
                                                                          ('MFRVN04', '12 Nguyễn Thị Minh Khai, Quận 3, Hồ Chí Minh', 'https://saigonkraft.vn', '+84-28-3832-6677'),
                                                                          ('MFRVN05', '5 Lê Lợi, Quận 1, Hồ Chí Minh', 'https://moclamaudio.vn', '+84-28-7300-8899');
 

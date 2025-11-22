@@ -3,8 +3,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ...api.deps import get_db
-from ...schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from .deps import get_db
+from ...views.auth import LoginRequest, RegisterRequest, TokenResponse
 from ...services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
