@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import BookCard from '../components/cards/BookCard';
 import FilterPanel from '../components/filters/FilterPanel';
 import { apiClient } from '../services/ApiClient';
@@ -20,9 +21,20 @@ const sortOptions = [
 ];
 
 const CategoriesPage = () => {
-  const [filters, setFilters] = useState(defaultFilters);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const searchParam = new URLSearchParams(location.search).get('search') ?? '';
+
+  const [filters, setFilters] = useState({ ...defaultFilters, query: searchParam });
+  const [searchDraft, setSearchDraft] = useState(searchParam);
   const [sort, setSort] = useState(sortOptions[0].value);
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setFilters((prev) => ({ ...prev, query: searchParam }));
+    setSearchDraft(searchParam);
+    setPage(1);
+  }, [searchParam]);
 
   const categoriesState = useAsyncData(() => apiClient.getCategories(), []);
   const booksState = useAsyncData(
@@ -59,18 +71,31 @@ const CategoriesPage = () => {
     <div style={{ display: 'flex', gap: 40 }}>
       <FilterPanel
         filters={filters}
+        searchDraft={searchDraft}
         availableCategories={(categoriesState.data ?? []).map((cat) => cat.name)}
         availablePublishers={publisherOptions}
         onChange={(next) => {
           setFilters(next);
           setPage(1);
         }}
+        onSearchDraftChange={setSearchDraft}
+        onSubmitSearch={() => {
+          setFilters((prev) => ({ ...prev, query: searchDraft }));
+          setPage(1);
+          const params = new URLSearchParams(location.search);
+          if (searchDraft) {
+            params.set('search', searchDraft);
+          } else {
+            params.delete('search');
+          }
+          navigate(`/categories${params.toString() ? `?${params.toString()}` : ''}`, { replace: true });
+        }}
       />
       <section style={{ flex: 1 }}>
         <div className="section-header">
           <div>
             <h2>All Books ({booksState.data.total})</h2>
-            <p style={{ color: '#94a3b8', margin: 0 }}>Filters and sorting run directly against MySQL.</p>
+            <p style={{ color: '#94a3b8', margin: 0 }}>Filter and sort the full catalog in real time.</p>
           </div>
           <select value={sort} onChange={(event) => setSort(event.target.value)} style={{ padding: '10px 16px', borderRadius: 999, border: '1px solid var(--border-color)' }}>
             {sortOptions.map((option) => (

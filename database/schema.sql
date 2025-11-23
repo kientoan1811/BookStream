@@ -1,6 +1,6 @@
     -- BookStream schema aligned with Assignment 1 relational design and Assignment 2 rules
     DROP DATABASE IF EXISTS bookstream;
-    CREATE DATABASE bookstream CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    -- CREATE DATABASE bookstream CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     USE bookstream;
 
     -- DBA task: create sManager account with full privileges on this schema

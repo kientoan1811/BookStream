@@ -10,6 +10,8 @@ class VnPayInitRequest(BaseModel):
     locale: Optional[str] = None
     transaction_reference: Optional[str] = None
     order_info: Optional[str] = None
+    voucher_id: Optional[int] = None
+    shipping_method: Optional[str] = None
 
 
 class VnPayInitResponse(BaseModel):

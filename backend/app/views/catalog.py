@@ -39,11 +39,15 @@ class BookDetail(ORMModel):
     description: Optional[str]
     price: float
     stock_quantity: int
+    product_type: Optional[str] = None
     isbn: Optional[str]
     publication_date: Optional[date]
     edition: Optional[str]
     publisher: Optional[str]
     manufacturer: Optional[str]
+    non_book_type: Optional[str] = None
+    non_book_material: Optional[str] = None
+    non_book_brand: Optional[str] = None
     categories: List[str]
     authors: List[str]
     average_rating: float
@@ -57,6 +61,7 @@ class ReviewOut(ORMModel):
     content: Optional[str]
     customer_name: str
     product_id: int
+    order_id: int
     product_name: Optional[str]
 
 

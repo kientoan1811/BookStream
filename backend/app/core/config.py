@@ -24,7 +24,7 @@ class Settings:
     mysql_port: int = int(os.getenv("MYSQL_PORT", "3306"))
     mysql_user: str = os.getenv("MYSQL_USER", "root")
     mysql_password: str = os.getenv("MYSQL_PASSWORD", "")
-    mysql_db: str = os.getenv("MYSQL_DATABASE", "bookstore")
+    mysql_db: str = os.getenv("MYSQL_DATABASE", "bookstream")
     sqlalchemy_echo: bool = os.getenv("SQL_ECHO", "false").lower() == "true"
     jwt_secret: str = os.getenv("JWT_SECRET", "change-me")
     jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")

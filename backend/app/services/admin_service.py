@@ -6,8 +6,13 @@ from typing import List, Mapping, Sequence
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from ..core.security import get_password_hash
 from ..db.sql_utils import execute, fetch_all, fetch_one
 from ..views.admin import AdminOrderItem, AdminOrderSummary, AdminProduct, UpsertProductRequest
+from ..views.customer_admin import AdminCustomerResponse
+from ..views.review import ReviewModerationResponse
+from ..views.staff import StaffCreateRequest, StaffResponse, StaffUpdateRequest
+from ..views.voucher import VoucherCreateRequest, VoucherResponse, VoucherUpdateRequest
 
 _ADMIN_PRODUCT_SELECT = """
 SELECT
@@ -15,14 +20,17 @@ SELECT
     p.name,
     p.price,
     p.stock_quantity,
-    b.publisher_name AS publisher,
-    p.tax_id_number AS manufacturer,
+    pub.name AS publisher,
+    m.company_name AS manufacturer,
     GROUP_CONCAT(DISTINCT pc.category) AS category_names,
-    GROUP_CONCAT(DISTINCT CONCAT('Author #', ab.author_id)) AS author_names
+    GROUP_CONCAT(DISTINCT a.full_name) AS author_names
 FROM product p
 LEFT JOIN book b ON b.product_id = p.product_id
+LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
+LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
 LEFT JOIN product_category pc ON pc.product_id = p.product_id
-LEFT JOIN author_book ab ON ab.product_id = p.product_id
+LEFT JOIN book_author ba ON ba.book_id = p.product_id
+LEFT JOIN authors a ON a.author_id = ba.author_id
 """
 
 _ADMIN_PRODUCT_GROUP = """
@@ -31,8 +39,8 @@ GROUP BY
     p.name,
     p.price,
     p.stock_quantity,
-    b.publisher_name,
-    p.tax_id_number
+    pub.name,
+    m.company_name
 """
 
 
@@ -81,11 +89,11 @@ def _apply_categories(db: Session, product_id: int, categories: Sequence[str]) -
 
 
 def _apply_authors(db: Session, product_id: int, author_ids: Sequence[int]) -> None:
-    execute(db, "DELETE FROM author_book WHERE product_id = :product_id", {"product_id": product_id})
+    execute(db, "DELETE FROM book_author WHERE book_id = :product_id", {"product_id": product_id})
     for author_id in author_ids:
         execute(
             db,
-            "INSERT INTO author_book (product_id, author_id) VALUES (:product_id, :author_id)",
+            "INSERT INTO book_author (book_id, author_id) VALUES (:product_id, :author_id)",
             {"product_id": product_id, "author_id": author_id},
         )
 
@@ -108,21 +116,21 @@ def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
     product_id = int(result.lastrowid)
 
     if payload.product_type == "book":
-        if not payload.publisher_name:
+        if not payload.publisher_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher required")
-        publication_date = date.fromisoformat(payload.publication_date) if payload.publication_date else None
+        publication_date = date.fromisoformat(payload.publication_date) if payload.publication_date else date.today()
         execute(
             db,
             """
-            INSERT INTO book (product_id, isbn, publication_date, edition, publisher_name)
-            VALUES (:product_id, :isbn, :publication_date, :edition, :publisher_name)
+            INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id)
+            VALUES (:product_id, :isbn, :publication_date, :edition, :publisher_id)
             """,
             {
                 "product_id": product_id,
                 "isbn": payload.isbn,
                 "publication_date": publication_date,
                 "edition": payload.edition,
-                "publisher_name": payload.publisher_name,
+                "publisher_id": payload.publisher_id,
             },
         )
         if payload.is_hardcopy:
@@ -143,12 +151,12 @@ def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
             execute(
                 db,
                 """
-                INSERT INTO softcopy (product_id, license, file_format)
-                VALUES (:product_id, :license, :file_format)
+                INSERT INTO softcopy (product_id, license_key, file_format)
+                VALUES (:product_id, :license_key, :file_format)
                 """,
                 {
                     "product_id": product_id,
-                    "license": payload.softcopy_license,
+                    "license_key": payload.softcopy_license_key,
                     "file_format": payload.softcopy_file_format,
                 },
             )
@@ -203,9 +211,9 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
     )
 
     if payload.product_type == "book":
-        if not payload.publisher_name:
+        if not payload.publisher_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher required")
-        publication_date = date.fromisoformat(payload.publication_date) if payload.publication_date else None
+        publication_date = date.fromisoformat(payload.publication_date) if payload.publication_date else date.today()
         exists = fetch_one(db, "SELECT product_id FROM book WHERE product_id = :product_id", {"product_id": product_id})
         if exists:
             execute(
@@ -215,14 +223,14 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
                 SET isbn = :isbn,
                     publication_date = :publication_date,
                     edition = :edition,
-                    publisher_name = :publisher_name
+                    publisher_id = :publisher_id
                 WHERE product_id = :product_id
                 """,
                 {
                     "isbn": payload.isbn,
                     "publication_date": publication_date,
                     "edition": payload.edition,
-                    "publisher_name": payload.publisher_name,
+                    "publisher_id": payload.publisher_id,
                     "product_id": product_id,
                 },
             )
@@ -230,15 +238,15 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
             execute(
                 db,
                 """
-                INSERT INTO book (product_id, isbn, publication_date, edition, publisher_name)
-                VALUES (:product_id, :isbn, :publication_date, :edition, :publisher_name)
+                INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id)
+                VALUES (:product_id, :isbn, :publication_date, :edition, :publisher_id)
                 """,
                 {
                     "product_id": product_id,
                     "isbn": payload.isbn,
                     "publication_date": publication_date,
                     "edition": payload.edition,
-                    "publisher_name": payload.publisher_name,
+                    "publisher_id": payload.publisher_id,
                 },
             )
         if payload.is_hardcopy:
@@ -285,12 +293,12 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
                     db,
                     """
                     UPDATE softcopy
-                    SET license = :license,
+                    SET license_key = :license_key,
                         file_format = :file_format
                     WHERE product_id = :product_id
                     """,
                     {
-                        "license": payload.softcopy_license,
+                        "license_key": payload.softcopy_license_key,
                         "file_format": payload.softcopy_file_format,
                         "product_id": product_id,
                     },
@@ -299,12 +307,12 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
                 execute(
                     db,
                     """
-                    INSERT INTO softcopy (product_id, license, file_format)
-                    VALUES (:product_id, :license, :file_format)
+                    INSERT INTO softcopy (product_id, license_key, file_format)
+                    VALUES (:product_id, :license_key, :file_format)
                     """,
                     {
                         "product_id": product_id,
-                        "license": payload.softcopy_license,
+                        "license_key": payload.softcopy_license_key,
                         "file_format": payload.softcopy_file_format,
                     },
                 )
@@ -368,11 +376,11 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
             co.order_status,
             co.order_date,
             co.customer_id,
-            c.username AS customer_name,
-            c.address AS customer_address
+            c.full_name AS customer_name,
+            c.email AS customer_email,
+            c.default_address AS customer_address
         FROM customer_order co
         LEFT JOIN customer c ON c.customer_id = co.customer_id
-        WHERE co.order_status != 'Cart'
         ORDER BY co.order_date DESC
         """,
     )
@@ -383,13 +391,13 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
             db,
             """
             SELECT
-                oi.product_id,
-                oi.quantity,
+                op.product_id,
+                op.quantity,
                 p.name,
                 p.price
-            FROM order_item oi
-            LEFT JOIN product p ON p.product_id = oi.product_id
-            WHERE oi.order_id = :order_id
+            FROM order_product op
+            LEFT JOIN product p ON p.product_id = op.product_id
+            WHERE op.order_id = :order_id
             """,
             {"order_id": order["order_id"]},
         )
@@ -407,8 +415,6 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
             LEFT JOIN online_payment op ON op.payment_id = p.payment_id
             LEFT JOIN in_person_payment ip ON ip.payment_id = p.payment_id
             WHERE p.order_id = :order_id
-            ORDER BY p.payment_id DESC
-            LIMIT 1
             """,
             {"order_id": order["order_id"]},
         )
@@ -418,8 +424,6 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
             SELECT address, method
             FROM shipping_record
             WHERE order_id = :order_id
-            ORDER BY delivery_id DESC
-            LIMIT 1
             """,
             {"order_id": order["order_id"]},
         )
@@ -435,13 +439,16 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
                 payment_bank = payment["online_provider"]
             elif payment["invoice_id"]:
                 payment_provider = "In Person"
+        order_date = order["order_date"]
+        if hasattr(order_date, "date"):
+            order_date = order_date.date()
         summaries.append(
             AdminOrderSummary(
                 order_id=order["order_id"],
                 order_status=payment_status or order["order_status"],
-                order_date=order["order_date"].isoformat() if order["order_date"] else None,
+                order_date=order_date,
                 customer_name=order["customer_name"] or "Customer",
-                customer_email=None,
+                customer_email=order["customer_email"],
                 customer_address=order["customer_address"],
                 total=round(total, 2),
                 payment_status=payment_status,
@@ -462,3 +469,373 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
             )
         )
     return summaries
+
+
+def update_order_status(db: Session, order_id: int, status_value: str) -> AdminOrderSummary:
+    allowed = {"Pending", "Processing", "Completed", "Cancelled"}
+    normalized = status_value.title()
+    if normalized not in allowed:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid status")
+    exists = fetch_one(db, "SELECT order_id FROM customer_order WHERE order_id = :order_id", {"order_id": order_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    execute(
+        db,
+        "UPDATE customer_order SET order_status = :status WHERE order_id = :order_id",
+        {"status": normalized, "order_id": order_id},
+    )
+    execute(
+        db,
+        """
+        UPDATE payment
+        SET status = CASE
+            WHEN :status = 'Cancelled' THEN 'Failed'
+            WHEN :status = 'Completed' THEN 'Completed'
+            ELSE status
+        END
+        WHERE order_id = :order_id
+        """,
+        {"status": normalized, "order_id": order_id},
+    )
+    db.commit()
+    refreshed = fetch_one(
+        db,
+        """
+        SELECT
+            co.order_id,
+            co.order_status,
+            co.order_date,
+            co.customer_id,
+            c.full_name AS customer_name,
+            c.email AS customer_email,
+            c.default_address AS customer_address
+        FROM customer_order co
+        LEFT JOIN customer c ON c.customer_id = co.customer_id
+        WHERE co.order_id = :order_id
+        """,
+        {"order_id": order_id},
+    )
+    if not refreshed:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found after update")
+    items = fetch_all(
+        db,
+        """
+            SELECT
+                op.product_id,
+                op.quantity,
+                p.name,
+                p.price
+            FROM order_product op
+            LEFT JOIN product p ON p.product_id = op.product_id
+            WHERE op.order_id = :order_id
+            """,
+            {"order_id": order_id},
+    )
+    total = sum(item["quantity"] * float(item["price"] or 0) for item in items)
+    return AdminOrderSummary(
+        order_id=refreshed["order_id"],
+        order_status=normalized,
+        order_date=refreshed["order_date"].isoformat() if refreshed["order_date"] else None,
+        customer_name=refreshed["customer_name"] or "Customer",
+        customer_email=refreshed["customer_email"],
+        customer_address=refreshed["customer_address"],
+        total=round(total, 2),
+        payment_status=None,
+        payment_provider=None,
+        payment_reference=None,
+        payment_bank=None,
+        shipping_address=None,
+        shipping_method=None,
+        items=[
+            AdminOrderItem(
+                product_id=item["product_id"],
+                name=item["name"] or f"Product #{item['product_id']}",
+                quantity=item["quantity"],
+                price=float(item["price"] or 0),
+            )
+            for item in items
+        ],
+    )
+
+
+def list_vouchers(db: Session) -> List[VoucherResponse]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT voucher_id, code, expiration_date, discount_percentage, date_issued
+        FROM voucher
+        ORDER BY voucher_id DESC
+        """,
+    )
+    return [
+        VoucherResponse(
+            voucher_id=row["voucher_id"],
+            code=row["code"],
+            expiration_date=row["expiration_date"],
+            discount_percentage=float(row["discount_percentage"] or 0),
+            date_issued=row["date_issued"],
+        )
+        for row in rows
+    ]
+
+
+def create_voucher(db: Session, payload: VoucherCreateRequest) -> VoucherResponse:
+    result = execute(
+        db,
+        """
+        INSERT INTO voucher (code, expiration_date, discount_percentage, date_issued)
+        VALUES (:code, :expiration_date, :discount_percentage, :date_issued)
+        """,
+        {
+            "code": payload.code,
+            "expiration_date": payload.expiration_date,
+            "discount_percentage": payload.discount_percentage,
+            "date_issued": payload.date_issued,
+        },
+    )
+    db.commit()
+    voucher_id = int(result.lastrowid)
+    row = fetch_one(
+        db,
+        "SELECT voucher_id, code, expiration_date, discount_percentage, date_issued FROM voucher WHERE voucher_id = :voucher_id",
+        {"voucher_id": voucher_id},
+    )
+    return VoucherResponse(
+        voucher_id=voucher_id,
+        code=row["code"] if row else payload.code,
+        expiration_date=row["expiration_date"] if row else payload.expiration_date,
+        discount_percentage=float(row["discount_percentage"] or payload.discount_percentage),
+        date_issued=row["date_issued"] if row else payload.date_issued,
+    )
+
+
+def update_voucher(db: Session, voucher_id: int, payload: VoucherUpdateRequest) -> VoucherResponse:
+    exists = fetch_one(db, "SELECT voucher_id FROM voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Voucher not found")
+    execute(
+        db,
+        """
+        UPDATE voucher
+        SET code = COALESCE(:code, code),
+            expiration_date = COALESCE(:expiration_date, expiration_date),
+            discount_percentage = COALESCE(:discount_percentage, discount_percentage),
+            date_issued = COALESCE(:date_issued, date_issued)
+        WHERE voucher_id = :voucher_id
+        """,
+        {
+            "code": payload.code,
+            "expiration_date": payload.expiration_date,
+            "discount_percentage": payload.discount_percentage,
+            "date_issued": payload.date_issued,
+            "voucher_id": voucher_id,
+        },
+    )
+    db.commit()
+    row = fetch_one(
+        db,
+        "SELECT voucher_id, code, expiration_date, discount_percentage, date_issued FROM voucher WHERE voucher_id = :voucher_id",
+        {"voucher_id": voucher_id},
+    )
+    return VoucherResponse(
+        voucher_id=voucher_id,
+        code=row["code"],
+        expiration_date=row["expiration_date"],
+        discount_percentage=float(row["discount_percentage"] or 0),
+        date_issued=row["date_issued"],
+    )
+
+
+def delete_voucher(db: Session, voucher_id: int) -> None:
+    exists = fetch_one(db, "SELECT voucher_id FROM voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Voucher not found")
+    execute(db, "DELETE FROM customer_voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
+    execute(db, "DELETE FROM voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
+    db.commit()
+
+
+def list_staff(db: Session) -> List[StaffResponse]:
+    rows = fetch_all(db, "SELECT staff_id, username, email, full_name, role, salary FROM staff ORDER BY staff_id DESC")
+    return [
+        StaffResponse(
+            staff_id=row["staff_id"],
+            username=row["username"],
+            email=row["email"],
+            full_name=row["full_name"],
+            role=row["role"],
+            salary=float(row["salary"] or 0),
+        )
+        for row in rows
+    ]
+
+
+def create_staff(db: Session, payload: StaffCreateRequest) -> StaffResponse:
+    existing = fetch_one(
+        db,
+        "SELECT staff_id FROM staff WHERE username = :username OR email = :email OR staff_id = :staff_id",
+        {"username": payload.username, "email": payload.email, "staff_id": payload.staff_id},
+    )
+    if existing:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Staff already exists")
+    result = execute(
+        db,
+        """
+        INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, salary)
+        VALUES (:staff_id, :full_name, :username, :email, :password_hash, :role, :salary)
+        """,
+        {
+            "staff_id": payload.staff_id,
+            "full_name": payload.full_name,
+            "username": payload.username,
+            "email": payload.email,
+            "password_hash": get_password_hash(payload.password),
+            "role": payload.role,
+            "salary": payload.salary,
+        },
+    )
+    db.commit()
+    return StaffResponse(
+        staff_id=payload.staff_id,
+        username=payload.username,
+        email=payload.email,
+        full_name=payload.full_name,
+        role=payload.role,
+        salary=payload.salary,
+    )
+
+
+def update_staff(db: Session, staff_id: str, payload: StaffUpdateRequest) -> StaffResponse:
+    staff = fetch_one(
+        db, "SELECT staff_id, username, email, full_name, role, salary FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id}
+    )
+    if not staff:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    execute(
+        db,
+        """
+        UPDATE staff
+        SET email = COALESCE(:email, email),
+            full_name = COALESCE(:full_name, full_name),
+            role = COALESCE(:role, role),
+            salary = COALESCE(:salary, salary),
+            password_hash = COALESCE(:password_hash, password_hash)
+        WHERE staff_id = :staff_id
+        """,
+        {
+            "email": payload.email,
+            "full_name": payload.full_name,
+            "role": payload.role,
+            "salary": payload.salary,
+            "password_hash": get_password_hash(payload.password) if payload.password else None,
+            "staff_id": staff_id,
+        },
+    )
+    db.commit()
+    updated = fetch_one(
+        db, "SELECT staff_id, username, email, full_name, role, salary FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id}
+    )
+    return StaffResponse(
+        staff_id=updated["staff_id"],
+        username=updated["username"],
+        email=updated["email"],
+        full_name=updated["full_name"],
+        role=updated["role"],
+        salary=float(updated["salary"] or 0),
+    )
+
+
+def delete_staff(db: Session, staff_id: str) -> None:
+    exists = fetch_one(db, "SELECT staff_id FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    execute(db, "DELETE FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id})
+    db.commit()
+
+
+def list_reviews(db: Session) -> List[ReviewModerationResponse]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT
+            r.review_id,
+            r.rating,
+            r.review_date,
+            r.content,
+            c.full_name AS customer_name,
+            p.name AS book_name,
+            r.product_id,
+            r.order_id
+        FROM review r
+        JOIN customer c ON c.customer_id = r.customer_id
+        JOIN product p ON p.product_id = r.product_id
+        ORDER BY r.review_date DESC
+        """,
+    )
+    return [
+        ReviewModerationResponse(
+            review_id=row["review_id"],
+            rating=row["rating"],
+            review_date=row["review_date"],
+            content=row["content"],
+            customer_name=row["customer_name"],
+            book_name=row["book_name"],
+            product_id=row["product_id"],
+            order_id=row["order_id"],
+        )
+        for row in rows
+    ]
+
+
+def delete_review(db: Session, review_id: int) -> None:
+    exists = fetch_one(db, "SELECT review_id FROM review WHERE review_id = :review_id", {"review_id": review_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    execute(db, "DELETE FROM review WHERE review_id = :review_id", {"review_id": review_id})
+    db.commit()
+
+
+def list_customers(db: Session) -> List[AdminCustomerResponse]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT
+            c.customer_id,
+            c.full_name,
+            c.username,
+            c.email,
+            c.default_address,
+            c.birthdate,
+            c.loyalty_points,
+            COUNT(DISTINCT co.order_id) AS total_orders,
+            COALESCE(SUM(op.quantity * p.price), 0) AS total_spent
+        FROM customer c
+        LEFT JOIN customer_order co ON co.customer_id = c.customer_id AND co.order_status != 'Pending'
+        LEFT JOIN order_product op ON op.order_id = co.order_id
+        LEFT JOIN product p ON p.product_id = op.product_id
+        GROUP BY c.customer_id, c.full_name, c.username, c.email, c.default_address, c.birthdate, c.loyalty_points
+        ORDER BY c.customer_id DESC
+        """,
+    )
+    return [
+        AdminCustomerResponse(
+            customer_id=row["customer_id"],
+            full_name=row["full_name"],
+            username=row["username"],
+            email=row["email"],
+            default_address=row["default_address"],
+            birthdate=row["birthdate"],
+            loyalty_points=row["loyalty_points"],
+            total_orders=int(row["total_orders"] or 0),
+            total_spent=float(row["total_spent"] or 0),
+        )
+        for row in rows
+    ]
+
+
+def delete_customer(db: Session, customer_id: int) -> None:
+    exists = fetch_one(db, "SELECT customer_id FROM customer WHERE customer_id = :customer_id", {"customer_id": customer_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    execute(db, "DELETE FROM customer WHERE customer_id = :customer_id", {"customer_id": customer_id})
+    db.commit()

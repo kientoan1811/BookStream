@@ -4,11 +4,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from .deps import get_current_customer, get_db
-from ...models.context import CustomerContext
-from ...views.cart import OrderSummary
-from ...views.catalog import ReviewOut
-from ...views.profile import CustomerProfile, UpdateProfileRequest
-from ...services import profile_service
+from ..models.context import CustomerContext
+from ..views.cart import OrderSummary
+from ..views.catalog import ReviewOut
+from ..views.profile import CustomerProfile, UpdateProfileRequest
+from ..services import profile_service
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 

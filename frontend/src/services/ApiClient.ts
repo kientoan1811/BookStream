@@ -75,6 +75,20 @@ class ApiClient {
     });
   }
 
+  changeCustomerPassword(oldPassword: string, newPassword: string, token: string) {
+    return this.request('/auth/customer/password', {
+      method: 'POST',
+      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+    }, token);
+  }
+
+  changeStaffPassword(oldPassword: string, newPassword: string, token: string) {
+    return this.request('/auth/staff/password', {
+      method: 'POST',
+      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+    }, token);
+  }
+
   // Catalog
   private mapBookSummary = (raw: any): BookSummary => ({
     productId: raw.productId ?? raw.product_id,
@@ -100,11 +114,15 @@ class ApiClient {
     description: raw.description ?? null,
     price: Number(raw.price ?? 0),
     stockQuantity: Number(raw.stockQuantity ?? raw.stock_quantity ?? 0),
+    productType: raw.product_type ?? raw.productType ?? (raw.non_book_type || raw.nonBookType ? 'non_book' : 'book'),
     isbn: raw.isbn ?? null,
     publicationDate: raw.publicationDate ?? raw.publication_date ?? null,
     edition: raw.edition ?? null,
     publisher: raw.publisher ?? raw.publisher_name ?? null,
     manufacturer: raw.manufacturer ?? raw.tax_id_number ?? null,
+    nonBookType: raw.non_book_type ?? raw.nonBookType ?? raw.item_type ?? null,
+    nonBookMaterial: raw.non_book_material ?? raw.nonBookMaterial ?? raw.material ?? null,
+    nonBookBrand: raw.non_book_brand ?? raw.nonBookBrand ?? raw.brand ?? null,
     categories: raw.categories ?? raw.category_names ?? [],
     authors: raw.authors ?? raw.author_names ?? [],
     averageRating: Number(raw.averageRating ?? raw.average_rating ?? raw.rating ?? 0),
@@ -128,7 +146,7 @@ class ApiClient {
   });
 
   private mapShippingDetail = (raw: any): OrderSummary['shipping'] => (!raw ? null : ({
-    deliveryId: raw.deliveryId ?? raw.delivery_id,
+    shippingId: raw.shippingId ?? raw.shipping_id,
     address: raw.address,
     method: raw.method,
     status: raw.status,
@@ -152,6 +170,7 @@ class ApiClient {
     orderDate: raw.orderDate ?? raw.order_date,
     customerName: raw.customerName ?? raw.customer_name,
     total: Number(raw.total ?? raw.order_total ?? 0),
+    discount: Number(raw.discount ?? raw.discount_amount ?? 0),
     voucherId: raw.voucherId ?? raw.voucher_id ?? null,
     items: (raw.items ?? raw.order_items ?? []).map(this.mapOrderItemDetail),
     shipping: this.mapShippingDetail(raw.shipping ?? raw.shipping_detail),
@@ -187,6 +206,14 @@ class ApiClient {
           topCategories: (data.topCategories ?? []).map(this.mapCategorySummary),
           bestSellers: (data.bestSellers ?? []).map(this.mapBookSummary),
           freshPress: (data.freshPress ?? []).map(this.mapBookSummary),
+          nonBooks: (data.nonBooks ?? []).map((item: any) => ({
+            productId: item.product_id ?? item.productId,
+            name: item.name,
+            price: Number(item.price ?? 0),
+            stockQuantity: item.stock_quantity ?? item.stockQuantity ?? 0,
+            brand: item.brand ?? null,
+            itemType: item.item_type ?? item.itemType ?? null,
+          })),
           community: data.community ?? { title: '', description: '', cta: '' },
         }) as HomeResponse,
     );
@@ -228,6 +255,10 @@ class ApiClient {
     return this.request<any>(`/books/${productId}`).then(this.mapBookDetail);
   }
 
+  getNonBookDetail(productId: number) {
+    return this.request<any>(`/non-books/${productId}`).then(this.mapBookDetail);
+  }
+
   getBookReviews(productId: number) {
     return this.request<any[]>(`/books/${productId}/reviews`).then((rows) => rows.map(this.mapReview));
   }
@@ -252,10 +283,19 @@ class ApiClient {
     return this.request<CustomerProfile>('/profile', {}, token);
   }
 
-  updateProfile(payload: { address?: string | null; birthdate?: string | null; phones: string[] }, token: string) {
+  updateProfile(
+    payload: { fullName?: string | null; email?: string | null; defaultAddress?: string | null; birthdate?: string | null; phones: string[] },
+    token: string,
+  ) {
     return this.request<CustomerProfile>(`/profile`, {
       method: 'PUT',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        full_name: payload.fullName,
+        email: payload.email,
+        default_address: payload.defaultAddress,
+        birthdate: payload.birthdate,
+        phones: payload.phones,
+      }),
     }, token);
   }
 
@@ -274,6 +314,19 @@ class ApiClient {
   // Cart
   getCart(token: string) {
     return this.request<any>('/cart', {}, token).then(this.mapCartSummary);
+  }
+
+  getCustomerVouchers(token: string) {
+    return this.request<any[]>('/cart/vouchers', {}, token).then((rows) =>
+      rows.map((row) => ({
+        voucherId: row.voucher_id ?? row.voucherId,
+        code: row.code,
+        discountPercentage: Number(row.discount_percentage ?? row.discountPercentage ?? 0),
+        expirationDate: row.expiration_date ?? row.expirationDate,
+        quantity: row.quantity ?? 0,
+        isExpired: Boolean(row.is_expired ?? row.isExpired ?? false),
+      })),
+    );
   }
 
   addCartItem(productId: number, quantity: number, token: string) {
@@ -321,6 +374,38 @@ class ApiClient {
   }
 
   async createVnPayPaymentLink(
+    payload: {
+      bankCode?: string;
+      locale?: string;
+      transactionReference?: string;
+      orderInfo?: string;
+      voucherId?: number;
+      shippingMethod?: string;
+    },
+    token: string,
+  ): Promise<VnPayInitResponse> {
+    const body = JSON.stringify({
+      bank_code: payload.bankCode,
+      locale: payload.locale,
+      transaction_reference: payload.transactionReference,
+      order_info: payload.orderInfo,
+      voucher_id: payload.voucherId,
+      shipping_method: payload.shippingMethod,
+    });
+    const response = await this.request<{ payment_url: string; transaction_reference: string; amount: number }>(
+      '/cart/vnpay/url',
+      { method: 'POST', body },
+      token,
+    );
+    return {
+      paymentUrl: response.payment_url ?? (response as any).paymentUrl,
+      transactionReference: response.transaction_reference ?? (response as any).transactionReference,
+      amount: response.amount,
+    };
+  }
+
+  async createOrderVnPayPaymentLink(
+    orderId: number,
     payload: { bankCode?: string; locale?: string; transactionReference?: string; orderInfo?: string },
     token: string,
   ): Promise<VnPayInitResponse> {
@@ -331,7 +416,7 @@ class ApiClient {
       order_info: payload.orderInfo,
     });
     const response = await this.request<{ payment_url: string; transaction_reference: string; amount: number }>(
-      '/cart/vnpay/url',
+      `/cart/orders/${orderId}/vnpay/url`,
       { method: 'POST', body },
       token,
     );
@@ -380,6 +465,95 @@ class ApiClient {
     return this.request<any[]>('/admin/orders', {}, token).then((rows) => rows.map(this.mapAdminOrderSummary));
   }
 
+  // Staff
+  getAdminStaff(token: string) {
+    return this.request<any[]>('/admin/staff', {}, token);
+  }
+
+  createAdminStaff(payload: { staff_id: string; full_name: string; username: string; email?: string; password: string; role: string; salary: number }, token: string) {
+    return this.request<any>('/admin/staff', { method: 'POST', body: JSON.stringify(payload) }, token);
+  }
+
+  updateAdminStaff(
+    staffId: string,
+    payload: { email?: string; password?: string; full_name?: string; role?: string; salary?: number },
+    token: string,
+  ) {
+    return this.request<any>(`/admin/staff/${staffId}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+  }
+
+  deleteAdminStaff(staffId: string, token: string) {
+    return this.request(`/admin/staff/${staffId}`, { method: 'DELETE' }, token);
+  }
+
+  // Reviews moderation
+  getAdminReviews(token: string) {
+    return this.request<any[]>('/admin/reviews', {}, token);
+  }
+
+  deleteAdminReview(reviewId: number, token: string) {
+    return this.request(`/admin/reviews/${reviewId}`, { method: 'DELETE' }, token);
+  }
+
+  getAdminCustomers(token: string) {
+    return this.request<any[]>('/admin/customers', {}, token);
+  }
+
+  deleteAdminCustomer(customerId: number, token: string) {
+    return this.request(`/admin/customers/${customerId}`, { method: 'DELETE' }, token);
+  }
+
+  updateAdminOrderStatus(orderId: number, status: string, token: string) {
+    return this.request<any>(`/admin/orders/${orderId}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }, token).then(this.mapAdminOrderSummary);
+  }
+
+  getAdminVouchers(token: string) {
+    return this.request<any[]>('/admin/vouchers', {}, token).then((rows) =>
+      rows.map((row) => ({
+        voucherId: row.voucher_id ?? row.voucherId,
+        code: row.code,
+        expirationDate: row.expiration_date ?? row.expirationDate,
+        discountPercentage: Number(row.discount_percentage ?? row.discountPercentage ?? 0),
+        dateIssued: row.date_issued ?? row.dateIssued,
+      })),
+    );
+  }
+
+  createAdminVoucher(payload: { code: string; expirationDate?: string; discountPercentage: number; dateIssued?: string }, token: string) {
+    return this.request<any>('/admin/vouchers', {
+      method: 'POST',
+      body: JSON.stringify({
+        code: payload.code,
+        expiration_date: payload.expirationDate,
+        discount_percentage: payload.discountPercentage,
+        date_issued: payload.dateIssued,
+      }),
+    }, token);
+  }
+
+  updateAdminVoucher(
+    voucherId: number,
+    payload: { code?: string | null; expirationDate?: string | null; discountPercentage?: number | null; dateIssued?: string | null },
+    token: string,
+  ) {
+    return this.request<any>(`/admin/vouchers/${voucherId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        code: payload.code,
+        expiration_date: payload.expirationDate,
+        discount_percentage: payload.discountPercentage,
+        date_issued: payload.dateIssued,
+      }),
+    }, token);
+  }
+
+  deleteAdminVoucher(voucherId: number, token: string) {
+    return this.request(`/admin/vouchers/${voucherId}`, { method: 'DELETE' }, token);
+  }
+
   private transformProductPayload(payload: UpsertProductPayload) {
     return {
       name: payload.name,
@@ -388,7 +562,7 @@ class ApiClient {
       stock_quantity: payload.stockQuantity,
       tax_id_number: payload.taxIdNumber,
       product_type: payload.productType,
-      publisher_name: payload.publisherName,
+      publisher_id: payload.publisherId,
       isbn: payload.isbn,
       publication_date: payload.publicationDate,
       edition: payload.edition,
@@ -399,7 +573,7 @@ class ApiClient {
       hardcopy_size: payload.hardcopySize,
       hardcopy_print_edition: payload.hardcopyPrintEdition,
       has_softcopy: payload.hasSoftcopy,
-      softcopy_license: payload.softcopyLicense,
+      softcopy_license_key: payload.softcopyLicenseKey,
       softcopy_file_format: payload.softcopyFileFormat,
       non_book_type: payload.nonBookType,
       non_book_material: payload.nonBookMaterial,

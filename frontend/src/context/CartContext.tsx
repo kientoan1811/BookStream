@@ -1,16 +1,18 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { CartSummary } from '../types';
+import type { CartSummary, VoucherSummary } from '../types';
 import { apiClient } from '../services/ApiClient';
 import { useAuth } from './AuthContext';
 
 type CartContextValue = {
   cart: CartSummary | null;
   loading: boolean;
+  vouchers: VoucherSummary[];
   addToCart: (productId: number, quantity?: number) => Promise<void>;
   updateQuantity: (productId: number, quantity: number) => Promise<void>;
   removeItem: (productId: number) => Promise<void>;
   refresh: () => Promise<void>;
+  refreshVouchers: () => Promise<void>;
 };
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
@@ -19,10 +21,12 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const { customerToken } = useAuth();
   const [cart, setCart] = useState<CartSummary | null>(null);
   const [loading, setLoading] = useState(false);
+  const [vouchers, setVouchers] = useState<VoucherSummary[]>([]);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     if (!customerToken) {
       setCart(null);
+      setVouchers([]);
       return;
     }
     try {
@@ -32,11 +36,21 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [customerToken]);
+
+  const refreshVouchers = useCallback(async () => {
+    if (!customerToken) {
+      setVouchers([]);
+      return;
+    }
+    const data = await apiClient.getCustomerVouchers(customerToken);
+    setVouchers(data);
+  }, [customerToken]);
 
   useEffect(() => {
     void refresh();
-  }, [customerToken]);
+    void refreshVouchers();
+  }, [customerToken, refresh, refreshVouchers]);
 
   const guardToken = () => {
     if (!customerToken) {
@@ -70,7 +84,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <CartContext.Provider value={{ cart, loading, addToCart, updateQuantity, removeItem, refresh }}>
+    <CartContext.Provider value={{ cart, vouchers, loading, addToCart, updateQuantity, removeItem, refresh, refreshVouchers }}>
       {children}
     </CartContext.Provider>
   );

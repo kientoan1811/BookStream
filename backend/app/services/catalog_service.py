@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from ..db.sql_utils import execute, fetch_all, fetch_one
@@ -21,16 +22,19 @@ SELECT
     p.name AS title,
     p.price,
     p.stock_quantity,
-    b.publisher_name AS publisher,
-    p.tax_id_number AS manufacturer,
+    pub.name AS publisher,
+    m.company_name AS manufacturer,
     COALESCE(r.avg_rating, 0) AS rating,
     COALESCE(r.review_count, 0) AS review_count,
-    GROUP_CONCAT(DISTINCT CONCAT('Author #', ab.author_id)) AS author_names,
+    GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
     GROUP_CONCAT(DISTINCT pc.category) AS category_names,
     b.publication_date
 FROM product p
 LEFT JOIN book b ON b.product_id = p.product_id
-LEFT JOIN author_book ab ON ab.product_id = p.product_id
+LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
+LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
+LEFT JOIN book_author ba ON ba.book_id = p.product_id
+LEFT JOIN authors a ON a.author_id = ba.author_id
 LEFT JOIN product_category pc ON pc.product_id = p.product_id
 LEFT JOIN (
     SELECT
@@ -48,8 +52,8 @@ GROUP BY
     p.name,
     p.price,
     p.stock_quantity,
-    b.publisher_name,
-    p.tax_id_number,
+    pub.name,
+    m.company_name,
     r.avg_rating,
     r.review_count,
     b.publication_date
@@ -137,7 +141,7 @@ def list_books(
     if categories:
         where_clauses.append(_expand_in_clause("pc.category", categories, params, "category"))
     if publisher:
-        where_clauses.append("b.publisher_name = :publisher")
+        where_clauses.append("pub.name = :publisher")
         params["publisher"] = publisher
     if min_price is not None:
         where_clauses.append("p.price >= :min_price")
@@ -187,18 +191,26 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
             p.description,
             p.price,
             p.stock_quantity,
+            CASE WHEN nb.product_id IS NULL THEN 'book' ELSE 'non_book' END AS product_type,
             b.isbn,
             b.publication_date,
             b.edition,
-            b.publisher_name AS publisher,
-            p.tax_id_number AS manufacturer,
+            pub.name AS publisher,
+            m.company_name AS manufacturer,
+            nb.item_type,
+            nb.material AS non_book_material,
+            nb.brand AS non_book_brand,
             COALESCE(r.avg_rating, 0) AS average_rating,
             COALESCE(r.review_count, 0) AS review_count,
             GROUP_CONCAT(DISTINCT pc.category) AS category_names,
-            GROUP_CONCAT(DISTINCT CONCAT('Author #', ab.author_id)) AS author_names
+            GROUP_CONCAT(DISTINCT a.full_name) AS author_names
         FROM product p
         LEFT JOIN book b ON b.product_id = p.product_id
-        LEFT JOIN author_book ab ON ab.product_id = p.product_id
+        LEFT JOIN non_book nb ON nb.product_id = p.product_id
+        LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
+        LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
+        LEFT JOIN book_author ba ON ba.book_id = p.product_id
+        LEFT JOIN authors a ON a.author_id = ba.author_id
         LEFT JOIN product_category pc ON pc.product_id = p.product_id
         LEFT JOIN (
             SELECT
@@ -218,8 +230,8 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
             b.isbn,
             b.publication_date,
             b.edition,
-            b.publisher_name,
-            p.tax_id_number,
+            pub.name,
+            m.company_name,
             r.avg_rating,
             r.review_count
         """,
@@ -235,13 +247,87 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
         description=row["description"],
         price=float(row["price"] or 0),
         stock_quantity=row["stock_quantity"],
+        product_type=row.get("product_type"),
         isbn=row["isbn"],
         publication_date=row["publication_date"],
         edition=row["edition"],
         publisher=row["publisher"],
         manufacturer=row["manufacturer"],
+        non_book_type=row.get("item_type"),
+        non_book_material=row.get("non_book_material"),
+        non_book_brand=row.get("non_book_brand"),
         categories=categories,
         authors=authors,
+        average_rating=float(row["average_rating"] or 0),
+        review_count=int(row["review_count"] or 0),
+    )
+
+
+def get_non_book_detail(db: Session, product_id: int) -> BookDetail:
+    row = fetch_one(
+        db,
+        """
+        SELECT
+            p.product_id,
+            p.name,
+            p.description,
+            p.price,
+            p.stock_quantity,
+            nb.item_type,
+            nb.material AS non_book_material,
+            nb.brand AS non_book_brand,
+            m.company_name AS manufacturer,
+            COALESCE(r.avg_rating, 0) AS average_rating,
+            COALESCE(r.review_count, 0) AS review_count,
+            GROUP_CONCAT(DISTINCT pc.category) AS category_names
+        FROM product p
+        JOIN non_book nb ON nb.product_id = p.product_id
+        LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
+        LEFT JOIN product_category pc ON pc.product_id = p.product_id
+        LEFT JOIN (
+            SELECT
+                product_id,
+                AVG(rating) AS avg_rating,
+                COUNT(review_id) AS review_count
+            FROM review
+            GROUP BY product_id
+        ) r ON r.product_id = p.product_id
+        WHERE p.product_id = :product_id
+        GROUP BY
+            p.product_id,
+            p.name,
+            p.description,
+            p.price,
+            p.stock_quantity,
+            nb.item_type,
+            nb.material,
+            nb.brand,
+            m.company_name,
+            r.avg_rating,
+            r.review_count
+        """,
+        {"product_id": product_id},
+    )
+    if not row:
+        raise ValueError("Product not found")
+    categories = row["category_names"].split(",") if row["category_names"] else []
+    return BookDetail(
+        product_id=row["product_id"],
+        name=row["name"],
+        description=row["description"],
+        price=float(row["price"] or 0),
+        stock_quantity=row["stock_quantity"],
+        product_type="non_book",
+        isbn=None,
+        publication_date=None,
+        edition=None,
+        publisher=None,
+        manufacturer=row["manufacturer"],
+        non_book_type=row.get("item_type"),
+        non_book_material=row.get("non_book_material"),
+        non_book_brand=row.get("non_book_brand"),
+        categories=categories,
+        authors=[],
         average_rating=float(row["average_rating"] or 0),
         review_count=int(row["review_count"] or 0),
     )
@@ -256,9 +342,10 @@ def list_reviews(db: Session, product_id: int) -> List[ReviewOut]:
             r.rating,
             r.review_date,
             r.content,
-            c.username AS customer_name,
+            c.full_name AS customer_name,
             p.name AS product_name,
-            r.product_id
+            r.product_id,
+            r.order_id
         FROM review r
         JOIN customer c ON c.customer_id = r.customer_id
         JOIN product p ON p.product_id = r.product_id
@@ -276,12 +363,27 @@ def list_reviews(db: Session, product_id: int) -> List[ReviewOut]:
             customer_name=row["customer_name"],
             product_name=row["product_name"],
             product_id=row["product_id"],
+            order_id=row["order_id"],
         )
         for row in rows
     ]
 
 
 def save_review(db: Session, customer_id: int, product_id: int, payload: ReviewCreate) -> ReviewOut:
+    order = fetch_one(
+        db,
+        """
+        SELECT co.order_id
+        FROM customer_order co
+        JOIN order_product op ON op.order_id = co.order_id AND op.product_id = :product_id
+        WHERE co.customer_id = :customer_id
+        ORDER BY co.order_date DESC
+        LIMIT 1
+        """,
+        {"customer_id": customer_id, "product_id": product_id},
+    )
+    if not order:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Purchase required before reviewing")
     existing = fetch_one(
         db,
         """
@@ -314,11 +416,12 @@ def save_review(db: Session, customer_id: int, product_id: int, payload: ReviewC
         result = execute(
             db,
             """
-            INSERT INTO review (customer_id, product_id, rating, content, review_date)
-            VALUES (:customer_id, :product_id, :rating, :content, :review_date)
+            INSERT INTO review (customer_id, order_id, product_id, rating, content, review_date)
+            VALUES (:customer_id, :order_id, :product_id, :rating, :content, :review_date)
             """,
             {
                 "customer_id": customer_id,
+                "order_id": order["order_id"],
                 "product_id": product_id,
                 "rating": payload.rating,
                 "content": payload.content,
@@ -391,9 +494,11 @@ def featured_books(db: Session) -> List[BookSummary]:
 
 def best_sellers(db: Session) -> List[BookSummary]:
     sales_sql = """
-    SELECT product_id, SUM(quantity) AS sold
-    FROM order_item
-    GROUP BY product_id
+    SELECT op.product_id, SUM(op.quantity) AS sold
+    FROM order_product op
+    JOIN customer_order co ON co.order_id = op.order_id
+    WHERE co.order_status != 'Pending'
+    GROUP BY op.product_id
     """
     sql = f"""
     SELECT summary.*, sales.sold
@@ -413,3 +518,33 @@ def fresh_press(db: Session) -> List[BookSummary]:
     sql = _build_book_query([], [], "ORDER BY b.publication_date DESC", include_limit=True)
     rows = fetch_all(db, sql, {"limit": 4})
     return [_build_book_summary(row) for row in rows]
+
+
+def non_book_highlights(db: Session) -> list[dict]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT
+            p.product_id,
+            p.name,
+            p.price,
+            p.stock_quantity,
+            nb.item_type,
+            nb.brand
+        FROM product p
+        JOIN non_book nb ON nb.product_id = p.product_id
+        ORDER BY p.product_id DESC
+        LIMIT 4
+        """,
+    )
+    return [
+        {
+            "product_id": row["product_id"],
+            "name": row["name"],
+            "price": float(row["price"] or 0),
+            "stock_quantity": row["stock_quantity"] or 0,
+            "item_type": row.get("item_type"),
+            "brand": row.get("brand"),
+        }
+        for row in rows
+    ]

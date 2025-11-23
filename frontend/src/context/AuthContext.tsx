@@ -27,6 +27,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
 
+  const clearCustomerAuth = () => {
+    setCustomerToken(null);
+    setProfile(null);
+    localStorage.removeItem(TOKEN_KEY);
+  };
+
+  const clearStaffAuth = () => {
+    setStaffToken(null);
+    localStorage.removeItem(STAFF_TOKEN_KEY);
+  };
+
   const storeToken = (token: TokenResponse) => {
     setCustomerToken(token.access_token);
     localStorage.setItem(TOKEN_KEY, token.access_token);
@@ -54,32 +65,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [customerToken]);
 
   const loginCustomer = async (username: string, password: string) => {
+    clearStaffAuth();
     const token = await apiClient.loginCustomer(username, password);
     storeToken(token);
     await fetchProfile();
   };
 
   const registerCustomer = async (username: string, password: string, address?: string, birthdate?: string) => {
+    clearStaffAuth();
     const token = await apiClient.registerCustomer(username, password, address, birthdate);
     storeToken(token);
     await fetchProfile();
   };
 
   const logoutCustomer = () => {
-    setCustomerToken(null);
-    setProfile(null);
-    localStorage.removeItem(TOKEN_KEY);
+    clearCustomerAuth();
   };
 
   const loginStaff = async (username: string, password: string) => {
+    clearCustomerAuth();
     const token = await apiClient.loginStaff(username, password);
     setStaffToken(token.access_token);
     localStorage.setItem(STAFF_TOKEN_KEY, token.access_token);
   };
 
   const logoutStaff = () => {
-    setStaffToken(null);
-    localStorage.removeItem(STAFF_TOKEN_KEY);
+    clearStaffAuth();
   };
 
   return (

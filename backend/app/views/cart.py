@@ -62,7 +62,7 @@ class OrderItemDetail(ORMModel):
 
 
 class ShippingDetail(ORMModel):
-    delivery_id: int
+    shipping_id: int
     address: str
     method: Optional[str]
     status: Optional[str]
@@ -86,6 +86,7 @@ class OrderSummary(ORMModel):
     order_date: date
     customer_name: str
     total: float
+    discount: float = 0.0
     voucher_id: Optional[int]
     items: List[OrderItemDetail]
     shipping: Optional[ShippingDetail]

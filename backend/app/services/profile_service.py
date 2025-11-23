@@ -17,7 +17,7 @@ def get_profile(db: Session, customer: CustomerContext) -> CustomerProfile:
     row = fetch_one(
         db,
         """
-        SELECT customer_id, username, address, birthdate, loyalty_points
+        SELECT customer_id, full_name, username, email, default_address, birthdate, loyalty_points
         FROM customer
         WHERE customer_id = :customer_id
         """,
@@ -35,8 +35,10 @@ def get_profile(db: Session, customer: CustomerContext) -> CustomerProfile:
     ]
     return CustomerProfile(
         customer_id=row["customer_id"],
+        full_name=row["full_name"],
         username=row["username"],
-        address=row["address"],
+        email=row["email"],
+        default_address=row["default_address"],
         birthdate=row["birthdate"],
         loyalty_points=row["loyalty_points"],
         phones=phones,
@@ -48,10 +50,19 @@ def update_profile(db: Session, customer: CustomerContext, payload: UpdateProfil
         db,
         """
         UPDATE customer
-        SET address = :address, birthdate = :birthdate
+        SET full_name = COALESCE(:full_name, full_name),
+            email = COALESCE(:email, email),
+            default_address = COALESCE(:default_address, default_address),
+            birthdate = COALESCE(:birthdate, birthdate)
         WHERE customer_id = :customer_id
         """,
-        {"address": payload.address, "birthdate": payload.birthdate, "customer_id": customer.customer_id},
+        {
+            "full_name": payload.full_name,
+            "email": payload.email,
+            "default_address": payload.default_address,
+            "birthdate": payload.birthdate,
+            "customer_id": customer.customer_id,
+        },
     )
     execute(db, "DELETE FROM customer_phone WHERE customer_id = :customer_id", {"customer_id": customer.customer_id})
     for phone in payload.phones:
@@ -72,7 +83,7 @@ def list_orders(db: Session, customer: CustomerContext) -> List[OrderSummary]:
             """
             SELECT order_id
             FROM customer_order
-            WHERE customer_id = :customer_id AND order_status != 'Cart'
+            WHERE customer_id = :customer_id AND order_status != 'Pending'
             ORDER BY order_date DESC
             """,
             {"customer_id": customer.customer_id},
@@ -90,9 +101,10 @@ def list_reviews_by_customer(db: Session, customer: CustomerContext):
             r.rating,
             r.review_date,
             r.content,
-            c.username AS customer_name,
+            c.full_name AS customer_name,
             r.product_id,
-            p.name AS product_name
+            p.name AS product_name,
+            r.order_id
         FROM review r
         JOIN customer c ON c.customer_id = r.customer_id
         JOIN product p ON p.product_id = r.product_id
@@ -110,6 +122,7 @@ def list_reviews_by_customer(db: Session, customer: CustomerContext):
             customer_name=row["customer_name"],
             product_id=row["product_id"],
             product_name=row["product_name"],
+            order_id=row["order_id"],
         )
         for row in rows
     ]

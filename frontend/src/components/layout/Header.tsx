@@ -1,20 +1,30 @@
+import { useState } from 'react';
 import { FiBookOpen, FiSearch, FiShoppingCart, FiUser } from 'react-icons/fi';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 
-const links = [
-  { label: 'Home', to: '/' },
-  { label: 'Categories', to: '/categories' },
-  { label: 'Cart', to: '/cart' },
-  { label: 'Account', to: '/account' },
-  { label: 'Admin', to: '/admin' },
-];
-
 const Header = () => {
   const { cart } = useCart();
-  const { profile } = useAuth();
+  const { profile, customerToken, staffToken } = useAuth();
   const cartCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const [searchTerm, setSearchTerm] = useState('');
+  const navigate = useNavigate();
+
+  const links = [
+    { label: 'Home', to: '/' },
+    { label: 'Categories', to: '/categories' },
+    ...(customerToken ? [{ label: 'Account', to: '/account' }] : []),
+    ...(staffToken ? [{ label: 'Admin', to: '/admin' }] : []),
+    { label: 'Cart', to: '/cart' },
+  ];
+
+  const loginCta = (() => {
+    if (staffToken) return { to: '/account', label: profile?.username ?? 'Staff' };
+    if (customerToken && profile) return { to: '/account', label: profile.username };
+    if (customerToken) return { to: '/account', label: 'Account' };
+    return { to: '/login', label: 'Login' };
+  })();
 
   return (
     <header>
@@ -53,12 +63,25 @@ const Header = () => {
         </nav>
 
         <div className="nav-actions">
-          <label style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const query = searchTerm.trim();
+              navigate(query ? `/categories?search=${encodeURIComponent(query)}` : '/categories');
+            }}
+            style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+          >
             <FiSearch style={{ position: 'absolute', left: 16, color: '#94a3b8' }} />
-            <input className="search-input" placeholder="Search books, authors..." style={{ paddingLeft: 40 }} />
-          </label>
-          <Link to={profile ? '/account' : '/login'} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FiUser /> {profile ? profile.username : 'Login'}
+            <input
+              className="search-input"
+              placeholder="Search books, authors... (press Enter)"
+              style={{ paddingLeft: 40 }}
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+          </form>
+          <Link to={loginCta.to} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <FiUser /> {loginCta.label}
           </Link>
           <Link to="/cart" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <FiShoppingCart /> Cart ({cartCount})

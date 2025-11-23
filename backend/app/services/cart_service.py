@@ -19,14 +19,20 @@ from ..views.cart import (
 )
 from .vnpay_service import generate_reference as generate_transaction_reference
 
+SHIPPING_FEES = {"standard": 10000.0, "express": 20000.0}
+
 
 def _ensure_cart(db: Session, customer_id: int):
+    staff = fetch_one(db, "SELECT staff_id FROM staff ORDER BY staff_id LIMIT 1")
+    if not staff:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="No staff available")
+    staff_id = staff["staff_id"]
     cart = fetch_one(
         db,
         """
         SELECT order_id, order_status, order_date
         FROM customer_order
-        WHERE customer_id = :customer_id AND order_status = 'Cart'
+        WHERE customer_id = :customer_id AND order_status = 'Pending'
         ORDER BY order_id DESC
         LIMIT 1
         """,
@@ -37,13 +43,13 @@ def _ensure_cart(db: Session, customer_id: int):
     result = execute(
         db,
         """
-        INSERT INTO customer_order (customer_id, order_status, order_date)
-        VALUES (:customer_id, 'Cart', :order_date)
+        INSERT INTO customer_order (customer_id, staff_id, order_status, order_date)
+        VALUES (:customer_id, :staff_id, 'Pending', :order_date)
         """,
-        {"customer_id": customer_id, "order_date": date.today()},
+        {"customer_id": customer_id, "staff_id": staff_id, "order_date": datetime.utcnow()},
     )
     db.commit()
-    return {"order_id": int(result.lastrowid), "order_status": "Cart", "order_date": date.today()}
+    return {"order_id": int(result.lastrowid), "order_status": "Pending", "order_date": datetime.utcnow()}
 
 
 def _fetch_items_for_order(db: Session, order_id: int) -> List[CartItem]:
@@ -51,18 +57,19 @@ def _fetch_items_for_order(db: Session, order_id: int) -> List[CartItem]:
         db,
         """
         SELECT
-            oi.product_id,
-            oi.quantity,
+            op.product_id,
+            op.quantity,
             p.name,
             p.price,
-            GROUP_CONCAT(DISTINCT CONCAT('Author #', ab.author_id)) AS author_names,
+            GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
             GROUP_CONCAT(DISTINCT pc.category) AS category_names
-        FROM order_item oi
-        JOIN product p ON p.product_id = oi.product_id
-        LEFT JOIN author_book ab ON ab.product_id = p.product_id
+        FROM order_product op
+        JOIN product p ON p.product_id = op.product_id
+        LEFT JOIN book_author ba ON ba.book_id = p.product_id
+        LEFT JOIN authors a ON a.author_id = ba.author_id
         LEFT JOIN product_category pc ON pc.product_id = p.product_id
-        WHERE oi.order_id = :order_id
-        GROUP BY oi.product_id, oi.quantity, p.name, p.price
+        WHERE op.order_id = :order_id
+        GROUP BY op.product_id, op.quantity, p.name, p.price
         """,
         {"order_id": order_id},
     )
@@ -85,9 +92,14 @@ def _fetch_items_for_order(db: Session, order_id: int) -> List[CartItem]:
     return items
 
 
-def _cart_totals(items: List[CartItem], voucher_discount: float = 0, voucher_id: Optional[int] = None) -> CartSummary:
+def _cart_totals(
+    items: List[CartItem], voucher_discount: float = 0, voucher_id: Optional[int] = None, shipping_method: Optional[str] = None
+) -> CartSummary:
     subtotal = sum(item.subtotal for item in items)
-    shipping = 0 if subtotal > 200 else 5
+    if shipping_method and shipping_method in SHIPPING_FEES:
+        shipping = SHIPPING_FEES[shipping_method]
+    else:
+        shipping = 0 if subtotal > 200 else 5
     tax = round(subtotal * 0.08, 2)
     discount = round(subtotal * voucher_discount, 2)
     total = round(subtotal + shipping + tax - discount, 2)
@@ -102,10 +114,15 @@ def _cart_totals(items: List[CartItem], voucher_discount: float = 0, voucher_id:
     )
 
 
-def get_cart(db: Session, customer: CustomerContext) -> CartSummary:
+def get_cart(
+    db: Session, customer: CustomerContext, voucher_id: Optional[int] = None, shipping_method: Optional[str] = None
+) -> CartSummary:
     cart = _ensure_cart(db, customer.customer_id)
     items = _fetch_items_for_order(db, cart["order_id"])
-    return _cart_totals(items)
+    voucher_discount = 0
+    if voucher_id:
+        voucher_discount = _validate_voucher(db, customer.customer_id, voucher_id)
+    return _cart_totals(items, voucher_discount, voucher_id, shipping_method)
 
 
 def add_item(db: Session, customer: CustomerContext, product_id: int, quantity: int) -> CartSummary:
@@ -123,7 +140,7 @@ def add_item(db: Session, customer: CustomerContext, product_id: int, quantity: 
         db,
         """
         SELECT quantity
-        FROM order_item
+        FROM order_product
         WHERE order_id = :order_id AND product_id = :product_id
         """,
         {"order_id": cart["order_id"], "product_id": product_id},
@@ -132,7 +149,7 @@ def add_item(db: Session, customer: CustomerContext, product_id: int, quantity: 
         execute(
             db,
             """
-            UPDATE order_item
+            UPDATE order_product
             SET quantity = quantity + :quantity
             WHERE order_id = :order_id AND product_id = :product_id
             """,
@@ -142,7 +159,7 @@ def add_item(db: Session, customer: CustomerContext, product_id: int, quantity: 
         execute(
             db,
             """
-            INSERT INTO order_item (order_id, product_id, quantity)
+            INSERT INTO order_product (order_id, product_id, quantity)
             VALUES (:order_id, :product_id, :quantity)
             """,
             {"order_id": cart["order_id"], "product_id": product_id, "quantity": quantity},
@@ -156,14 +173,14 @@ def update_item(db: Session, customer: CustomerContext, product_id: int, quantit
     if quantity <= 0:
         execute(
             db,
-            "DELETE FROM order_item WHERE order_id = :order_id AND product_id = :product_id",
+            "DELETE FROM order_product WHERE order_id = :order_id AND product_id = :product_id",
             {"order_id": cart["order_id"], "product_id": product_id},
         )
     else:
         result = execute(
             db,
             """
-            UPDATE order_item
+            UPDATE order_product
             SET quantity = :quantity
             WHERE order_id = :order_id AND product_id = :product_id
             """,
@@ -179,7 +196,7 @@ def remove_item(db: Session, customer: CustomerContext, product_id: int) -> Cart
     cart = _ensure_cart(db, customer.customer_id)
     execute(
         db,
-        "DELETE FROM order_item WHERE order_id = :order_id AND product_id = :product_id",
+        "DELETE FROM order_product WHERE order_id = :order_id AND product_id = :product_id",
         {"order_id": cart["order_id"], "product_id": product_id},
     )
     db.commit()
@@ -203,44 +220,71 @@ def _validate_voucher(db: Session, customer_id: int, voucher_id: int) -> float:
     used = fetch_one(
         db,
         """
-        SELECT voucher_id
-        FROM voucher_use
-        WHERE voucher_id = :voucher_id AND customer_id = :customer_id
+        SELECT quantity
+        FROM customer_voucher
+        WHERE voucher_id = :voucher_id AND customer_id = :customer_id AND quantity > 0
         """,
         {"voucher_id": voucher_id, "customer_id": customer_id},
     )
-    if used:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Voucher already used")
+    # If a specific assignment exists, ensure it has remaining quantity. Otherwise allow general voucher use.
+    if used is not None and used.get("quantity", 0) <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Voucher not available")
     return float(voucher["discount_percentage"] or 0) / 100
 
 
 def _record_voucher_use(db: Session, customer_id: int, voucher_id: int) -> None:
-    execute(
+    row = fetch_one(
         db,
-        "INSERT INTO voucher_use (voucher_id, customer_id) VALUES (:voucher_id, :customer_id)",
+        """
+        SELECT quantity
+        FROM customer_voucher
+        WHERE voucher_id = :voucher_id AND customer_id = :customer_id
+        """,
         {"voucher_id": voucher_id, "customer_id": customer_id},
     )
+    if row:
+        qty = int(row.get("quantity") or 0)
+        if qty <= 0:
+            db.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Voucher not available")
+        if qty == 1:
+            execute(
+                db,
+                "DELETE FROM customer_voucher WHERE voucher_id = :voucher_id AND customer_id = :customer_id",
+                {"voucher_id": voucher_id, "customer_id": customer_id},
+            )
+        else:
+            execute(
+                db,
+                """
+                UPDATE customer_voucher
+                SET quantity = quantity - 1
+                WHERE voucher_id = :voucher_id AND customer_id = :customer_id
+                """,
+                {"voucher_id": voucher_id, "customer_id": customer_id},
+            )
+    # If no specific assignment exists, allow one-time use without creating a new row.
 
 
-def _create_payment_records(db: Session, order_id: int, payload: CheckoutRequest) -> dict:
+def _create_payment_records(db: Session, order_id: int, payload: CheckoutRequest, total_amount: float) -> dict:
     reference = payload.payment.transaction_reference or generate_transaction_reference()
     result = execute(
         db,
         """
-        INSERT INTO payment (order_id, status, transaction_reference)
-        VALUES (:order_id, :status, :reference)
+        INSERT INTO payment (order_id, status, transaction_reference, total_amount)
+        VALUES (:order_id, :status, :reference, :total_amount)
         """,
-        {"order_id": order_id, "status": "Pending", "reference": reference},
+        {"order_id": order_id, "status": "Pending", "reference": reference, "total_amount": total_amount},
     )
     payment_id = int(result.lastrowid)
     if payload.payment.method == "online":
         execute(
             db,
             """
-            INSERT INTO online_payment (payment_id, provider, paid_at)
-            VALUES (:payment_id, :provider, :paid_at)
+            INSERT INTO online_payment (payment_id, provider, timestamp)
+            VALUES (:payment_id, :provider, :timestamp)
             """,
-            {"payment_id": payment_id, "provider": payload.payment.provider, "paid_at": datetime.utcnow()},
+            {"payment_id": payment_id, "provider": payload.payment.provider or "VNPAY", "timestamp": datetime.utcnow()},
         )
     else:
         execute(
@@ -266,29 +310,62 @@ def _load_payment(db: Session, order_id: int) -> Optional[dict]:
             p.payment_id,
             p.status,
             p.transaction_reference,
+            p.total_amount,
             op.provider AS online_provider,
-            op.paid_at,
-            ip.invoice_id
+            op.timestamp AS paid_at,
+            ip.invoice_id,
+            ip.physical_address
         FROM payment p
         LEFT JOIN online_payment op ON op.payment_id = p.payment_id
         LEFT JOIN in_person_payment ip ON ip.payment_id = p.payment_id
         WHERE p.order_id = :order_id
-        ORDER BY p.payment_id DESC
-        LIMIT 1
         """,
         {"order_id": order_id},
     )
+
+def prepare_payment_for_order(db: Session, customer: CustomerContext, order_id: int, transaction_reference: Optional[str] = None) -> dict:
+    order = fetch_one(
+        db,
+        """
+        SELECT order_id, customer_id
+        FROM customer_order
+        WHERE order_id = :order_id
+        """,
+        {"order_id": order_id},
+    )
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    if order["customer_id"] != customer.customer_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    payment = _load_payment(db, order_id)
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No payment record for this order")
+    if payment["status"] == "Completed":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order already paid")
+
+    txn_ref = transaction_reference or generate_transaction_reference()
+    execute(
+        db,
+        """
+        UPDATE payment
+        SET transaction_reference = :reference, status = 'Pending'
+        WHERE payment_id = :payment_id
+        """,
+        {"reference": txn_ref, "payment_id": payment["payment_id"]},
+    )
+    db.commit()
+    amount = float(payment.get("total_amount") or 0)
+    return {"amount": amount, "transaction_reference": txn_ref}
 
 
 def _load_shipping(db: Session, order_id: int) -> Optional[dict]:
     return fetch_one(
         db,
         """
-        SELECT delivery_id, address, method, status, start_delivery_date, arrival_date
+        SELECT shipping_id, address, method, status, start_delivery_date, arrival_date
         FROM shipping_record
         WHERE order_id = :order_id
-        ORDER BY delivery_id DESC
-        LIMIT 1
         """,
         {"order_id": order_id},
     )
@@ -303,13 +380,13 @@ def checkout(db: Session, customer: CustomerContext, payload: CheckoutRequest) -
     voucher_discount = 0
     if payload.voucher_id:
         voucher_discount = _validate_voucher(db, customer.customer_id, payload.voucher_id)
-    totals = _cart_totals(items, voucher_discount, payload.voucher_id)
+    totals = _cart_totals(items, voucher_discount, payload.voucher_id, payload.shipping.method)
 
     order_lines = fetch_all(
         db,
         """
         SELECT product_id, quantity
-        FROM order_item
+        FROM order_product
         WHERE order_id = :order_id
         """,
         {"order_id": cart["order_id"]},
@@ -336,10 +413,12 @@ def checkout(db: Session, customer: CustomerContext, payload: CheckoutRequest) -
         db,
         """
         UPDATE customer_order
-        SET order_status = 'Processing', order_date = :order_date
+        SET order_status = 'Processing',
+            order_date = :order_date,
+            voucher_id = :voucher_id
         WHERE order_id = :order_id
         """,
-        {"order_id": cart["order_id"], "order_date": date.today()},
+        {"order_id": cart["order_id"], "order_date": datetime.utcnow(), "voucher_id": payload.voucher_id},
     )
 
     shipping_result = execute(
@@ -358,11 +437,11 @@ def checkout(db: Session, customer: CustomerContext, payload: CheckoutRequest) -
     )
     shipping = fetch_one(
         db,
-        "SELECT delivery_id, address, method, status, start_delivery_date, arrival_date FROM shipping_record WHERE delivery_id = :delivery_id",
-        {"delivery_id": int(shipping_result.lastrowid)},
+        "SELECT shipping_id, address, method, status, start_delivery_date, arrival_date FROM shipping_record WHERE shipping_id = :shipping_id",
+        {"shipping_id": int(shipping_result.lastrowid)},
     )
 
-    payment_info = _create_payment_records(db, cart["order_id"], payload)
+    payment_info = _create_payment_records(db, cart["order_id"], payload, totals.total)
 
     if payload.voucher_id:
         _record_voucher_use(db, customer.customer_id, payload.voucher_id)
@@ -375,13 +454,16 @@ def checkout(db: Session, customer: CustomerContext, payload: CheckoutRequest) -
             {"points": points, "customer_id": customer.customer_id},
         )
 
+    new_cart_staff = fetch_one(db, "SELECT staff_id FROM staff ORDER BY staff_id LIMIT 1")
+    if not new_cart_staff:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="No staff available")
     execute(
         db,
         """
-        INSERT INTO customer_order (customer_id, order_status, order_date)
-        VALUES (:customer_id, 'Cart', :order_date)
+        INSERT INTO customer_order (customer_id, staff_id, order_status, order_date)
+        VALUES (:customer_id, :staff_id, 'Pending', :order_date)
         """,
-        {"customer_id": customer.customer_id, "order_date": date.today()},
+        {"customer_id": customer.customer_id, "staff_id": new_cart_staff["staff_id"], "order_date": datetime.utcnow()},
     )
     db.commit()
 
@@ -389,7 +471,7 @@ def checkout(db: Session, customer: CustomerContext, payload: CheckoutRequest) -
         order_id=cart["order_id"],
         order_status="Processing",
         order_date=date.today(),
-        customer_name=customer.username,
+        customer_name=customer.full_name,
         total=totals.total,
         voucher_id=payload.voucher_id,
         items=[
@@ -403,7 +485,7 @@ def checkout(db: Session, customer: CustomerContext, payload: CheckoutRequest) -
             for item in items
         ],
         shipping=ShippingDetail(
-            delivery_id=shipping["delivery_id"],
+            shipping_id=shipping["shipping_id"],
             address=shipping["address"],
             method=shipping["method"],
             status=shipping["status"],
@@ -450,14 +532,14 @@ def mark_vnpay_payment_status(db: Session, params: dict[str, str]) -> dict:
     if success:
         execute(
             db,
-            "UPDATE payment SET status = 'Paid' WHERE payment_id = :payment_id",
+            "UPDATE payment SET status = 'Completed' WHERE payment_id = :payment_id",
             {"payment_id": payment["payment_id"]},
         )
         execute(
             db,
             """
             UPDATE online_payment
-            SET paid_at = :paid_at, provider = COALESCE(:provider, provider)
+            SET timestamp = :paid_at, provider = COALESCE(:provider, provider)
             WHERE payment_id = :payment_id
             """,
             {
@@ -468,10 +550,10 @@ def mark_vnpay_payment_status(db: Session, params: dict[str, str]) -> dict:
         )
         execute(
             db,
-            "UPDATE customer_order SET order_status = 'Paid' WHERE order_id = :order_id",
+            "UPDATE customer_order SET order_status = 'Completed' WHERE order_id = :order_id",
             {"order_id": payment["order_id"]},
         )
-        status_value = "Paid"
+        status_value = "Completed"
     else:
         execute(
             db,
@@ -494,6 +576,27 @@ def mark_vnpay_payment_status(db: Session, params: dict[str, str]) -> dict:
     }
 
 
+def list_customer_vouchers(db: Session, customer_id: int) -> list[dict]:
+    today = date.today()
+    rows = fetch_all(
+        db,
+        """
+        SELECT
+            v.voucher_id,
+            v.code,
+            v.discount_percentage,
+            v.expiration_date,
+            COALESCE(cv.quantity, 1) AS quantity,
+            CASE WHEN v.expiration_date < :today THEN 1 ELSE 0 END AS is_expired
+        FROM customer_voucher cv
+        RIGHT JOIN voucher v ON v.voucher_id = cv.voucher_id AND cv.customer_id = :customer_id
+        ORDER BY v.expiration_date ASC
+        """,
+        {"customer_id": customer_id, "today": today},
+    )
+    return rows
+
+
 def get_order(db: Session, order_id: int, customer_id: Optional[int] = None) -> OrderSummary:
     order = fetch_one(
         db,
@@ -503,7 +606,8 @@ def get_order(db: Session, order_id: int, customer_id: Optional[int] = None) -> 
             co.order_status,
             co.order_date,
             co.customer_id,
-            c.username AS customer_name
+            co.voucher_id,
+            c.full_name AS customer_name
         FROM customer_order co
         JOIN customer c ON c.customer_id = co.customer_id
         WHERE co.order_id = :order_id
@@ -536,7 +640,7 @@ def get_order(db: Session, order_id: int, customer_id: Optional[int] = None) -> 
 
     shipping_detail = (
         ShippingDetail(
-            delivery_id=shipping["delivery_id"],
+            shipping_id=shipping["shipping_id"],
             address=shipping["address"],
             method=shipping["method"],
             status=shipping["status"],
@@ -547,13 +651,31 @@ def get_order(db: Session, order_id: int, customer_id: Optional[int] = None) -> 
         else None
     )
 
+    raw_order_date = order["order_date"]
+    if isinstance(raw_order_date, datetime):
+        order_date = raw_order_date.date()
+    elif isinstance(raw_order_date, date):
+        order_date = raw_order_date
+    else:
+        try:
+            order_date = datetime.fromisoformat(str(raw_order_date)).date()
+        except Exception:
+            order_date = date.today()
+
+    # Compute discount if voucher was applied (based on current order total and subtotal).
+    discount_amount = 0.0
+    if order.get("voucher_id"):
+        subtotal = sum(item.subtotal for item in items)
+        discount_amount = max(0.0, round(subtotal - float(total), 2))
+
     return OrderSummary(
         order_id=order["order_id"],
         order_status=payment["status"] if payment else order["order_status"],
-        order_date=order["order_date"],
+        order_date=order_date,
         customer_name=order["customer_name"],
         total=float(total),
-        voucher_id=None,
+        voucher_id=order.get("voucher_id"),
+        discount=discount_amount,
         items=[
             OrderItemDetail(
                 product_id=item.product_id,

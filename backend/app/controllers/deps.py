@@ -25,7 +25,7 @@ def get_db() -> Session:
         yield session
 
 
-def _decode_token(token: str, expected_scope: str) -> int:
+def _decode_token(token: str, expected_scope: str) -> str:
     try:
         payload = decode_access_token(token)
     except ValueError as exc:
@@ -36,7 +36,7 @@ def _decode_token(token: str, expected_scope: str) -> int:
         ) from exc
     if payload.get("scope") != expected_scope:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token scope")
-    return int(payload.get("sub"))
+    return str(payload.get("sub"))
 
 
 def get_current_customer(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> CustomerContext:
@@ -44,18 +44,20 @@ def get_current_customer(db: Session = Depends(get_db), token: str = Depends(oau
     customer = fetch_one(
         db,
         """
-        SELECT customer_id, username, address, birthdate, loyalty_points
+        SELECT customer_id, full_name, username, email, default_address, birthdate, loyalty_points
         FROM customer
         WHERE customer_id = :customer_id
         """,
-        {"customer_id": user_id},
+        {"customer_id": int(user_id)},
     )
     if not customer:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Customer not found")
     return CustomerContext(
         customer_id=customer["customer_id"],
+        full_name=customer["full_name"],
         username=customer["username"],
-        address=customer["address"],
+        email=customer["email"],
+        default_address=customer["default_address"],
         birthdate=customer["birthdate"],
         loyalty_points=customer["loyalty_points"],
     )

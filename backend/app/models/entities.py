@@ -25,9 +25,10 @@ class Manufacturer(Base):
     __tablename__ = "manufacturer"
 
     tax_id_number: Mapped[str] = mapped_column(String(20), primary_key=True)
-    address: Mapped[Optional[str]] = mapped_column(Text)
-    website: Mapped[Optional[str]] = mapped_column(Text)
-    phone_no: Mapped[Optional[str]] = mapped_column(String(20))
+    company_name: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
+    address: Mapped[str] = mapped_column(String(255), nullable=False)
+    website: Mapped[Optional[str]] = mapped_column(String(255))
+    phone_no: Mapped[str] = mapped_column(String(25), nullable=False)
 
     products: Mapped[List["Product"]] = relationship("Product", back_populates="manufacturer")
 
@@ -35,10 +36,11 @@ class Manufacturer(Base):
 class Publisher(Base):
     __tablename__ = "publisher"
 
-    name: Mapped[str] = mapped_column(String(255), primary_key=True)
-    website: Mapped[Optional[str]] = mapped_column(Text)
-    address: Mapped[Optional[str]] = mapped_column(Text)
-    specialization: Mapped[Optional[str]] = mapped_column(Text)
+    publisher_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
+    website: Mapped[Optional[str]] = mapped_column(String(255))
+    address: Mapped[str] = mapped_column(String(255), nullable=False)
+    specialization: Mapped[Optional[str]] = mapped_column(String(150))
 
     books: Mapped[List["Book"]] = relationship("Book", back_populates="publisher")
 
@@ -52,7 +54,7 @@ class Product(Base):
 
     product_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     price: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text)
     tax_id_number: Mapped[Optional[str]] = mapped_column(
@@ -66,7 +68,7 @@ class Product(Base):
     categories: Mapped[List["ProductCategory"]] = relationship(
         "ProductCategory", back_populates="product", cascade="all, delete-orphan"
     )
-    order_items: Mapped[List["OrderItem"]] = relationship("OrderItem", back_populates="product")
+    order_items: Mapped[List["OrderProduct"]] = relationship("OrderProduct", back_populates="product")
     reviews: Mapped[List["Review"]] = relationship("Review", back_populates="product")
 
 
@@ -79,11 +81,11 @@ class Book(Base):
         primary_key=True,
     )
     isbn: Mapped[Optional[str]] = mapped_column(String(20), unique=True)
-    publication_date: Mapped[Optional[date]] = mapped_column(Date)
+    publication_date: Mapped[date] = mapped_column(Date, nullable=False)
     edition: Mapped[Optional[str]] = mapped_column(String(50))
-    publisher_name: Mapped[str] = mapped_column(
-        String(255),
-        ForeignKey("publisher.name", onupdate="CASCADE", ondelete="RESTRICT"),
+    publisher_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("publisher.publisher_id", onupdate="CASCADE", ondelete="RESTRICT"),
         nullable=False,
     )
 
@@ -91,8 +93,8 @@ class Book(Base):
     publisher: Mapped[Publisher] = relationship("Publisher", back_populates="books")
     hardcopy: Mapped[Optional["Hardcopy"]] = relationship("Hardcopy", back_populates="book", uselist=False)
     softcopy: Mapped[Optional["Softcopy"]] = relationship("Softcopy", back_populates="book", uselist=False)
-    authors: Mapped[List["AuthorBook"]] = relationship(
-        "AuthorBook", back_populates="book", cascade="all, delete-orphan"
+    authors: Mapped[List["BookAuthor"]] = relationship(
+        "BookAuthor", back_populates="book", cascade="all, delete-orphan"
     )
 
 
@@ -115,8 +117,8 @@ class Softcopy(Base):
     product_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("book.product_id", ondelete="CASCADE"), primary_key=True
     )
-    license: Mapped[Optional[str]] = mapped_column(Text)
-    file_format: Mapped[Optional[str]] = mapped_column(String(50))
+    license_key: Mapped[Optional[str]] = mapped_column(String(100))
+    file_format: Mapped[str] = mapped_column(String(50), nullable=False)
 
     book: Mapped[Book] = relationship("Book", back_populates="softcopy")
 
@@ -137,22 +139,23 @@ class NonBook(Base):
 class Author(Base):
     __tablename__ = "authors"
 
-    author_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    author_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    full_name: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
     biography: Mapped[Optional[str]] = mapped_column(Text)
-    genres: Mapped[Optional[str]] = mapped_column(String(200))
+    genre: Mapped[Optional[str]] = mapped_column(String(150))
 
-    books: Mapped[List["AuthorBook"]] = relationship(
-        "AuthorBook", back_populates="author", cascade="all, delete-orphan"
+    books: Mapped[List["BookAuthor"]] = relationship(
+        "BookAuthor", back_populates="author", cascade="all, delete-orphan"
     )
 
 
-class AuthorBook(Base):
-    __tablename__ = "author_book"
+class BookAuthor(Base):
+    __tablename__ = "book_author"
 
     author_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("authors.author_id", ondelete="CASCADE"), primary_key=True
+        Integer, ForeignKey("authors.author_id", ondelete="CASCADE"), primary_key=True
     )
-    product_id: Mapped[int] = mapped_column(
+    book_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("book.product_id", ondelete="CASCADE"), primary_key=True
     )
 
@@ -176,19 +179,21 @@ class Customer(Base):
     __table_args__ = (CheckConstraint("loyalty_points >= 0", name="chk_customer_loyalty"),)
 
     customer_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    address: Mapped[Optional[str]] = mapped_column(Text)
-    birthdate: Mapped[Optional[date]] = mapped_column(Date)
+    full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
-    password: Mapped[str] = mapped_column(Text, nullable=False)
+    email: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    birthdate: Mapped[date] = mapped_column(Date, nullable=False)
     loyalty_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    default_address: Mapped[str] = mapped_column(String(255), nullable=False)
 
     phones: Mapped[List["CustomerPhone"]] = relationship(
         "CustomerPhone", back_populates="customer", cascade="all, delete-orphan"
     )
     orders: Mapped[List["CustomerOrder"]] = relationship("CustomerOrder", back_populates="customer")
     reviews: Mapped[List["Review"]] = relationship("Review", back_populates="customer")
-    vouchers: Mapped[List["VoucherUse"]] = relationship(
-        "VoucherUse", back_populates="customer", cascade="all, delete-orphan"
+    vouchers: Mapped[List["CustomerVoucher"]] = relationship(
+        "CustomerVoucher", back_populates="customer", cascade="all, delete-orphan"
     )
 
 
@@ -206,25 +211,28 @@ class CustomerPhone(Base):
 class Voucher(Base):
     __tablename__ = "voucher"
 
-    voucher_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    expiration_date: Mapped[Optional[date]] = mapped_column(Date)
-    discount_percentage: Mapped[Optional[float]] = mapped_column(Numeric(5, 2))
-    date_issued: Mapped[Optional[date]] = mapped_column(Date)
+    voucher_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    expiration_date: Mapped[date] = mapped_column(Date, nullable=False)
+    discount_percentage: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)
+    date_issued: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
 
-    uses: Mapped[List["VoucherUse"]] = relationship(
-        "VoucherUse", back_populates="voucher", cascade="all, delete-orphan"
+    uses: Mapped[List["CustomerVoucher"]] = relationship(
+        "CustomerVoucher", back_populates="voucher", cascade="all, delete-orphan"
     )
 
 
-class VoucherUse(Base):
-    __tablename__ = "voucher_use"
+class CustomerVoucher(Base):
+    __tablename__ = "customer_voucher"
+    __table_args__ = (CheckConstraint("quantity > 0", name="chk_customer_voucher_qty"),)
 
     voucher_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("voucher.voucher_id", ondelete="CASCADE"), primary_key=True
+        Integer, ForeignKey("voucher.voucher_id", ondelete="CASCADE"), primary_key=True
     )
     customer_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("customer.customer_id", ondelete="CASCADE"), primary_key=True
     )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     voucher: Mapped[Voucher] = relationship("Voucher", back_populates="uses")
     customer: Mapped[Customer] = relationship("Customer", back_populates="vouchers")
@@ -232,44 +240,48 @@ class VoucherUse(Base):
 
 class Staff(Base):
     __tablename__ = "staff"
+    __table_args__ = (CheckConstraint("salary >= 0", name="chk_staff_salary"),)
 
-    staff_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    staff_id: Mapped[str] = mapped_column(String(7), primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
-    email: Mapped[Optional[str]] = mapped_column(String(255), unique=True)
-    password: Mapped[str] = mapped_column(Text, nullable=False)
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    role: Mapped[str] = mapped_column(String(50), nullable=False)
+    email: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    salary: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
 
     supervised_orders: Mapped[List["CustomerOrder"]] = relationship("CustomerOrder", back_populates="staff")
-    supervisee_record: Mapped[Optional["Supervises"]] = relationship(
-        "Supervises",
+    supervision_as_supervisor: Mapped[List["StaffSupervision"]] = relationship(
+        "StaffSupervision",
+        back_populates="supervisor",
+        foreign_keys="StaffSupervision.supervisor_id",
+        cascade="all, delete-orphan",
+    )
+    supervision_as_supervisee: Mapped[Optional["StaffSupervision"]] = relationship(
+        "StaffSupervision",
         back_populates="supervisee",
-        foreign_keys="Supervises.supervisee_id",
+        foreign_keys="StaffSupervision.supervisee_id",
         uselist=False,
         cascade="all, delete-orphan",
     )
-    supervisor_record: Mapped[List["Supervises"]] = relationship(
-        "Supervises",
-        back_populates="supervisor",
-        foreign_keys="Supervises.supervisor_id",
-    )
 
 
-class Supervises(Base):
-    __tablename__ = "supervises"
+class StaffSupervision(Base):
+    __tablename__ = "staff_supervision"
+    __table_args__ = (CheckConstraint("supervisor_id <> supervisee_id", name="chk_supervision_pair"),)
 
-    supervisee_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("staff.staff_id", ondelete="CASCADE"), primary_key=True
+    supervisor_id: Mapped[str] = mapped_column(
+        String(7), ForeignKey("staff.staff_id", ondelete="CASCADE"), primary_key=True
     )
-    supervisor_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("staff.staff_id", ondelete="RESTRICT"), nullable=False
+    supervisee_id: Mapped[str] = mapped_column(
+        String(7), ForeignKey("staff.staff_id", ondelete="CASCADE"), primary_key=True
     )
 
-    supervisee: Mapped[Staff] = relationship(
-        "Staff", foreign_keys=[supervisee_id], back_populates="supervisee_record"
-    )
     supervisor: Mapped[Staff] = relationship(
-        "Staff", foreign_keys=[supervisor_id], back_populates="supervisor_record"
+        "Staff", foreign_keys=[supervisor_id], back_populates="supervision_as_supervisor"
+    )
+    supervisee: Mapped[Staff] = relationship(
+        "Staff", foreign_keys=[supervisee_id], back_populates="supervision_as_supervisee"
     )
 
 
@@ -280,16 +292,16 @@ class CustomerOrder(Base):
     customer_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("customer.customer_id", ondelete="CASCADE"), nullable=False
     )
-    order_status: Mapped[str] = mapped_column(String(50), nullable=False)
-    order_date: Mapped[date] = mapped_column(Date, nullable=False)
-    staff_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger, ForeignKey("staff.staff_id", ondelete="SET NULL")
-    )
+    staff_id: Mapped[str] = mapped_column(String(7), ForeignKey("staff.staff_id", ondelete="CASCADE"), nullable=False)
+    voucher_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("voucher.voucher_id"))
+    order_status: Mapped[str] = mapped_column(String(20), nullable=False, default="Pending")
+    order_date: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
 
     customer: Mapped[Customer] = relationship("Customer", back_populates="orders")
-    staff: Mapped[Optional[Staff]] = relationship("Staff", back_populates="supervised_orders")
-    items: Mapped[List["OrderItem"]] = relationship(
-        "OrderItem", back_populates="order", cascade="all, delete-orphan"
+    staff: Mapped[Staff] = relationship("Staff", back_populates="supervised_orders")
+    voucher: Mapped[Optional[Voucher]] = relationship("Voucher")
+    items: Mapped[List["OrderProduct"]] = relationship(
+        "OrderProduct", back_populates="order", cascade="all, delete-orphan"
     )
     shipping_records: Mapped[List["ShippingRecord"]] = relationship(
         "ShippingRecord", back_populates="order", cascade="all, delete-orphan"
@@ -299,8 +311,9 @@ class CustomerOrder(Base):
     )
 
 
-class OrderItem(Base):
-    __tablename__ = "order_item"
+class OrderProduct(Base):
+    __tablename__ = "order_product"
+    __table_args__ = (CheckConstraint("quantity > 0", name="chk_order_product_qty"),)
 
     order_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("customer_order.order_id", ondelete="CASCADE"), primary_key=True
@@ -317,11 +330,11 @@ class OrderItem(Base):
 class ShippingRecord(Base):
     __tablename__ = "shipping_record"
 
-    delivery_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    address: Mapped[str] = mapped_column(Text, nullable=False)
-    method: Mapped[Optional[str]] = mapped_column(String(50))
-    status: Mapped[Optional[str]] = mapped_column(String(50))
-    start_delivery_date: Mapped[Optional[date]] = mapped_column(Date)
+    shipping_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    address: Mapped[str] = mapped_column(String(255), nullable=False)
+    method: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    start_delivery_date: Mapped[date] = mapped_column(Date, nullable=False)
     arrival_date: Mapped[Optional[date]] = mapped_column(Date)
     order_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("customer_order.order_id", ondelete="CASCADE"), nullable=False
@@ -334,10 +347,11 @@ class Payment(Base):
     __tablename__ = "payment"
 
     payment_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    status: Mapped[Optional[str]] = mapped_column(String(50))
-    transaction_reference: Mapped[Optional[str]] = mapped_column(String(100), unique=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="Pending")
+    transaction_reference: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    total_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     order_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("customer_order.order_id", ondelete="CASCADE"), nullable=False
+        BigInteger, ForeignKey("customer_order.order_id", ondelete="CASCADE"), nullable=False, unique=True
     )
 
     order: Mapped[CustomerOrder] = relationship("CustomerOrder", back_populates="payments")
@@ -355,8 +369,8 @@ class OnlinePayment(Base):
     payment_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("payment.payment_id", ondelete="CASCADE"), primary_key=True
     )
-    provider: Mapped[Optional[str]] = mapped_column(String(100))
-    paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    provider: Mapped[str] = mapped_column(String(100), nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
 
     payment: Mapped[Payment] = relationship("Payment", back_populates="online_payment")
 
@@ -367,8 +381,8 @@ class InPersonPayment(Base):
     payment_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("payment.payment_id", ondelete="CASCADE"), primary_key=True
     )
-    physical_address: Mapped[Optional[str]] = mapped_column(Text)
-    invoice_id: Mapped[Optional[str]] = mapped_column(String(100))
+    physical_address: Mapped[Optional[str]] = mapped_column(String(255))
+    invoice_id: Mapped[Optional[str]] = mapped_column(String(50), unique=True)
 
     payment: Mapped[Payment] = relationship("Payment", back_populates="in_person_payment")
 
@@ -384,12 +398,16 @@ class Review(Base):
     customer_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("customer.customer_id", ondelete="CASCADE"), nullable=False
     )
+    order_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_order.order_id", ondelete="CASCADE"), nullable=False
+    )
     product_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("product.product_id", ondelete="CASCADE"), nullable=False
     )
     rating: Mapped[int] = mapped_column()
-    review_date: Mapped[date] = mapped_column(Date, nullable=False)
+    review_date: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
     content: Mapped[Optional[str]] = mapped_column(Text)
 
     customer: Mapped[Customer] = relationship("Customer", back_populates="reviews")
     product: Mapped[Product] = relationship("Product", back_populates="reviews")
+    order: Mapped[CustomerOrder] = relationship("CustomerOrder")

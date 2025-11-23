@@ -6,14 +6,25 @@ interface FilterPanelProps {
     minRating: number;
     query: string;
   };
+  searchDraft: string;
   availableCategories: string[];
   availablePublishers: string[];
   onChange: (filters: FilterPanelProps['filters']) => void;
+  onSearchDraftChange: (value: string) => void;
+  onSubmitSearch: () => void;
 }
 
 const ratingOptions = [5, 4, 3, 0];
 
-const FilterPanel = ({ filters, availableCategories, availablePublishers, onChange }: FilterPanelProps) => {
+const FilterPanel = ({
+  filters,
+  searchDraft,
+  availableCategories,
+  availablePublishers,
+  onChange,
+  onSearchDraftChange,
+  onSubmitSearch,
+}: FilterPanelProps) => {
   const toggleCategory = (value: string) => {
     const selected = filters.categories.includes(value)
       ? filters.categories.filter((item) => item !== value)
@@ -32,10 +43,25 @@ const FilterPanel = ({ filters, availableCategories, availablePublishers, onChan
     <aside className="panel" style={{ minWidth: 260 }}>
       <h3>Filters</h3>
 
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 16 }}>
-        Search
-        <input value={filters.query} onChange={(event) => onChange({ ...filters, query: event.target.value })} />
-      </label>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmitSearch();
+        }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}
+      >
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          Search
+          <input
+            value={searchDraft}
+            onChange={(event) => onSearchDraftChange(event.target.value)}
+            placeholder="Type then press Enter"
+          />
+        </label>
+        <button type="submit" className="btn btn-secondary" style={{ alignSelf: 'flex-start' }}>
+          Search
+        </button>
+      </form>
 
       <div style={{ marginTop: 20 }}>
         <h4>Categories</h4>

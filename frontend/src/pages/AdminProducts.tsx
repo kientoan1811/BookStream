@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatCurrency } from '../utils/format';
@@ -8,7 +8,8 @@ import type { AdminOrderSummary } from '../types';
 
 const AdminProductsPage = () => {
   const { staffToken, logoutStaff } = useAuth();
-  const [newProduct, setNewProduct] = useState({ name: '', price: 100000, stockQuantity: 10, publisherName: 'NXB Tre' });
+  const navigate = useNavigate();
+  const [newProduct, setNewProduct] = useState({ name: '', price: 100000, stockQuantity: 10, publisherId: 1 });
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
 
   const inventoryState = useAsyncData(() => {
@@ -31,7 +32,7 @@ const AdminProductsPage = () => {
         stockQuantity: newProduct.stockQuantity,
         taxIdNumber: 'MFRVN01',
         productType: 'book',
-        publisherName: newProduct.publisherName,
+        publisherId: newProduct.publisherId,
         isbn: undefined,
         publicationDate: undefined,
         edition: undefined,
@@ -43,7 +44,7 @@ const AdminProductsPage = () => {
         hardcopyPrintEdition: undefined,
         hardcopySize: undefined,
         softcopyFileFormat: undefined,
-        softcopyLicense: undefined,
+        softcopyLicenseKey: undefined,
         nonBookBrand: undefined,
         nonBookMaterial: undefined,
         nonBookType: undefined,
@@ -62,15 +63,7 @@ const AdminProductsPage = () => {
   };
 
   if (!staffToken) {
-    return (
-      <section className="panel">
-        <h2>Staff Access Required</h2>
-        <p>Log in from the Login page using a staff account to manage catalog items and orders.</p>
-        <Link to="/login" className="btn btn-primary" style={{ marginTop: 12 }}>
-          Go to Login
-        </Link>
-      </section>
-    );
+    return <Navigate to="/" replace />;
   }
 
   return (
@@ -79,17 +72,31 @@ const AdminProductsPage = () => {
         <div className="section-header">
           <div>
             <h2>Product Inventory Management</h2>
-            <p style={{ color: '#94a3b8', margin: 0 }}>Manage products sourced directly from MySQL.</p>
+            <p style={{ color: '#94a3b8', margin: 0 }}>Manage products straight from the catalog backend.</p>
           </div>
-          <button className="btn btn-secondary" onClick={logoutStaff}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              logoutStaff();
+              navigate('/');
+            }}
+          >
             Sign Out
           </button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
-          {['name', 'publisherName'].map((field) => (
+          {['name', 'publisherId'].map((field) => (
             <label key={field} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {field === 'publisherName' ? 'Publisher' : 'Name'}
-              <input value={(newProduct as Record<string, string | number>)[field] as string} onChange={(event) => setNewProduct({ ...newProduct, [field]: event.target.value })} />
+              {field === 'publisherId' ? 'Publisher ID' : 'Name'}
+              <input
+                value={(newProduct as Record<string, string | number>)[field] as string}
+                onChange={(event) =>
+                  setNewProduct({
+                    ...newProduct,
+                    [field]: field === 'publisherId' ? Number(event.target.value) : event.target.value,
+                  })
+                }
+              />
             </label>
           ))}
           {['price', 'stockQuantity'].map((field) => (
@@ -167,6 +174,13 @@ const AdminProductsPage = () => {
             <tbody>
               {ordersState.data?.map((order) => {
                 const placedDate = new Date(order.orderDate).toLocaleString();
+                const itemCount = order.items.reduce((acc, item) => acc + item.quantity, 0);
+                const itemsTotal = order.items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+                const badges = [
+                  { label: order.orderStatus, color: order.orderStatus === 'Paid' ? '#16a34a' : '#dc2626' },
+                  { label: order.paymentStatus ?? 'Payment Pending', color: '#2563eb' },
+                  { label: order.shippingMethod ?? 'Shipping pending', color: '#7c3aed' },
+                ];
                 return (
                   <>
                     <tr key={order.orderId}>
@@ -188,43 +202,84 @@ const AdminProductsPage = () => {
                     {expandedOrderId === order.orderId && (
                       <tr>
                         <td colSpan={6}>
-                          <div style={{ background: '#f8fafc', borderRadius: 12, padding: 16, display: 'grid', gap: 16 }}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32 }}>
-                              <div style={{ minWidth: 220, flex: '1 1 260px' }}>
-                                <h4 style={{ marginTop: 0 }}>Order Details</h4>
-                                <p style={{ margin: '4px 0', color: '#475569' }}>Placed on {placedDate}</p>
-                                {order.customerEmail && (
-                                  <p style={{ margin: '4px 0', color: '#475569' }}>Email: {order.customerEmail}</p>
-                                )}
-                                <p style={{ margin: '4px 0', color: '#475569' }}>Customer Address: {order.customerAddress ?? 'N/A'}</p>
+                          <div style={{ background: '#f8fafc', borderRadius: 12, padding: 16, display: 'grid', gap: 16, border: '1px solid var(--border-color)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                              <div>
+                                <h4 style={{ margin: '0 0 4px 0' }}>Order #{order.orderId}</h4>
+                                <p style={{ margin: 0, color: '#475569' }}>Placed {placedDate}</p>
                               </div>
-                              <div style={{ minWidth: 220, flex: '1 1 240px' }}>
-                                <h4 style={{ marginTop: 0 }}>Payment Information</h4>
-                                <p style={{ margin: '4px 0', color: '#475569' }}>
-                                  Status: <strong>{order.paymentStatus ?? 'Pending'}</strong>
-                                </p>
-                                <p style={{ margin: '4px 0', color: '#475569' }}>
-                                  Provider: {order.paymentProvider ?? 'N/A'}
-                                </p>
-                                <p style={{ margin: '4px 0', color: '#475569' }}>
-                                  Bank: {order.paymentBank ?? 'N/A'}
-                                </p>
-                                <p style={{ margin: '4px 0', color: '#475569' }}>
-                                  Transaction Reference: {order.transactionReference ?? 'N/A'}
-                                </p>
+                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                {badges.map((badge) => (
+                                  <span key={badge.label} style={{ background: badge.color + '1a', color: badge.color, padding: '6px 10px', borderRadius: 20, fontWeight: 600, fontSize: 12 }}>
+                                    {badge.label}
+                                  </span>
+                                ))}
                               </div>
                             </div>
-                            <div>
-                              <h4 style={{ marginTop: 0 }}>Items</h4>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
+                              <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid var(--border-color)' }}>
+                                <div style={{ fontSize: 12, letterSpacing: 0.4, color: '#475569' }}>Customer</div>
+                                <div style={{ fontWeight: 700 }}>{order.customerName}</div>
+                                {order.customerEmail && <div style={{ color: '#475569', marginTop: 4 }}>{order.customerEmail}</div>}
+                                <div style={{ color: '#475569', marginTop: 6 }}>
+                                  {order.customerAddress || 'No customer address recorded'}
+                                </div>
+                              </div>
+
+                              <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid var(--border-color)' }}>
+                                <div style={{ fontSize: 12, letterSpacing: 0.4, color: '#475569' }}>Shipping</div>
+                                <div style={{ fontWeight: 700 }}>{order.shippingMethod ?? 'Pending'}</div>
+                                <div style={{ color: '#475569', marginTop: 6 }}>
+                                  {order.shippingAddress ?? 'No shipping address yet'}
+                                </div>
+                              </div>
+
+                              <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid var(--border-color)' }}>
+                                <div style={{ fontSize: 12, letterSpacing: 0.4, color: '#475569' }}>Payment</div>
+                                <div style={{ fontWeight: 700, color: order.paymentStatus === 'Paid' ? '#16a34a' : '#dc2626' }}>
+                                  {order.paymentStatus ?? 'Pending'}
+                                </div>
+                                <div style={{ color: '#475569', marginTop: 6 }}>
+                                  Provider: {order.paymentProvider ?? 'N/A'}
+                                </div>
+                                <div style={{ color: '#475569' }}>Bank: {order.paymentBank ?? 'N/A'}</div>
+                                <div style={{ color: '#475569', wordBreak: 'break-all' }}>
+                                  Reference: {order.transactionReference ?? '—'}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid var(--border-color)', display: 'grid', gap: 10 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <h4 style={{ margin: 0 }}>Items ({itemCount})</h4>
+                                <div style={{ color: '#475569' }}>Items total: {formatCurrency(itemsTotal)}</div>
+                              </div>
                               <div style={{ display: 'grid', gap: 8 }}>
                                 {order.items.map((item) => (
-                                  <div key={item.productId} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                    <span>
-                                      {item.name} (x{item.quantity})
-                                    </span>
-                                    <strong>{formatCurrency(item.price)}</strong>
+                                  <div
+                                    key={item.productId}
+                                    style={{
+                                      display: 'grid',
+                                      gridTemplateColumns: '1fr 80px 80px',
+                                      alignItems: 'center',
+                                      gap: 8,
+                                      padding: '8px 0',
+                                      borderBottom: '1px solid var(--border-color)',
+                                    }}
+                                  >
+                                    <div>
+                                      <div style={{ fontWeight: 600 }}>{item.name}</div>
+                                      <div style={{ color: '#64748b', fontSize: 12 }}>#{item.productId}</div>
+                                    </div>
+                                    <div style={{ textAlign: 'right', color: '#475569' }}>Qty: {item.quantity}</div>
+                                    <div style={{ textAlign: 'right', fontWeight: 700 }}>{formatCurrency(item.price)}</div>
                                   </div>
                                 ))}
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 16, fontWeight: 700 }}>
+                                <span style={{ color: '#475569' }}>Order Total:</span>
+                                <span>{formatCurrency(order.total)}</span>
                               </div>
                             </div>
                           </div>

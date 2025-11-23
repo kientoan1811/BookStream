@@ -8,13 +8,15 @@ from typing import Optional
 @dataclass(frozen=True)
 class CustomerContext:
     customer_id: int
+    full_name: str
     username: str
-    address: Optional[str]
-    birthdate: Optional[date]
+    email: str
+    default_address: str
+    birthdate: date
     loyalty_points: int
 
 
 @dataclass(frozen=True)
 class StaffContext:
-    staff_id: int
+    staff_id: str
     username: str

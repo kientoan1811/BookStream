@@ -15,14 +15,18 @@ class CustomerPhone(ORMModel):
 
 class CustomerProfile(ORMModel):
     customer_id: int
+    full_name: str
     username: str
-    address: Optional[str]
-    birthdate: Optional[date]
+    email: str
+    default_address: str
+    birthdate: date
     loyalty_points: int
     phones: List[str]
 
 
 class UpdateProfileRequest(BaseModel):
-    address: Optional[str]
+    full_name: Optional[str]
+    email: Optional[str]
+    default_address: Optional[str]
     birthdate: Optional[date]
     phones: List[str]

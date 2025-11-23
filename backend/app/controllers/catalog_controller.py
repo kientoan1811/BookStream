@@ -4,9 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .deps import get_current_customer, get_db
-from ...models.context import CustomerContext
-from ...views.catalog import BookDetail, BookListResponse, BookSummary, CategorySummary, ReviewCreate, ReviewOut
-from ...services import catalog_service
+from ..models.context import CustomerContext
+from ..views.catalog import BookDetail, BookListResponse, BookSummary, CategorySummary, ReviewCreate, ReviewOut
+from ..services import catalog_service
 
 router = APIRouter(tags=["catalog"])
 
@@ -17,6 +17,7 @@ def home(db: Session = Depends(get_db)):
     best_sellers = catalog_service.best_sellers(db)
     fresh = catalog_service.fresh_press(db)
     categories = catalog_service.list_categories(db)
+    non_books = catalog_service.non_book_highlights(db)
     hero = featured[0] if featured else None
     return {
         "hero": hero.model_dump() if hero else None,
@@ -24,6 +25,7 @@ def home(db: Session = Depends(get_db)):
         "bestSellers": [book.model_dump() for book in best_sellers],
         "freshPress": [book.model_dump() for book in fresh],
         "topCategories": [category.model_dump() for category in categories[:6]],
+        "nonBooks": non_books,
     }
 
 
@@ -63,6 +65,14 @@ def list_books(
 def book_detail(product_id: int, db: Session = Depends(get_db)):
     try:
         return catalog_service.get_book_detail(db, product_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/non-books/{product_id}", response_model=BookDetail)
+def non_book_detail(product_id: int, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.get_non_book_detail(db, product_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

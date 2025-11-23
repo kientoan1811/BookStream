@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -7,13 +7,40 @@ import type { CustomerProfile, OrderSummary } from '../types';
 import { formatCurrency } from '../utils/format';
 
 const AccountDashboardPage = () => {
-  const { customerToken, profile, loadingProfile, logoutCustomer, refreshProfile } = useAuth();
+  const { customerToken, staffToken, profile, loadingProfile, logoutCustomer, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const [editableProfile, setEditableProfile] = useState<CustomerProfile | null>(profile);
+  const isSuccessStatus = (paymentStatus?: string | null, orderStatus?: string | null) => {
+    const value = (paymentStatus ?? orderStatus ?? '').toLowerCase();
+    return ['paid', 'completed', 'success'].includes(value);
+  };
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [passwordForm, setPasswordForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
+  const isStaffOnly = !customerToken && !!staffToken;
+  const fallbackProfile: CustomerProfile = useMemo(
+    () => ({
+      customerId: 0,
+      fullName: 'Staff User',
+      username: 'staff',
+      email: 'staff@example.com',
+      defaultAddress: '',
+      birthdate: '',
+      loyaltyPoints: 0,
+      phones: [],
+    }),
+    [],
+  );
+  const [editableProfile, setEditableProfile] = useState<CustomerProfile | null>(profile ?? (isStaffOnly ? fallbackProfile : null));
 
   useEffect(() => {
-    setEditableProfile(profile ?? null);
-  }, [profile]);
+    if (profile) {
+      setEditableProfile(profile);
+    } else if (isStaffOnly) {
+      setEditableProfile(fallbackProfile);
+    } else {
+      setEditableProfile(null);
+    }
+  }, [profile, isStaffOnly, fallbackProfile]);
 
   const ordersState = useAsyncData(() => {
     if (!customerToken) return Promise.resolve([]);
@@ -29,21 +56,25 @@ const AccountDashboardPage = () => {
     if (!customerToken || !editableProfile) return;
     await apiClient.updateProfile(
       {
-        address: editableProfile.address,
+        fullName: editableProfile.fullName,
+        email: editableProfile.email,
+        defaultAddress: editableProfile.defaultAddress,
         birthdate: editableProfile.birthdate ?? undefined,
         phones: editableProfile.phones,
       },
       customerToken
     );
     await refreshProfile();
-    alert('Profile updated!');
+    setEditingProfile(false);
+    setToastMessage('Profile updated successfully');
+    setTimeout(() => setToastMessage(null), 2500);
   };
 
-  if (!customerToken) {
+  if (!customerToken && !staffToken) {
     return <Navigate to="/login" replace />;
   }
 
-  if (loadingProfile || !editableProfile) {
+  if (loadingProfile && !editableProfile) {
     return <p>Loading profile...</p>;
   }
 
@@ -51,6 +82,8 @@ const AccountDashboardPage = () => {
   const [orderDetail, setOrderDetail] = useState<OrderSummary | null>(null);
   const [orderDetailLoading, setOrderDetailLoading] = useState(false);
   const [orderDetailError, setOrderDetailError] = useState<string | null>(null);
+  const [continuePayLoading, setContinuePayLoading] = useState(false);
+  const [continuePayError, setContinuePayError] = useState<string | null>(null);
   const [reviewDraft, setReviewDraft] = useState<{ productId: number; name: string; rating: number; content: string } | null>(null);
   const [submittingReview, setSubmittingReview] = useState(false);
 
@@ -59,6 +92,7 @@ const AccountDashboardPage = () => {
     setSelectedOrderId(orderId);
     setOrderDetailLoading(true);
     setOrderDetailError(null);
+    setContinuePayError(null);
     try {
       const detail = await apiClient.getOrder(orderId, customerToken);
       setOrderDetail(detail);
@@ -89,41 +123,200 @@ const AccountDashboardPage = () => {
     }
   };
 
+  const handleContinuePayment = async () => {
+    if (!orderDetail || !customerToken) return;
+    setContinuePayLoading(true);
+    setContinuePayError(null);
+    try {
+      const response = await apiClient.createOrderVnPayPaymentLink(
+        orderDetail.orderId,
+        {
+          transactionReference: orderDetail.payment?.transactionReference || undefined,
+          orderInfo: `Payment for order #${orderDetail.orderId}`,
+        },
+        customerToken,
+      );
+      window.location.assign(response.paymentUrl);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to continue payment. Please try again.';
+      setContinuePayError(message);
+    } finally {
+      setContinuePayLoading(false);
+    }
+  };
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 30 }}>
+      {toastMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            right: 24,
+            padding: '12px 16px',
+            background: '#ecfdf3',
+            color: '#15803d',
+            border: '1px solid #bbf7d0',
+            borderRadius: 10,
+            boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
+            fontWeight: 600,
+          }}
+        >
+          {toastMessage}
+        </div>
+      )}
       <aside className="panel">
         <h3>My Dashboard</h3>
         <div style={{ marginTop: 18, color: '#94a3b8' }}>
           Manage your profile, orders, and reviews in the panels on the right.
         </div>
-        <button className="btn btn-secondary" onClick={logoutCustomer}>
+        <button
+          className="btn btn-secondary"
+          onClick={() => {
+            logoutCustomer();
+            navigate('/');
+          }}
+        >
           Log Out
         </button>
       </aside>
 
       <section className="panel">
         <h2>Account Information</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 20 }}>
-          <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32 }}>
-            {editableProfile.username.slice(0, 1).toUpperCase()}
-          </div>
-          <div>
-            <h3 style={{ margin: 0 }}>{editableProfile.username}</h3>
-            <p style={{ margin: 0, color: '#94a3b8' }}>Loyalty Points: {editableProfile.loyaltyPoints}</p>
-          </div>
-        </div>
-        {(['address', 'birthdate'] as (keyof CustomerProfile)[]).map((field) => (
+        {(() => {
+          const displayProfile = editableProfile ?? fallbackProfile;
+          const nameInitial = (displayProfile.fullName || displayProfile.username || 'U').slice(0, 1).toUpperCase();
+          return (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 20 }}>
+              <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32 }}>
+                {nameInitial}
+              </div>
+              <div>
+                <h3 style={{ margin: 0 }}>{displayProfile.fullName || displayProfile.username}</h3>
+                <p style={{ margin: '4px 0', color: '#94a3b8' }}>Username: {displayProfile.username}</p>
+                <p style={{ margin: '4px 0', color: '#94a3b8' }}>Loyalty Points: {displayProfile.loyaltyPoints ?? 0}</p>
+                {displayProfile.defaultAddress && (
+                  <p style={{ margin: '4px 0', color: '#475569' }}>Address: {displayProfile.defaultAddress}</p>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+        {(
+          [
+            ['fullName', 'Full Name'],
+            ['email', 'Email'],
+            ['defaultAddress', 'Address'],
+            ['birthdate', 'Birthdate'],
+          ] as [keyof CustomerProfile, string][]
+        ).map(([field, label]) => (
           <label key={field} style={{ display: 'flex', flexDirection: 'column', marginTop: 16, gap: 6 }}>
-            {field}
-            <input value={editableProfile[field] ?? ''} onChange={(event) => setEditableProfile({ ...editableProfile, [field]: event.target.value })} />
+            {label}
+            <input
+              value={(editableProfile ?? fallbackProfile)[field] ?? ''}
+              disabled={!editingProfile}
+              onChange={(event) =>
+                setEditableProfile((prev) => ({
+                  ...(prev ?? fallbackProfile),
+                  [field]: event.target.value,
+                }))
+              }
+            />
           </label>
         ))}
         <label style={{ display: 'flex', flexDirection: 'column', marginTop: 16, gap: 6 }}>
-          Phone Numbers
-          <input value={editableProfile.phones.join(', ')} onChange={(event) => setEditableProfile({ ...editableProfile, phones: event.target.value.split(',').map((value) => value.trim()) })} />
+          Phone Number(s)
+          <input
+            value={(editableProfile ?? fallbackProfile).phones.join(', ')}
+            disabled={!editingProfile}
+            onChange={(event) =>
+              setEditableProfile((prev) => ({
+                ...(prev ?? fallbackProfile),
+                phones: event.target.value.split(',').map((value) => value.trim()),
+              }))
+            }
+          />
         </label>
-        <button className="btn btn-primary" style={{ marginTop: 24 }} onClick={handleSaveProfile}>
-          Save Changes
+        <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
+          {!editingProfile ? (
+            <button className="btn btn-primary" type="button" onClick={() => setEditingProfile(true)}>
+              Edit Information
+            </button>
+          ) : (
+            <>
+              <button className="btn btn-primary" type="button" onClick={handleSaveProfile}>
+                Save Changes
+              </button>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                onClick={() => {
+                  setEditableProfile(profile ?? fallbackProfile);
+                  setEditingProfile(false);
+                }}
+              >
+                Cancel
+              </button>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Change Password</h2>
+        <div className="form-grid" style={{ maxWidth: 520 }}>
+          <label style={{ display: 'grid', gap: 6 }}>
+            Current Password
+            <input
+              type="password"
+              value={passwordForm.oldPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 6 }}>
+            New Password
+            <input
+              type="password"
+              value={passwordForm.newPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 6 }}>
+            Confirm New Password
+            <input
+              type="password"
+              value={passwordForm.confirmPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+            />
+          </label>
+        </div>
+        <button
+          className="btn btn-primary"
+          style={{ marginTop: 16, maxWidth: 200 }}
+          onClick={async () => {
+            const { oldPassword, newPassword, confirmPassword } = passwordForm;
+            if (!newPassword || newPassword !== confirmPassword) {
+              setToastMessage('Passwords do not match');
+              setTimeout(() => setToastMessage(null), 2000);
+              return;
+            }
+            try {
+              if (customerToken) {
+                await apiClient.changeCustomerPassword(oldPassword, newPassword, customerToken);
+              } else if (staffToken) {
+                await apiClient.changeStaffPassword(oldPassword, newPassword, staffToken);
+              }
+              setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+              setToastMessage('Password updated');
+              setTimeout(() => setToastMessage(null), 2000);
+            } catch (error) {
+              const message = error instanceof Error ? error.message : 'Unable to change password';
+              setToastMessage(message);
+              setTimeout(() => setToastMessage(null), 2000);
+            }
+          }}
+        >
+          Update Password
         </button>
       </section>
 
@@ -157,8 +350,19 @@ const AccountDashboardPage = () => {
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <span>{formatCurrency(order.total)}</span>
-                  <div style={{ color: order.payment?.status === 'Paid' ? '#16a34a' : '#dc2626', fontWeight: 600, marginTop: 4 }}>
-                    {order.payment?.status ?? 'Pending'}
+                  {(order.discount ?? 0) > 0 && (
+                    <div style={{ color: '#16a34a', fontSize: 12 }}>
+                      -{formatCurrency(order.discount ?? 0)} (voucher)
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      color: isSuccessStatus(order.payment?.status, order.orderStatus) ? '#16a34a' : '#dc2626',
+                      fontWeight: 600,
+                      marginTop: 4,
+                    }}
+                  >
+                    {order.payment?.status ?? order.orderStatus ?? 'Pending'}
                   </div>
                 </div>
               </button>
@@ -173,21 +377,40 @@ const AccountDashboardPage = () => {
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span>Status</span>
-                  <strong style={{ color: orderDetail.payment?.status === 'Paid' ? '#16a34a' : '#dc2626' }}>
+                  <strong style={{ color: isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus) ? '#16a34a' : '#dc2626' }}>
                     {orderDetail.payment?.status ?? orderDetail.orderStatus}
                   </strong>
                 </div>
+                {(!isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus)) && (
+                  <p style={{ color: '#f97316', margin: '4px 0 12px 0' }}>Reviews unlock after the order is completed.</p>
+                )}
+                {!isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus) && orderDetail.payment?.method === 'online' && (
+                  <div style={{ margin: '8px 0 12px 0', display: 'flex', justifyContent: 'flex-start', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button className="btn btn-primary" type="button" onClick={handleContinuePayment} disabled={continuePayLoading}>
+                      {continuePayLoading ? 'Redirecting...' : 'Continue Payment'}
+                    </button>
+                    {continuePayError && <span style={{ color: '#dc2626' }}>{continuePayError}</span>}
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span>Total</span>
                   <strong>{formatCurrency(orderDetail.total)}</strong>
                 </div>
+                {(orderDetail.discount ?? 0) > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, color: '#16a34a' }}>
+                    <span>Discount</span>
+                    <strong>-{formatCurrency(orderDetail.discount ?? 0)}</strong>
+                  </div>
+                )}
                 <p style={{ margin: '8px 0', color: '#475569' }}>
                   Placed on {new Date(orderDetail.orderDate).toLocaleDateString()}
                 </p>
                 <div style={{ marginTop: 12 }}>
                   <h4>Items</h4>
                   <div style={{ maxHeight: 160, overflowY: 'auto', paddingRight: 8 }}>
-                    {orderDetail.items.map((item) => (
+                    {orderDetail.items.map((item) => {
+                      const canReview = isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus);
+                      return (
                       <div key={item.productId} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, alignItems: 'center', gap: 8 }}>
                         <div>
                           <span>{item.name} (x{item.quantity})</span>
@@ -195,22 +418,27 @@ const AccountDashboardPage = () => {
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                           <strong>{formatCurrency(item.price)}</strong>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: '4px 10px' }}
-                            onClick={() => setReviewDraft({
-                              productId: item.productId,
-                              name: item.name,
-                              rating: 5,
-                              content: '',
-                            })}
-                          >
-                            Review Product
-                          </button>
+                          {canReview ? (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '4px 10px' }}
+                              onClick={() => setReviewDraft({
+                                productId: item.productId,
+                                name: item.name,
+                                rating: 5,
+                                content: '',
+                              })}
+                            >
+                              Review Product
+                            </button>
+                          ) : (
+                            <small style={{ color: '#94a3b8' }}>Pending completion</small>
+                          )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
                 {orderDetail.shipping && (
@@ -276,47 +504,40 @@ const AccountDashboardPage = () => {
           </div>
         </section>
       )}
-
       <section className="panel" style={{ gridColumn: 'span 2' }}>
         <h2>My Reviews</h2>
         <div style={{ maxHeight: 360, overflowY: 'auto', marginTop: 12 }}>
           {reviewsState.loading && <p>Loading reviews...</p>}
           {reviewsState.error && <p style={{ color: '#dc2626' }}>{reviewsState.error}</p>}
           {reviewsState.data?.map((review) => (
-            <div key={review.reviewId} style={{ borderBottom: '1px solid var(--border-color)', padding: '12px 0' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <strong>{review.productName ?? `Product ${review.productId ?? ''}`}</strong>
-                <span style={{ fontWeight: 600 }}>{review.rating} ★</span>
+            <div key={review.reviewId} style={{ border: '1px solid var(--border-color)', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <strong>{review.productName ?? `Product ${review.productId ?? ''}`}</strong>
+                  <div style={{ color: '#94a3b8', fontSize: 12 }}>Reviewed on {new Date(review.reviewDate).toLocaleDateString()}</div>
+                </div>
+                <div style={{ background: '#fef3c7', color: '#92400e', padding: '4px 8px', borderRadius: 8, fontWeight: 700 }}>
+                  {review.rating} / 5
+                </div>
               </div>
-              <small style={{ color: '#94a3b8' }}>{new Date(review.reviewDate).toLocaleDateString()}</small>
-              <p style={{ margin: '6px 0' }}>{review.content ?? 'No comment.'}</p>
+              <p style={{ margin: '8px 0', color: '#475569' }}>{review.content ?? 'No comment.'}</p>
+              <button
+                className="btn btn-ghost"
+                style={{ marginTop: 4, color: '#ef4444' }}
+                onClick={async () => {
+                  if (!customerToken) return;
+                  await apiClient.deleteReview(review.reviewId, customerToken);
+                  await reviewsState.refresh();
+                }}
+              >
+                Delete Review
+              </button>
             </div>
           ))}
           {!reviewsState.loading && !reviewsState.data?.length && <p>No reviews yet.</p>}
         </div>
       </section>
 
-      <section className="panel" style={{ gridColumn: 'span 2' }}>
-        <h2>My Reviews</h2>
-        {reviewsState.data?.map((review) => (
-          <div key={review.reviewId} style={{ borderBottom: '1px solid var(--border-color)', padding: '12px 0' }}>
-            <strong>{review.customerName}</strong>
-            <p style={{ margin: 0 }}>{review.content ?? 'No comment.'}</p>
-            <small>Rated {review.rating} on {new Date(review.reviewDate).toLocaleDateString()}</small>
-            <button
-              className="btn btn-ghost"
-              style={{ marginTop: 8, color: '#ef4444' }}
-              onClick={async () => {
-                if (!customerToken) return;
-                await apiClient.deleteReview(review.reviewId, customerToken);
-                await reviewsState.refresh();
-              }}
-            >
-              Delete Review
-            </button>
-          </div>
-        ))}
-      </section>
     </div>
   );
 };

@@ -50,7 +50,7 @@ class UpsertProductRequest(BaseModel):
     stock_quantity: int
     tax_id_number: Optional[str] = None
     product_type: str = "book"  # book | non_book
-    publisher_name: Optional[str] = None
+    publisher_id: Optional[int] = None
     isbn: Optional[str] = None
     publication_date: Optional[str] = None
     edition: Optional[str] = None
@@ -61,7 +61,7 @@ class UpsertProductRequest(BaseModel):
     hardcopy_size: Optional[str] = None
     hardcopy_print_edition: Optional[str] = None
     has_softcopy: bool = False
-    softcopy_license: Optional[str] = None
+    softcopy_license_key: Optional[str] = None
     softcopy_file_format: Optional[str] = None
     non_book_type: Optional[str] = None
     non_book_material: Optional[str] = None

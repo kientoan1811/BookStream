@@ -34,7 +34,7 @@ const Footer = () => (
         ))}
       </div>
 
-      <p style={{ color: '#94a3b8', marginTop: 32 }}>? 2025 BookStream. All rights reserved.</p>
+      <p style={{ color: '#94a3b8', marginTop: 32 }}>(c) 2025 BookStream. All rights reserved.</p>
     </div>
   </footer>
 );

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from datetime import date
+
+from pydantic import BaseModel, EmailStr
 
 
 class TokenResponse(BaseModel):
@@ -15,7 +17,14 @@ class LoginRequest(BaseModel):
 
 
 class RegisterRequest(BaseModel):
+    full_name: str
     username: str
+    email: EmailStr
     password: str
-    address: str | None = None
-    birthdate: str | None = None
+    birthdate: date
+    default_address: str
+
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str
+    new_password: str

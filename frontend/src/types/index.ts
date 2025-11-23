@@ -39,11 +39,15 @@ export interface BookDetail {
   description: string | null;
   price: number;
   stockQuantity: number;
+  productType?: 'book' | 'non_book';
   isbn?: string | null;
   publicationDate?: string | null;
   edition?: string | null;
   publisher?: string | null;
   manufacturer?: string | null;
+  nonBookType?: string | null;
+  nonBookMaterial?: string | null;
+  nonBookBrand?: string | null;
   categories: string[];
   authors: string[];
   averageRating: number;
@@ -68,6 +72,15 @@ export interface CartSummary {
   discount: number;
   total: number;
   voucherId?: number | null;
+}
+
+export interface VoucherSummary {
+  voucherId: number;
+  code: string;
+  discountPercentage: number;
+  expirationDate: string;
+  quantity: number;
+  isExpired: boolean;
 }
 
 export interface CheckoutShipping {
@@ -116,7 +129,7 @@ export interface OrderItemDetail {
 }
 
 export interface ShippingDetail {
-  deliveryId: number;
+  shippingId: number;
   address: string;
   method?: string | null;
   status?: string | null;
@@ -140,6 +153,7 @@ export interface OrderSummary {
   orderDate: string;
   customerName: string;
   total: number;
+   discount?: number;
   voucherId?: number | null;
   items: OrderItemDetail[];
   shipping?: ShippingDetail | null;
@@ -148,9 +162,11 @@ export interface OrderSummary {
 
 export interface CustomerProfile {
   customerId: number;
+  fullName: string;
   username: string;
-  address?: string | null;
-  birthdate?: string | null;
+  email: string;
+  defaultAddress: string;
+  birthdate: string;
   loyaltyPoints: number;
   phones: string[];
 }
@@ -197,7 +213,7 @@ export interface UpsertProductPayload {
   stockQuantity: number;
   taxIdNumber?: string;
   productType: 'book' | 'non_book';
-  publisherName?: string;
+  publisherId?: number;
   isbn?: string;
   publicationDate?: string;
   edition?: string;
@@ -208,11 +224,20 @@ export interface UpsertProductPayload {
   hardcopySize?: string;
   hardcopyPrintEdition?: string;
   hasSoftcopy: boolean;
-  softcopyLicense?: string;
+  softcopyLicenseKey?: string;
   softcopyFileFormat?: string;
   nonBookType?: string;
   nonBookMaterial?: string;
   nonBookBrand?: string;
+}
+
+export interface NonBookSummary {
+  productId: number;
+  name: string;
+  price: number;
+  stockQuantity: number;
+  brand?: string | null;
+  itemType?: string | null;
 }
 
 export interface TokenResponse {
@@ -227,4 +252,5 @@ export interface HomeResponse {
   bestSellers: BookSummary[];
   freshPress: BookSummary[];
   topCategories: CategorySummary[];
+  nonBooks: NonBookSummary[];
 }

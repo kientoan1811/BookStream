@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { CheckoutPayload } from '../types';
+import type { CheckoutPayload, VoucherSummary } from '../types';
 import { useCart } from '../context/CartContext';
 import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
@@ -87,9 +87,10 @@ const createDefaultForm = (): CheckoutPayload => ({
 
 const CheckoutPage = () => {
   const { customerToken } = useAuth();
-  const { cart, refresh } = useCart();
+  const { cart, vouchers, refresh, refreshVouchers } = useCart();
   const [form, setForm] = useState<CheckoutPayload>(() => createDefaultForm());
   const [voucherId, setVoucherId] = useState<number | undefined>();
+  const [selectedVoucher, setSelectedVoucher] = useState<VoucherSummary | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -103,6 +104,10 @@ const CheckoutPage = () => {
   if (!cart) {
     return <p>Loading cart...</p>;
   }
+
+  useEffect(() => {
+    void refreshVouchers();
+  }, [refreshVouchers]);
 
   const handleShippingChange = (field: keyof CheckoutPayload['shipping'], value: string) => {
     setForm((prev) => ({ ...prev, shipping: { ...prev.shipping, [field]: value } }));
@@ -127,7 +132,8 @@ const CheckoutPage = () => {
   };
 
   const shippingCost = SHIPPING_FEES[form.shipping.method] ?? SHIPPING_FEES.standard;
-  const summaryTotal = cart.total - cart.shipping + shippingCost;
+  const discountAmount = selectedVoucher ? (cart.subtotal * selectedVoucher.discountPercentage) / 100 : 0;
+  const summaryTotal = cart.subtotal + shippingCost + cart.tax - discountAmount;
 
   if (cart.items.length === 0) {
     return (
@@ -155,6 +161,8 @@ const CheckoutPage = () => {
           {
             transactionReference: transactionReference || undefined,
             orderInfo: `Checkout for ${form.shipping.fullName}`,
+            voucherId,
+            shippingMethod: form.shipping.method,
           },
           customerToken,
         );
@@ -313,10 +321,48 @@ const CheckoutPage = () => {
           )}
         </div>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 20 }}>
-          Voucher ID (optional)
-          <input value={voucherId ?? ''} onChange={(event) => setVoucherId(event.target.value ? Number(event.target.value) : undefined)} />
-        </label>
+        <details style={{ marginTop: 16 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Available vouchers</summary>
+          {vouchers.length === 0 && <p style={{ color: '#64748b' }}>No vouchers available.</p>}
+          <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+            {vouchers.map((voucher) => (
+              <div
+                key={voucher.voucherId}
+                style={{
+                  border: '1px dashed var(--border-color)',
+                  borderRadius: 12,
+                  padding: 10,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  background: selectedVoucher?.voucherId === voucher.voucherId ? '#ecfeff' : '#fff',
+                  opacity: voucher.isExpired ? 0.6 : 1,
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700 }}>{voucher.code}</div>
+                  <div style={{ color: '#475569' }}>
+                    {voucher.discountPercentage}% off • Expires {voucher.expirationDate}
+                  </div>
+                  <div style={{ color: '#94a3b8', fontSize: 12 }}>
+                    Remaining: {voucher.quantity} {voucher.isExpired ? '(expired)' : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setVoucherId(voucher.voucherId);
+                    setSelectedVoucher(voucher);
+                  }}
+                  disabled={voucher.isExpired}
+                >
+                  Apply
+                </button>
+              </div>
+            ))}
+          </div>
+        </details>
       </section>
 
       <section className="panel">
@@ -358,6 +404,12 @@ const CheckoutPage = () => {
             <span>Estimated Tax</span>
             <span>{formatCurrency(cart.tax)}</span>
           </div>
+          {selectedVoucher && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16a34a' }}>
+              <span>Voucher ({selectedVoucher.discountPercentage}% off)</span>
+              <span>-{formatCurrency(discountAmount)}</span>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 18, fontWeight: 700, fontSize: 18 }}>
             <span>Order Total</span>
             <span>{formatCurrency(summaryTotal)}</span>
