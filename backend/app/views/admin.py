@@ -17,6 +17,7 @@ class AdminProduct(ORMModel):
     manufacturer: Optional[str]
     categories: List[str]
     authors: List[str]
+    stock_status: Optional[str] = None
 
 
 class AdminOrderItem(ORMModel):
@@ -41,6 +42,8 @@ class AdminOrderSummary(ORMModel):
     shipping_address: Optional[str] = None
     shipping_method: Optional[str] = None
     items: List[AdminOrderItem]
+    item_count: int = 0
+    items_total: float = 0.0
 
 
 class UpsertProductRequest(BaseModel):

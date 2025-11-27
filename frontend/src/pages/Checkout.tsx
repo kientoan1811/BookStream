@@ -95,6 +95,8 @@ const CheckoutPage = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [selectedPaymentOption, setSelectedPaymentOption] = useState<PaymentOptionId>('vnpay');
+  const [quote, setQuote] = useState(cart);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   if (!customerToken) {
@@ -108,6 +110,28 @@ const CheckoutPage = () => {
   useEffect(() => {
     void refreshVouchers();
   }, [refreshVouchers]);
+
+  useEffect(() => {
+    setQuote(cart);
+  }, [cart]);
+
+  useEffect(() => {
+    const loadQuote = async () => {
+      if (!customerToken) return;
+      try {
+        const summary = await apiClient.getCart(customerToken, {
+          voucherId,
+          shippingMethod: form.shipping.method,
+        });
+        setQuote(summary);
+        setQuoteError(null);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unable to update cart totals.';
+        setQuoteError(message);
+      }
+    };
+    void loadQuote();
+  }, [customerToken, voucherId, form.shipping.method]);
 
   const handleShippingChange = (field: keyof CheckoutPayload['shipping'], value: string) => {
     setForm((prev) => ({ ...prev, shipping: { ...prev.shipping, [field]: value } }));
@@ -130,10 +154,6 @@ const CheckoutPage = () => {
       setPaymentError(null);
     }
   };
-
-  const shippingCost = SHIPPING_FEES[form.shipping.method] ?? SHIPPING_FEES.standard;
-  const discountAmount = selectedVoucher ? (cart.subtotal * selectedVoucher.discountPercentage) / 100 : 0;
-  const summaryTotal = cart.subtotal + shippingCost + cart.tax - discountAmount;
 
   if (cart.items.length === 0) {
     return (
@@ -394,26 +414,27 @@ const CheckoutPage = () => {
         <div style={{ borderTop: '1px solid var(--border-color)', marginTop: 16, paddingTop: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>Subtotal</span>
-            <span>{formatCurrency(cart.subtotal)}</span>
+            <span>{formatCurrency(quote?.subtotal ?? cart.subtotal)}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>Shipping ({form.shipping.method === 'express' ? 'Express' : 'Standard'})</span>
-            <span>{formatCurrency(shippingCost)}</span>
+            <span>{formatCurrency(quote?.shipping ?? 0)}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>Estimated Tax</span>
-            <span>{formatCurrency(cart.tax)}</span>
+            <span>{formatCurrency(quote?.tax ?? cart.tax)}</span>
           </div>
           {selectedVoucher && (
             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16a34a' }}>
               <span>Voucher ({selectedVoucher.discountPercentage}% off)</span>
-              <span>-{formatCurrency(discountAmount)}</span>
+              <span>-{formatCurrency(quote?.discount ?? 0)}</span>
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 18, fontWeight: 700, fontSize: 18 }}>
             <span>Order Total</span>
-            <span>{formatCurrency(summaryTotal)}</span>
+            <span>{formatCurrency(quote?.total ?? cart.total)}</span>
           </div>
+          {quoteError && <p style={{ color: '#dc2626', marginTop: 8 }}>{quoteError}</p>}
         </div>
         <button className="btn btn-primary" style={{ width: '100%', marginTop: 24 }} disabled={submitting}>
           {submitting ? 'Placing Order...' : 'Place Order'}

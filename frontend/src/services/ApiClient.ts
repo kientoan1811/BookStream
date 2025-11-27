@@ -1,9 +1,11 @@
 import type {
   AdminOrderSummary,
   AdminProduct,
+  AdminDashboardSummary,
   BookDetail,
   BookListResponse,
   BookSummary,
+  CatalogFilters,
   CartSummary,
   CategorySummary,
   CheckoutPayload,
@@ -11,6 +13,7 @@ import type {
   HomeResponse,
   OrderSummary,
   Review,
+  StaffProfile,
   TokenResponse,
   UpsertProductPayload,
   VnPayConfirmResponse,
@@ -175,6 +178,7 @@ class ApiClient {
     items: (raw.items ?? raw.order_items ?? []).map(this.mapOrderItemDetail),
     shipping: this.mapShippingDetail(raw.shipping ?? raw.shipping_detail),
     payment: this.mapPaymentDetail(raw.payment ?? raw.payment_detail),
+    isCompleted: Boolean(raw.is_successful ?? raw.isCompleted ?? false),
   });
 
   private mapCartItem = (raw: any): CartSummary['items'][number] => ({
@@ -195,6 +199,7 @@ class ApiClient {
     discount: Number(raw.discount ?? raw.discount_amount ?? 0),
     total: Number(raw.total ?? raw.order_total ?? 0),
     voucherId: raw.voucherId ?? raw.voucher_id ?? null,
+    shippingMethod: raw.shipping_method ?? raw.shippingMethod ?? null,
   });
 
   getHome() {
@@ -221,6 +226,15 @@ class ApiClient {
 
   getCategories() {
     return this.request<any[]>('/categories').then((rows) => rows.map(this.mapCategorySummary));
+  }
+
+  getCatalogFilters() {
+    return this.request<any>('/catalog/filters').then((data) => ({
+      categories: data.categories ?? [],
+      publishers: data.publishers ?? [],
+      minPrice: Number(data.min_price ?? data.minPrice ?? 0),
+      maxPrice: Number(data.max_price ?? data.maxPrice ?? 0),
+    } satisfies CatalogFilters));
   }
 
   getBooks(params: {
@@ -289,6 +303,17 @@ class ApiClient {
     return this.request<CustomerProfile>('/profile', {}, token);
   }
 
+  getStaffProfile(token: string) {
+    return this.request<any>('/auth/staff/me', {}, token).then((row) => ({
+      staffId: row.staff_id ?? row.staffId,
+      username: row.username,
+      email: row.email,
+      fullName: row.full_name ?? row.fullName,
+      role: row.role,
+      salary: Number(row.salary ?? 0),
+    }) as StaffProfile);
+  }
+
   updateProfile(
     payload: { fullName?: string | null; email?: string | null; defaultAddress?: string | null; birthdate?: string | null; phones: string[] },
     token: string,
@@ -318,8 +343,12 @@ class ApiClient {
   }
 
   // Cart
-  getCart(token: string) {
-    return this.request<any>('/cart', {}, token).then(this.mapCartSummary);
+  getCart(token: string, options?: { voucherId?: number; shippingMethod?: string }) {
+    const query = new URLSearchParams();
+    if (options?.voucherId !== undefined) query.set('voucher_id', String(options.voucherId));
+    if (options?.shippingMethod) query.set('shipping_method', options.shippingMethod);
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    return this.request<any>(`/cart${qs}`, {}, token).then(this.mapCartSummary);
   }
 
   getCustomerVouchers(token: string) {
@@ -471,6 +500,10 @@ class ApiClient {
     return this.request<any[]>('/admin/orders', {}, token).then((rows) => rows.map(this.mapAdminOrderSummary));
   }
 
+  getAdminDashboardSummary(token: string) {
+    return this.request<any>('/admin/dashboard/summary', {}, token).then(this.mapAdminDashboardSummary);
+  }
+
   // Staff
   getAdminStaff(token: string) {
     return this.request<any[]>('/admin/staff', {}, token);
@@ -595,6 +628,7 @@ class ApiClient {
     manufacturer: raw.manufacturer,
     categories: raw.categories ?? raw.category_names ?? [],
     authors: raw.authors ?? raw.author_names ?? [],
+    stockStatus: raw.stockStatus ?? raw.stock_status ?? null,
   });
 
   private mapAdminOrderItem = (raw: any): AdminOrderSummary['items'][number] => ({
@@ -621,9 +655,34 @@ class ApiClient {
       transactionReference: raw.transactionReference ?? raw.transaction_reference ?? raw.payment?.transaction_reference ?? null,
       shippingAddress: raw.shippingAddress ?? raw.shipping_address ?? raw.shipping?.address ?? null,
       shippingMethod: raw.shippingMethod ?? raw.shipping_method ?? raw.shipping?.method ?? null,
+      itemCount: Number(raw.itemCount ?? raw.item_count ?? raw.items?.length ?? 0),
+      itemsTotal: Number(raw.itemsTotal ?? raw.items_total ?? raw.total ?? 0),
       items: Array.isArray(rawItems) ? rawItems.map(this.mapAdminOrderItem) : [],
     };
   };
+
+  private mapAdminDashboardSummary = (raw: any): AdminDashboardSummary => ({
+    kpis: {
+      revenue: Number(raw.kpis?.revenue ?? raw.revenue ?? 0),
+      totalOrders: Number(raw.kpis?.totalOrders ?? raw.kpis?.total_orders ?? raw.total_orders ?? 0),
+      totalBooks: Number(raw.kpis?.totalBooks ?? raw.kpis?.total_books ?? raw.total_books ?? 0),
+      uniqueCustomers: Number(raw.kpis?.uniqueCustomers ?? raw.kpis?.unique_customers ?? raw.unique_customers ?? 0),
+    },
+    monthlyRevenue: (raw.monthlyRevenue ?? raw.monthly_revenue ?? []).map((item: any) => ({
+      month: item.month ?? item.month_label ?? item.label ?? 'N/A',
+      revenue: Number(item.revenue ?? item.value ?? 0),
+    })),
+    topSellers: (raw.topSellers ?? raw.top_sellers ?? []).map((item: any) => ({
+      productId: item.productId ?? item.product_id,
+      name: item.name,
+      quantity: Number(item.quantity ?? 0),
+    })),
+    inventory: {
+      green: Number(raw.inventory?.green ?? raw.green ?? 0),
+      yellow: Number(raw.inventory?.yellow ?? raw.yellow ?? 0),
+      red: Number(raw.inventory?.red ?? raw.red ?? 0),
+    },
+  });
 }
 
 export const apiClient = new ApiClient();

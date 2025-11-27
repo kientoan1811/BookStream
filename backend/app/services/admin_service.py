@@ -7,8 +7,9 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..core.security import get_password_hash
-from ..db.sql_utils import execute, fetch_all, fetch_one
+from ..db.sql_utils import execute, fetch_all, fetch_one, fetch_value
 from ..views.admin import AdminOrderItem, AdminOrderSummary, AdminProduct, UpsertProductRequest
+from ..views.admin_dashboard import AdminDashboardOverview, AdminKpiSummary, InventoryBuckets, MonthlyRevenuePoint, TopSeller
 from ..views.customer_admin import AdminCustomerResponse
 from ..views.review import ReviewModerationResponse
 from ..views.staff import StaffCreateRequest, StaffResponse, StaffUpdateRequest
@@ -47,6 +48,16 @@ GROUP BY
 def _build_admin_product(row: Mapping[str, object]) -> AdminProduct:
     categories = str(row["category_names"]).split(",") if row["category_names"] else []
     authors = str(row["author_names"]).split(",") if row["author_names"] else []
+    quantity = row["stock_quantity"]
+    status_label = "ok"
+    try:
+        qty_value = int(quantity)
+    except Exception:
+        qty_value = 0
+    if qty_value == 0:
+        status_label = "out_of_stock"
+    elif qty_value < 10:
+        status_label = "low_stock"
     return AdminProduct(
         product_id=row["product_id"],
         name=row["name"],
@@ -56,6 +67,7 @@ def _build_admin_product(row: Mapping[str, object]) -> AdminProduct:
         manufacturer=row["manufacturer"],
         categories=categories if categories != ["None"] else [],
         authors=authors if authors != ["None"] else [],
+        stock_status=status_label,
     )
 
 
@@ -457,6 +469,8 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
                 payment_bank=payment_bank,
                 shipping_address=shipping["address"] if shipping else order["customer_address"],
                 shipping_method=shipping["method"] if shipping else None,
+                item_count=sum(item["quantity"] for item in items),
+                items_total=round(total, 2),
                 items=[
                     AdminOrderItem(
                         product_id=item["product_id"],
@@ -546,6 +560,8 @@ def update_order_status(db: Session, order_id: int, status_value: str) -> AdminO
         payment_bank=None,
         shipping_address=None,
         shipping_method=None,
+        item_count=sum(item["quantity"] for item in items),
+        items_total=round(total, 2),
         items=[
             AdminOrderItem(
                 product_id=item["product_id"],
@@ -839,3 +855,96 @@ def delete_customer(db: Session, customer_id: int) -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
     execute(db, "DELETE FROM customer WHERE customer_id = :customer_id", {"customer_id": customer_id})
     db.commit()
+
+
+def get_dashboard_overview(db: Session) -> AdminDashboardOverview:
+    revenue_value = fetch_value(
+        db,
+        """
+        SELECT COALESCE(SUM(op.quantity * p.price), 0) AS revenue
+        FROM customer_order co
+        JOIN order_product op ON op.order_id = co.order_id
+        JOIN product p ON p.product_id = op.product_id
+        """,
+    )
+    total_orders_value = fetch_value(db, "SELECT COUNT(*) FROM customer_order")
+    total_books_value = fetch_value(db, "SELECT COUNT(*) FROM product")
+    unique_customers_value = fetch_value(
+        db,
+        "SELECT COUNT(DISTINCT customer_id) FROM customer_order WHERE customer_id IS NOT NULL",
+    )
+
+    monthly_rows = fetch_all(
+        db,
+        """
+        SELECT
+            YEAR(co.order_date) AS order_year,
+            MONTH(co.order_date) AS order_month,
+            COALESCE(SUM(op.quantity * p.price), 0) AS revenue
+        FROM customer_order co
+        JOIN order_product op ON op.order_id = co.order_id
+        JOIN product p ON p.product_id = op.product_id
+        GROUP BY order_year, order_month
+        ORDER BY order_year DESC, order_month DESC
+        LIMIT 6
+        """,
+    )
+    monthly_revenue = []
+    for row in reversed(list(monthly_rows)):
+        year = int(row.get("order_year") or 0)
+        month = int(row.get("order_month") or 1)
+        try:
+            label = date(year=year, month=month, day=1).strftime("%b %Y")
+        except Exception:
+            label = f"{month:02d}/{year}"
+        monthly_revenue.append(MonthlyRevenuePoint(month=label, revenue=float(row["revenue"] or 0)))
+
+    top_sellers_rows = fetch_all(
+        db,
+        """
+        SELECT
+            op.product_id,
+            p.name,
+            SUM(op.quantity) AS quantity
+        FROM order_product op
+        JOIN product p ON p.product_id = op.product_id
+        GROUP BY op.product_id, p.name
+        ORDER BY quantity DESC
+        LIMIT 5
+        """,
+    )
+    top_sellers = [
+        TopSeller(
+            product_id=row["product_id"],
+            name=row["name"] or f"Product #{row['product_id']}",
+            quantity=int(row["quantity"] or 0),
+        )
+        for row in top_sellers_rows
+    ]
+
+    inventory_counts = fetch_one(
+        db,
+        """
+        SELECT
+            SUM(CASE WHEN p.stock_quantity >= 10 THEN 1 ELSE 0 END) AS green,
+            SUM(CASE WHEN p.stock_quantity > 0 AND p.stock_quantity < 10 THEN 1 ELSE 0 END) AS yellow,
+            SUM(CASE WHEN p.stock_quantity = 0 THEN 1 ELSE 0 END) AS red
+        FROM product p
+        """,
+    ) or {"green": 0, "yellow": 0, "red": 0}
+
+    return AdminDashboardOverview(
+        kpis=AdminKpiSummary(
+            revenue=float(revenue_value or 0),
+            total_orders=int(total_orders_value or 0),
+            total_books=int(total_books_value or 0),
+            unique_customers=int(unique_customers_value or 0),
+        ),
+        monthly_revenue=monthly_revenue,
+        top_sellers=top_sellers,
+        inventory=InventoryBuckets(
+            green=int(inventory_counts.get("green") or 0),
+            yellow=int(inventory_counts.get("yellow") or 0),
+            red=int(inventory_counts.get("red") or 0),
+        ),
+    )

@@ -20,8 +20,13 @@ router = APIRouter(prefix="/cart", tags=["cart"])
 
 
 @router.get("", response_model=CartSummary)
-def get_cart(db: Session = Depends(get_db), customer: CustomerContext = Depends(get_current_customer)):
-    return cart_service.get_cart(db, customer)
+def get_cart(
+    voucher_id: int | None = None,
+    shipping_method: str | None = None,
+    db: Session = Depends(get_db),
+    customer: CustomerContext = Depends(get_current_customer),
+):
+    return cart_service.get_cart(db, customer, voucher_id, shipping_method)
 
 
 @router.post("/items", response_model=CartSummary)

@@ -72,6 +72,7 @@ export interface CartSummary {
   discount: number;
   total: number;
   voucherId?: number | null;
+  shippingMethod?: string | null;
 }
 
 export interface VoucherSummary {
@@ -158,6 +159,7 @@ export interface OrderSummary {
   items: OrderItemDetail[];
   shipping?: ShippingDetail | null;
   payment?: PaymentDetail | null;
+  isCompleted?: boolean;
 }
 
 export interface CustomerProfile {
@@ -180,6 +182,7 @@ export interface AdminProduct {
   manufacturer?: string | null;
   categories: string[];
   authors: string[];
+  stockStatus?: string | null;
 }
 
 export interface AdminOrderItem {
@@ -203,7 +206,38 @@ export interface AdminOrderSummary {
   transactionReference?: string | null;
   shippingAddress?: string | null;
   shippingMethod?: string | null;
+  itemCount?: number;
+  itemsTotal?: number;
   items: AdminOrderItem[];
+}
+
+export interface AdminKpiSummary {
+  revenue: number;
+  totalOrders: number;
+  totalBooks: number;
+  uniqueCustomers: number;
+}
+
+export interface AdminMonthlyRevenuePoint {
+  month: string;
+  revenue: number;
+}
+
+export interface AdminTopSeller {
+  productId: number;
+  name: string;
+  quantity: number;
+}
+
+export interface AdminDashboardSummary {
+  kpis: AdminKpiSummary;
+  monthlyRevenue: AdminMonthlyRevenuePoint[];
+  topSellers: AdminTopSeller[];
+  inventory: {
+    green: number;
+    yellow: number;
+    red: number;
+  };
 }
 
 export interface UpsertProductPayload {
@@ -253,4 +287,20 @@ export interface HomeResponse {
   freshPress: BookSummary[];
   topCategories: CategorySummary[];
   nonBooks: NonBookSummary[];
+}
+
+export interface CatalogFilters {
+  categories: string[];
+  publishers: string[];
+  minPrice: number;
+  maxPrice: number;
+}
+
+export interface StaffProfile {
+  staffId: string;
+  username: string;
+  email: string;
+  fullName: string;
+  role: string;
+  salary: number;
 }

@@ -26,6 +26,7 @@ class CartSummary(BaseModel):
     discount: float
     total: float
     voucher_id: Optional[int] = None
+    shipping_method: Optional[str] = None
 
 
 class CheckoutShipping(BaseModel):
@@ -91,3 +92,4 @@ class OrderSummary(ORMModel):
     items: List[OrderItemDetail]
     shipping: Optional[ShippingDetail]
     payment: Optional[PaymentDetail]
+    is_successful: bool = False

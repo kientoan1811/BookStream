@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -7,40 +7,35 @@ import type { CustomerProfile, OrderSummary } from '../types';
 import { formatCurrency } from '../utils/format';
 
 const AccountDashboardPage = () => {
-  const { customerToken, staffToken, profile, loadingProfile, logoutCustomer, refreshProfile } = useAuth();
+  const { customerToken, staffToken, profile, staffProfile, loadingProfile, logoutCustomer, logoutStaff, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const isSuccessStatus = (paymentStatus?: string | null, orderStatus?: string | null) => {
-    const value = (paymentStatus ?? orderStatus ?? '').toLowerCase();
-    return ['paid', 'completed', 'success'].includes(value);
-  };
   const [editingProfile, setEditingProfile] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [passwordForm, setPasswordForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   const isStaffOnly = !customerToken && !!staffToken;
-  const fallbackProfile: CustomerProfile = useMemo(
-    () => ({
-      customerId: 0,
-      fullName: 'Staff User',
-      username: 'staff',
-      email: 'staff@example.com',
-      defaultAddress: '',
-      birthdate: '',
-      loyaltyPoints: 0,
-      phones: [],
-    }),
-    [],
-  );
-  const [editableProfile, setEditableProfile] = useState<CustomerProfile | null>(profile ?? (isStaffOnly ? fallbackProfile : null));
+  const staffAsCustomerProfile: CustomerProfile | null = staffProfile
+    ? {
+        customerId: 0,
+        fullName: staffProfile.fullName,
+        username: staffProfile.username,
+        email: staffProfile.email,
+        defaultAddress: '',
+        birthdate: '',
+        loyaltyPoints: 0,
+        phones: [],
+      }
+    : null;
+  const [editableProfile, setEditableProfile] = useState<CustomerProfile | null>(profile ?? (isStaffOnly ? staffAsCustomerProfile : null));
 
   useEffect(() => {
     if (profile) {
       setEditableProfile(profile);
     } else if (isStaffOnly) {
-      setEditableProfile(fallbackProfile);
+      setEditableProfile(staffAsCustomerProfile);
     } else {
       setEditableProfile(null);
     }
-  }, [profile, isStaffOnly, fallbackProfile]);
+  }, [profile, isStaffOnly, staffAsCustomerProfile]);
 
   const ordersState = useAsyncData(() => {
     if (!customerToken) return Promise.resolve([]);
@@ -174,6 +169,7 @@ const AccountDashboardPage = () => {
           className="btn btn-secondary"
           onClick={() => {
             logoutCustomer();
+            logoutStaff();
             navigate('/');
           }}
         >
@@ -184,7 +180,10 @@ const AccountDashboardPage = () => {
       <section className="panel">
         <h2>Account Information</h2>
         {(() => {
-          const displayProfile = editableProfile ?? fallbackProfile;
+          const displayProfile = editableProfile ?? staffAsCustomerProfile;
+          if (!displayProfile) {
+            return <p style={{ color: '#94a3b8' }}>Loading profile...</p>;
+          }
           const nameInitial = (displayProfile.fullName || displayProfile.username || 'U').slice(0, 1).toUpperCase();
           return (
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 20 }}>
@@ -213,30 +212,48 @@ const AccountDashboardPage = () => {
           <label key={field} style={{ display: 'flex', flexDirection: 'column', marginTop: 16, gap: 6 }}>
             {label}
             <input
-              value={(editableProfile ?? fallbackProfile)[field] ?? ''}
+              value={(editableProfile ?? staffAsCustomerProfile ?? { [field]: '' as string })[field] ?? ''}
               disabled={!editingProfile}
               onChange={(event) =>
                 setEditableProfile((prev) => ({
-                  ...(prev ?? fallbackProfile),
-                  [field]: event.target.value,
-                }))
-              }
-            />
+        ...(prev ?? staffAsCustomerProfile ?? profile ?? {
+          customerId: 0,
+          fullName: '',
+          username: '',
+          email: '',
+          defaultAddress: '',
+          birthdate: '',
+          loyaltyPoints: 0,
+          phones: [],
+        }),
+        [field]: event.target.value,
+      }))
+    }
+  />
           </label>
         ))}
         <label style={{ display: 'flex', flexDirection: 'column', marginTop: 16, gap: 6 }}>
           Phone Number(s)
           <input
-            value={(editableProfile ?? fallbackProfile).phones.join(', ')}
-            disabled={!editingProfile}
-            onChange={(event) =>
-              setEditableProfile((prev) => ({
-                ...(prev ?? fallbackProfile),
-                phones: event.target.value.split(',').map((value) => value.trim()),
-              }))
-            }
-          />
-        </label>
+              value={(editableProfile ?? staffAsCustomerProfile ?? { phones: [] }).phones.join(', ')}
+              disabled={!editingProfile}
+              onChange={(event) =>
+                setEditableProfile((prev) => ({
+                  ...(prev ?? staffAsCustomerProfile ?? profile ?? {
+                    customerId: 0,
+                    fullName: '',
+                    username: '',
+                    email: '',
+                    defaultAddress: '',
+                    birthdate: '',
+                    loyaltyPoints: 0,
+                    phones: [],
+                  }),
+                  phones: event.target.value.split(',').map((value) => value.trim()),
+                }))
+              }
+            />
+          </label>
         <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
           {!editingProfile ? (
             <button className="btn btn-primary" type="button" onClick={() => setEditingProfile(true)}>
@@ -251,7 +268,7 @@ const AccountDashboardPage = () => {
                 className="btn btn-secondary"
                 type="button"
                 onClick={() => {
-                  setEditableProfile(profile ?? fallbackProfile);
+                  setEditableProfile(profile ?? staffAsCustomerProfile);
                   setEditingProfile(false);
                 }}
               >
@@ -357,7 +374,7 @@ const AccountDashboardPage = () => {
                   )}
                   <div
                     style={{
-                      color: isSuccessStatus(order.payment?.status, order.orderStatus) ? '#16a34a' : '#dc2626',
+                      color: order.isCompleted ? '#16a34a' : '#dc2626',
                       fontWeight: 600,
                       marginTop: 4,
                     }}
@@ -377,14 +394,14 @@ const AccountDashboardPage = () => {
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span>Status</span>
-                  <strong style={{ color: isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus) ? '#16a34a' : '#dc2626' }}>
+                  <strong style={{ color: orderDetail.isCompleted ? '#16a34a' : '#dc2626' }}>
                     {orderDetail.payment?.status ?? orderDetail.orderStatus}
                   </strong>
                 </div>
-                {(!isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus)) && (
+                {!orderDetail.isCompleted && (
                   <p style={{ color: '#f97316', margin: '4px 0 12px 0' }}>Reviews unlock after the order is completed.</p>
                 )}
-                {!isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus) && orderDetail.payment?.method === 'online' && (
+                {!orderDetail.isCompleted && orderDetail.payment?.method === 'online' && (
                   <div style={{ margin: '8px 0 12px 0', display: 'flex', justifyContent: 'flex-start', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <button className="btn btn-primary" type="button" onClick={handleContinuePayment} disabled={continuePayLoading}>
                       {continuePayLoading ? 'Redirecting...' : 'Continue Payment'}
@@ -409,7 +426,7 @@ const AccountDashboardPage = () => {
                   <h4>Items</h4>
                   <div style={{ maxHeight: 160, overflowY: 'auto', paddingRight: 8 }}>
                     {orderDetail.items.map((item) => {
-                      const canReview = isSuccessStatus(orderDetail.payment?.status, orderDetail.orderStatus);
+                      const canReview = orderDetail.isCompleted;
                       return (
                       <div key={item.productId} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, alignItems: 'center', gap: 8 }}>
                         <div>

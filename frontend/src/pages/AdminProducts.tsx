@@ -174,8 +174,8 @@ const AdminProductsPage = () => {
             <tbody>
               {ordersState.data?.map((order) => {
                 const placedDate = new Date(order.orderDate).toLocaleString();
-                const itemCount = order.items.reduce((acc, item) => acc + item.quantity, 0);
-                const itemsTotal = order.items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+                const itemCount = order.itemCount ?? order.items.reduce((acc, item) => acc + item.quantity, 0);
+                const itemsTotal = order.itemsTotal ?? order.items.reduce((acc, item) => acc + item.price * item.quantity, 0);
                 const badges = [
                   { label: order.orderStatus, color: order.orderStatus === 'Paid' ? '#16a34a' : '#dc2626' },
                   { label: order.paymentStatus ?? 'Payment Pending', color: '#2563eb' },

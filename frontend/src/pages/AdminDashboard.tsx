@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
-import type { AdminOrderSummary, AdminProduct, UpsertProductPayload } from '../types';
+import type { AdminDashboardSummary, AdminOrderSummary, AdminProduct, UpsertProductPayload } from '../types';
 
 type Section = 'overview' | 'books' | 'orders' | 'customers' | 'staff' | 'inventory' | 'vouchers';
 type StatusFilter = 'all' | 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled';
@@ -54,7 +54,7 @@ const makeBookPayload = (input: {
 });
 
 const AdminDashboardPage = () => {
-  const { staffToken, logoutStaff } = useAuth();
+  const { staffToken } = useAuth();
   const navigate = useNavigate();
 
   const toastTimer = useRef<number | null>(null);
@@ -88,6 +88,10 @@ const AdminDashboardPage = () => {
   const vouchersState = useAsyncData(() => (staffToken ? apiClient.getAdminVouchers(staffToken) : Promise.resolve<any[]>([])), [staffToken]);
   const staffState = useAsyncData(() => (staffToken ? apiClient.getAdminStaff(staffToken) : Promise.resolve<any[]>([])), [staffToken]);
   const customersState = useAsyncData(() => (staffToken ? apiClient.getAdminCustomers(staffToken) : Promise.resolve<any[]>([])), [staffToken]);
+  const dashboardState = useAsyncData<AdminDashboardSummary | null>(
+    () => (staffToken ? apiClient.getAdminDashboardSummary(staffToken) : Promise.resolve<AdminDashboardSummary | null>(null)),
+    [staffToken],
+  );
   const filteredProducts = useMemo(
     () => (productsState.data ?? []).filter((item) => item.name.toLowerCase().includes(bookSearch.toLowerCase())),
     [productsState.data, bookSearch],
@@ -99,44 +103,11 @@ const AdminDashboardPage = () => {
     return ordersState.data.filter((order) => order.orderStatus.toLowerCase() === orderStatusFilter);
   }, [ordersState.data, orderStatusFilter]);
 
-  const kpis = useMemo(() => {
-    const revenue = (ordersState.data ?? []).reduce((sum, order) => sum + Number(order.total ?? 0), 0);
-    const uniqueCustomers = new Set((ordersState.data ?? []).map((order) => order.customerName)).size;
-    const totalBooks = (productsState.data ?? []).length;
-    const totalOrders = (ordersState.data ?? []).length;
-    return { revenue, uniqueCustomers, totalBooks, totalOrders };
-  }, [ordersState.data, productsState.data]);
-
-  const monthlyRevenue = useMemo(() => {
-    const map = new Map<string, number>();
-    (ordersState.data ?? []).forEach((order) => {
-      const date = new Date(order.orderDate);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      map.set(key, (map.get(key) ?? 0) + Number(order.total ?? 0));
-    });
-    return Array.from(map.entries())
-      .sort()
-      .slice(-6)
-      .map(([key, value]) => {
-        const [, month] = key.split('-');
-        return { month, value };
-      });
-  }, [ordersState.data]);
-
-  const topSellers = useMemo(() => {
-    const counts: Record<string, { name: string; qty: number }> = {};
-    (ordersState.data ?? []).forEach((order) => {
-      (order.items ?? []).forEach((item) => {
-        const entry = counts[item.productId] ?? { name: item.name, qty: 0 };
-        entry.qty += item.quantity;
-        counts[item.productId] = entry;
-      });
-    });
-    return Object.entries(counts)
-      .map(([productId, { name, qty }]) => ({ productId: Number(productId), name, quantity: qty }))
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 5);
-  }, [ordersState.data]);
+  const dashboardLoading = dashboardState.loading && !dashboardState.data;
+  const kpis = dashboardState.data?.kpis ?? { revenue: 0, uniqueCustomers: 0, totalBooks: 0, totalOrders: 0 };
+  const monthlyRevenue = dashboardState.data?.monthlyRevenue ?? [];
+  const topSellers = dashboardState.data?.topSellers ?? [];
+  const maxMonthlyRevenue = monthlyRevenue.length ? Math.max(...monthlyRevenue.map((point) => point.revenue)) : 1;
 
   const show = (section: Section, node: ReactNode) => (activeSection === section ? node : null);
 
@@ -323,15 +294,6 @@ const AdminDashboardPage = () => {
               <div style={{ fontSize: 13, color: '#94a3b8' }}>Admin Panel</div>
               <div style={{ fontWeight: 700, fontSize: 18 }}>Bookstore</div>
             </div>
-            <button
-              className="btn btn-secondary"
-              onClick={() => {
-                logoutStaff();
-                navigate('/');
-              }}
-            >
-              Sign out
-            </button>
           </div>
           <div style={{ display: 'grid', gap: 8 }}>
             {([
@@ -393,19 +355,21 @@ const AdminDashboardPage = () => {
               <div className="card-grid">
                 <div className="stat-card">
                   <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Revenue</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>{formatCurrency(kpis.revenue)}</div>
+                  <div style={{ fontSize: 26, fontWeight: 700 }}>
+                    {dashboardLoading ? 'Loading...' : formatCurrency(kpis.revenue)}
+                  </div>
                 </div>
                 <div className="stat-card">
                   <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Orders</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>{kpis.totalOrders}</div>
+                  <div style={{ fontSize: 26, fontWeight: 700 }}>{dashboardLoading ? 'Loading...' : kpis.totalOrders}</div>
                 </div>
                 <div className="stat-card">
                   <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Customers</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>{kpis.uniqueCustomers}</div>
+                  <div style={{ fontSize: 26, fontWeight: 700 }}>{dashboardLoading ? 'Loading...' : kpis.uniqueCustomers}</div>
                 </div>
                 <div className="stat-card">
                   <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Books</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>{kpis.totalBooks}</div>
+                  <div style={{ fontSize: 26, fontWeight: 700 }}>{dashboardLoading ? 'Loading...' : kpis.totalBooks}</div>
                 </div>
               </div>
 
@@ -421,7 +385,7 @@ const AdminDashboardPage = () => {
                           style={{
                             margin: '0 auto',
                             width: '70%',
-                            height: `${(point.value / Math.max(...monthlyRevenue.map((p) => p.value))) * 160}px`,
+                            height: `${(point.revenue / (maxMonthlyRevenue || 1)) * 160}px`,
                             background: 'linear-gradient(180deg, #38bdf8, #0ea5e9)',
                             borderRadius: 10,
                           }}
@@ -429,6 +393,9 @@ const AdminDashboardPage = () => {
                         <div style={{ marginTop: 6, color: '#475569' }}>{point.month}</div>
                       </div>
                     ))}
+                    {monthlyRevenue.length === 0 && (
+                      <div style={{ textAlign: 'center', color: '#94a3b8' }}>No revenue data yet.</div>
+                    )}
                   </div>
                 </div>
 
@@ -786,13 +753,13 @@ const AdminDashboardPage = () => {
               </div>
               <div style={{ display: 'flex', gap: 12, color: '#475569', fontSize: 14, alignItems: 'center' }}>
                 <span style={{ color: '#16a34a', fontWeight: 700 }}>
-                  {(productsState.data ?? []).filter((p) => p.stockQuantity >= 10).length} Green (&ge;10)
+                  {(dashboardState.data?.inventory?.green ?? (productsState.data ?? []).filter((p) => p.stockQuantity >= 10).length)} Green (&ge;10)
                 </span>
                 <span style={{ color: '#f59e0b', fontWeight: 700 }}>
-                  {(productsState.data ?? []).filter((p) => p.stockQuantity > 0 && p.stockQuantity < 10).length} Yellow (&lt;10)
+                  {(dashboardState.data?.inventory?.yellow ?? (productsState.data ?? []).filter((p) => p.stockQuantity > 0 && p.stockQuantity < 10).length)} Yellow (&lt;10)
                 </span>
                 <span style={{ color: '#dc2626', fontWeight: 700 }}>
-                  { (productsState.data ?? []).filter((p) => p.stockQuantity === 0).length } Red (0)
+                  {(dashboardState.data?.inventory?.red ?? (productsState.data ?? []).filter((p) => p.stockQuantity === 0).length)} Red (0)
                 </span>
               </div>
               <div style={{ maxHeight: 520, overflow: 'auto' }}>
@@ -806,21 +773,16 @@ const AdminDashboardPage = () => {
                   </thead>
                   <tbody>
                     {(productsState.data ?? []).map((product) => {
+                      const statusKey = (product.stockStatus ?? '').toLowerCase();
                       let status = 'OK';
-                      if (product.stockQuantity === 0) status = 'Out of Stock';
-                      else if (product.stockQuantity < 10) status = 'Low Stock';
+                      if (statusKey === 'out_of_stock') status = 'Out of Stock';
+                      else if (statusKey === 'low_stock') status = 'Low Stock';
+                      const color = status === 'OK' ? '#16a34a' : status === 'Low Stock' ? '#f59e0b' : '#dc2626';
                       return (
                         <tr key={product.productId}>
                           <td>{product.name}</td>
                           <td>{product.stockQuantity}</td>
-                          <td
-                            style={{
-                              color: status === 'OK' ? '#16a34a' : status === 'Low Stock' ? '#f59e0b' : '#dc2626',
-                              fontWeight: 600,
-                            }}
-                          >
-                            {status}
-                          </td>
+                          <td style={{ color, fontWeight: 600 }}>{status}</td>
                         </tr>
                       );
                     })}

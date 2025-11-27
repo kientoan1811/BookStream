@@ -111,6 +111,7 @@ def _cart_totals(
         discount=discount,
         total=total,
         voucher_id=voucher_id,
+        shipping_method=shipping_method,
     )
 
 
@@ -503,6 +504,7 @@ def checkout(db: Session, customer: CustomerContext, payload: CheckoutRequest) -
             paid_at=datetime.utcnow().isoformat() if payload.payment.method == "online" else None,
             invoice_id=payload.payment.invoice_id,
         ),
+        is_successful=False,
     )
 
 
@@ -668,6 +670,11 @@ def get_order(db: Session, order_id: int, customer_id: Optional[int] = None) -> 
         subtotal = sum(item.subtotal for item in items)
         discount_amount = max(0.0, round(subtotal - float(total), 2))
 
+    success_statuses = {"completed", "paid", "success"}
+    payment_status = (payment_detail.status or "").lower() if payment_detail else ""
+    order_status = (order["order_status"] or "").lower()
+    is_successful = payment_status in success_statuses or order_status in success_statuses
+
     return OrderSummary(
         order_id=order["order_id"],
         order_status=payment["status"] if payment else order["order_status"],
@@ -688,4 +695,5 @@ def get_order(db: Session, order_id: int, customer_id: Optional[int] = None) -> 
         ],
         shipping=shipping_detail,
         payment=payment_detail,
+        is_successful=is_successful,
     )
