@@ -82,7 +82,6 @@ const ProductDetailPage = () => {
                   <li>Type: {book.nonBookType ?? 'N/A'}</li>
                   <li>Brand: {book.nonBookBrand ?? 'N/A'}</li>
                   <li>Material: {book.nonBookMaterial ?? 'N/A'}</li>
-                  <li>Categories: {book.categories.join(', ') || 'N/A'}</li>
                 </>
               )}
             </ul>

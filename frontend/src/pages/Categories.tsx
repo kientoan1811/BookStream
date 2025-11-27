@@ -65,7 +65,8 @@ const CategoriesPage = () => {
   if (booksState.loading || !booksState.data) return <p>Loading books...</p>;
   if (booksState.error) return <p>{booksState.error}</p>;
 
-  const totalPages = Math.max(1, Math.ceil(booksState.data.total / booksState.data.pageSize));
+  const pageSize = Math.max(1, booksState.data.pageSize || 12);
+  const totalPages = Math.max(1, Math.ceil(booksState.data.total / pageSize));
 
   return (
     <div style={{ display: 'flex', gap: 40 }}>

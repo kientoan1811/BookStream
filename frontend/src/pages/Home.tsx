@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import BookCard from '../components/cards/BookCard';
 import CategoryCard from '../components/cards/CategoryCard';
 import { apiClient } from '../services/ApiClient';
@@ -61,17 +62,6 @@ const HomePage = () => {
 
       <section className="page-section">
         <div className="section-header">
-          <h2>Explore Top Categories</h2>
-        </div>
-        <div className="card-grid">
-          {data.topCategories.map((category) => (
-            <CategoryCard key={category.name} category={category} />
-          ))}
-        </div>
-      </section>
-
-      <section className="page-section">
-        <div className="section-header">
           <h2>Best Sellers</h2>
         </div>
         <div className="card-grid">
@@ -106,7 +96,7 @@ const HomePage = () => {
                 className="book-card"
                 style={{ border: '1px solid var(--border-color)', borderRadius: 14, padding: 14, display: 'grid', gap: 10 }}
               >
-                <a href={`/non-books/${item.productId}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                <Link to={`/non-books/${item.productId}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                   <div
                     style={{
                       borderRadius: 16,
@@ -125,7 +115,7 @@ const HomePage = () => {
                   <div style={{ color: '#475569', fontSize: 12 }}>
                     {item.itemType || 'Accessory'} {item.brand ? `• ${item.brand}` : ''}
                   </div>
-                </a>
+                </Link>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                   <strong>{formatCurrency(item.price)}</strong>
                   <button

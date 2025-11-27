@@ -245,10 +245,16 @@ class ApiClient {
       page: params.page,
       page_size: params.pageSize,
     });
-    return this.request<any>(`/books${query}`).then((data) => ({
-      ...data,
-      items: (data.items ?? []).map(this.mapBookSummary),
-    }) as BookListResponse);
+    return this.request<any>(`/books${query}`).then((data) => {
+      const page = Number(data.page ?? 1);
+      const pageSize = Number(data.pageSize ?? data.page_size ?? params.pageSize ?? 12);
+      return {
+        total: Number(data.total ?? 0),
+        page,
+        pageSize,
+        items: (data.items ?? []).map(this.mapBookSummary),
+      } as BookListResponse;
+    });
   }
 
   getBook(productId: number) {
