@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import BookCard from '../components/cards/BookCard';
 import FilterPanel from '../components/filters/FilterPanel';
@@ -29,6 +29,7 @@ const CategoriesPage = () => {
   const [searchDraft, setSearchDraft] = useState(searchParam);
   const [sort, setSort] = useState(sortOptions[0].value);
   const [page, setPage] = useState(1);
+  const filtersState = useAsyncData(() => apiClient.getCatalogFilters(), []);
 
   useEffect(() => {
     setFilters((prev) => ({ ...prev, query: searchParam }));
@@ -36,7 +37,14 @@ const CategoriesPage = () => {
     setPage(1);
   }, [searchParam]);
 
-  const categoriesState = useAsyncData(() => apiClient.getCategories(), []);
+  useEffect(() => {
+    if (!filtersState.data) return;
+    setFilters((prev) => ({
+      ...prev,
+      priceRange: [filtersState.data?.minPrice ?? prev.priceRange[0], filtersState.data?.maxPrice ?? prev.priceRange[1]],
+    }));
+  }, [filtersState.data]);
+
   const booksState = useAsyncData(
     () =>
       apiClient.getBooks({
@@ -53,28 +61,24 @@ const CategoriesPage = () => {
     [filters, sort, page]
   );
 
-  const publisherOptions = useMemo(() => {
-    if (!booksState.data) return [];
-    const set = new Set<string>();
-    booksState.data.items.forEach((book) => {
-      if (book.publisher) set.add(book.publisher);
-    });
-    return Array.from(set);
-  }, [booksState.data]);
-
   if (booksState.loading || !booksState.data) return <p>Loading books...</p>;
   if (booksState.error) return <p>{booksState.error}</p>;
 
   const pageSize = Math.max(1, booksState.data.pageSize || 12);
   const totalPages = Math.max(1, Math.ceil(booksState.data.total / pageSize));
+  const availablePublishers = filtersState.data?.publishers ?? [];
+  const availableCategories = filtersState.data?.categories ?? [];
+  const minPrice = filtersState.data?.minPrice ?? defaultFilters.priceRange[0];
+  const maxPrice = filtersState.data?.maxPrice ?? defaultFilters.priceRange[1];
 
   return (
     <div style={{ display: 'flex', gap: 40 }}>
       <FilterPanel
         filters={filters}
         searchDraft={searchDraft}
-        availableCategories={(categoriesState.data ?? []).map((cat) => cat.name)}
-        availablePublishers={publisherOptions}
+        availableCategories={availableCategories}
+        availablePublishers={availablePublishers}
+        priceRangeLimit={[minPrice, maxPrice]}
         onChange={(next) => {
           setFilters(next);
           setPage(1);

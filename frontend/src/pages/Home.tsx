@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import BookCard from '../components/cards/BookCard';
-import CategoryCard from '../components/cards/CategoryCard';
 import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
 import type { NonBookSummary } from '../types';
@@ -20,6 +19,11 @@ const HomePage = () => {
   }
 
   const hero = data.hero;
+  const heroReviewCount = Math.max(0, hero?.reviewCount ?? 0);
+  const heroReviewText =
+    hero && heroReviewCount > 0
+      ? `Top rated pick with ${heroReviewCount} verified review${heroReviewCount === 1 ? '' : 's'}`
+      : 'Fresh pick: be the first to review';
 
   return (
     <div>
@@ -28,9 +32,7 @@ const HomePage = () => {
           <span className="badge">Curated picks for readers</span>
           <h1>{hero ? hero.title : 'Discover Vietnamese Literature'}</h1>
           <p className="hero-subtitle">
-            {hero
-              ? `Top rated pick - ${hero.reviewCount} verified reviews`
-              : 'Browse authentic catalog entries directly from the database.'}
+            {hero ? heroReviewText : 'Browse authentic catalog entries directly from the database.'}
           </p>
           {hero && <p style={{ color: '#475569' }}>Authors: {hero.authors.join(', ') || 'Uncredited Author'}</p>}
           <div style={{ display: 'flex', gap: 16 }}>
@@ -113,7 +115,7 @@ const HomePage = () => {
                   </div>
                   <div style={{ fontWeight: 700 }}>{item.name}</div>
                   <div style={{ color: '#475569', fontSize: 12 }}>
-                    {item.itemType || 'Accessory'} {item.brand ? `• ${item.brand}` : ''}
+                    {item.itemType || 'Accessory'} {item.brand ? `- ${item.brand}` : ''}
                   </div>
                 </Link>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
@@ -137,4 +139,3 @@ const HomePage = () => {
 };
 
 export default HomePage;
-

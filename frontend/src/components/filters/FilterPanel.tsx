@@ -9,6 +9,7 @@ interface FilterPanelProps {
   searchDraft: string;
   availableCategories: string[];
   availablePublishers: string[];
+  priceRangeLimit: [number, number];
   onChange: (filters: FilterPanelProps['filters']) => void;
   onSearchDraftChange: (value: string) => void;
   onSubmitSearch: () => void;
@@ -21,6 +22,7 @@ const FilterPanel = ({
   searchDraft,
   availableCategories,
   availablePublishers,
+  priceRangeLimit,
   onChange,
   onSearchDraftChange,
   onSubmitSearch,
@@ -83,16 +85,23 @@ const FilterPanel = ({
           <input
             type="number"
             value={filters.priceRange[0]}
+            min={priceRangeLimit[0]}
+            max={priceRangeLimit[1]}
             onChange={(event) => onChange({ ...filters, priceRange: [Number(event.target.value), filters.priceRange[1]] })}
             style={{ width: '50%' }}
           />
           <input
             type="number"
             value={filters.priceRange[1]}
+            min={priceRangeLimit[0]}
+            max={priceRangeLimit[1]}
             onChange={(event) => onChange({ ...filters, priceRange: [filters.priceRange[0], Number(event.target.value)] })}
             style={{ width: '50%' }}
           />
         </div>
+        <small style={{ color: '#94a3b8' }}>
+          Min: {priceRangeLimit[0]} – Max: {priceRangeLimit[1]}
+        </small>
       </div>
 
       <div style={{ marginTop: 20 }}>

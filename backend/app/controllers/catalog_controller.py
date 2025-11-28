@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from .deps import get_current_customer, get_db
 from ..models.context import CustomerContext
-from ..views.catalog import BookDetail, BookListResponse, BookSummary, CategorySummary, ReviewCreate, ReviewOut
+from ..views.catalog import BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, ReviewCreate, ReviewOut
 from ..services import catalog_service
 
 router = APIRouter(tags=["catalog"])
@@ -95,3 +95,8 @@ def add_review(
 @router.get("/books/{product_id}/related", response_model=list[BookSummary])
 def related_books(product_id: int, db: Session = Depends(get_db)):
     return catalog_service.get_related_books(db, product_id)
+
+
+@router.get("/catalog/filters", response_model=CatalogFilters)
+def catalog_filter_metadata(db: Session = Depends(get_db)):
+    return catalog_service.catalog_filters(db)

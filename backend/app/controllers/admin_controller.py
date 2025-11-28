@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from .deps import get_current_staff, get_db
 from ..models.context import StaffContext
 from ..views.admin import AdminOrderSummary, AdminProduct, UpsertProductRequest
+from ..views.admin_dashboard import AdminDashboardOverview
 from ..views.voucher import VoucherCreateRequest, VoucherResponse, VoucherUpdateRequest
 from ..views.staff import StaffCreateRequest, StaffResponse, StaffUpdateRequest
 from ..views.review import ReviewModerationResponse
@@ -135,3 +136,8 @@ def list_customers(db: Session = Depends(get_db), staff: StaffContext = Depends(
 def delete_customer(customer_id: int, db: Session = Depends(get_db), staff: StaffContext = Depends(get_current_staff)):
     admin_service.delete_customer(db, customer_id)
     return None
+
+
+@router.get("/dashboard/summary", response_model=AdminDashboardOverview)
+def dashboard_overview(db: Session = Depends(get_db), staff: StaffContext = Depends(get_current_staff)):
+    return admin_service.get_dashboard_overview(db)

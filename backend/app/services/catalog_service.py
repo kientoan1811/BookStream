@@ -11,6 +11,7 @@ from ..views.catalog import (
     BookDetail,
     BookListResponse,
     BookSummary,
+    CatalogFilters,
     CategorySummary,
     ReviewCreate,
     ReviewOut,
@@ -548,3 +549,42 @@ def non_book_highlights(db: Session) -> list[dict]:
         }
         for row in rows
     ]
+
+
+def catalog_filters(db: Session) -> CatalogFilters:
+    category_rows = fetch_all(
+        db,
+        """
+        SELECT DISTINCT category
+        FROM product_category
+        ORDER BY category ASC
+        """,
+    )
+    categories = [row["category"] for row in category_rows]
+
+    publisher_rows = fetch_all(
+        db,
+        """
+        SELECT DISTINCT pub.name AS publisher
+        FROM product p
+        JOIN book b ON b.product_id = p.product_id
+        JOIN publisher pub ON pub.publisher_id = b.publisher_id
+        WHERE pub.name IS NOT NULL
+        ORDER BY pub.name ASC
+        """,
+    )
+    publishers = [row["publisher"] for row in publisher_rows]
+
+    price_range = fetch_one(
+        db,
+        """
+        SELECT COALESCE(MIN(price), 0) AS min_price, COALESCE(MAX(price), 0) AS max_price
+        FROM product
+        """,
+    )
+    return CatalogFilters(
+        categories=categories,
+        publishers=publishers,
+        min_price=float(price_range["min_price"] or 0),
+        max_price=float(price_range["max_price"] or 0),
+    )

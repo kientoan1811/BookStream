@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from .deps import get_current_customer, get_current_staff, get_db
 from ..views.auth import ChangePasswordRequest, LoginRequest, RegisterRequest, TokenResponse
+from ..views.staff import StaffResponse
 from ..services import auth_service
 from ..models.context import CustomerContext, StaffContext
 
@@ -56,3 +57,8 @@ def change_staff_password(
 ):
     auth_service.change_staff_password(db, staff.staff_id, payload.old_password, payload.new_password)
     return {"status": "ok"}
+
+
+@router.get("/staff/me", response_model=StaffResponse)
+def staff_me(db: Session = Depends(get_db), staff: StaffContext = Depends(get_current_staff)):
+    return auth_service.get_staff_profile(db, staff.staff_id)

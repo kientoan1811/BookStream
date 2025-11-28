@@ -68,3 +68,10 @@ class ReviewOut(ORMModel):
 class ReviewCreate(BaseModel):
     rating: int
     content: Optional[str]
+
+
+class CatalogFilters(ORMModel):
+    categories: List[str]
+    publishers: List[str]
+    min_price: float
+    max_price: float

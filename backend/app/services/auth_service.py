@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..core.security import create_access_token, get_password_hash, verify_password
 from ..db.sql_utils import execute, fetch_one
+from ..views.staff import StaffResponse
 
 
 def _password_is_hashed(value: str) -> bool:
@@ -165,3 +166,25 @@ def change_staff_password(db: Session, staff_id: str, old_password: str, new_pas
         {"password": get_password_hash(new_password), "id": staff_id},
     )
     db.commit()
+
+
+def get_staff_profile(db: Session, staff_id: str) -> StaffResponse:
+    row = fetch_one(
+        db,
+        """
+        SELECT staff_id, username, email, full_name, role, salary
+        FROM staff
+        WHERE staff_id = :staff_id
+        """,
+        {"staff_id": staff_id},
+    )
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    return StaffResponse(
+        staff_id=row["staff_id"],
+        username=row["username"],
+        email=row["email"],
+        full_name=row["full_name"],
+        role=row["role"],
+        salary=float(row["salary"] or 0),
+    )

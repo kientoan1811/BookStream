@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { apiClient } from '../services/ApiClient';
-import type { CustomerProfile, TokenResponse } from '../types';
+import type { CustomerProfile, StaffProfile, TokenResponse } from '../types';
 
 interface AuthContextValue {
   customerToken: string | null;
   staffToken: string | null;
+  staffProfile: StaffProfile | null;
   profile: CustomerProfile | null;
   loadingProfile: boolean;
   loginCustomer: (username: string, password: string) => Promise<void>;
@@ -25,6 +26,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [customerToken, setCustomerToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [staffToken, setStaffToken] = useState<string | null>(() => localStorage.getItem(STAFF_TOKEN_KEY));
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [staffProfile, setStaffProfile] = useState<StaffProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
 
   const clearCustomerAuth = () => {
@@ -35,6 +37,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const clearStaffAuth = () => {
     setStaffToken(null);
+    setStaffProfile(null);
     localStorage.removeItem(STAFF_TOKEN_KEY);
   };
 
@@ -63,6 +66,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     void fetchProfile();
   }, [customerToken]);
+  useEffect(() => {
+    const loadStaff = async () => {
+      if (!staffToken) {
+        setStaffProfile(null);
+        return;
+      }
+      try {
+        const data = await apiClient.getStaffProfile(staffToken);
+        setStaffProfile(data);
+      } catch (error) {
+        console.error(error);
+        setStaffProfile(null);
+      }
+    };
+    void loadStaff();
+  }, [staffToken]);
 
   const loginCustomer = async (username: string, password: string) => {
     clearStaffAuth();
@@ -97,8 +116,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     <AuthContext.Provider
       value={{
         customerToken,
-        staffToken,
-        profile,
+      staffToken,
+      staffProfile,
+      profile,
         loadingProfile,
         loginCustomer,
         registerCustomer,
