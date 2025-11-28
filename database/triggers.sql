@@ -1,6 +1,6 @@
 USE bookstream;
 
-DROP TRIGGER IF EXISTS trg_staff_id_prefix
+DROP TRIGGER IF EXISTS trg_staff_id_prefix;
 
 DELIMITER $$
 
