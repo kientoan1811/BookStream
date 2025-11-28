@@ -62,6 +62,111 @@ BEGIN
     END IF;
 END$$
 
+DROP TRIGGER IF EXISTS trg_prevent_supervision_cycle;
+DELIMITER $$
+
+CREATE TRIGGER trg_prevent_supervision_cycle
+BEFORE INSERT ON staff_supervision
+FOR EACH ROW
+BEGIN
+    DECLARE cycle_found INT DEFAULT 0;
+
+    -- Recursive CTE to check if the NEW.supervisor is already a subordinate of NEW.supervisee
+    WITH RECURSIVE hierarchy AS (
+        -- Anchor: Start with the person being supervised (NEW.supervisee)
+        SELECT supervisee_id 
+        FROM staff_supervision 
+        WHERE supervisor_id = NEW.supervisee_id
+        
+        UNION ALL
+        
+        -- Recursive step: Find who they supervise
+        SELECT ss.supervisee_id
+        FROM staff_supervision ss
+        INNER JOIN hierarchy h ON ss.supervisor_id = h.supervisee_id
+    )
+    -- If we find the NEW.supervisor_id in the downstream list of NEW.supervisee_id, it's a cycle
+    SELECT COUNT(*) INTO cycle_found 
+    FROM hierarchy 
+    WHERE supervisee_id = NEW.supervisor_id;
+
+    IF cycle_found > 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Violation: Supervision cycle detected. A subordinate cannot supervise their superior.';
+    END IF;
+END$$
+
+DELIMITER ;
+
+DROP TRIGGER IF EXISTS trg_check_supervisor_role_insert;
+DELIMITER $$
+
+CREATE TRIGGER trg_check_supervisor_role_insert
+BEFORE INSERT ON staff_supervision
+FOR EACH ROW
+BEGIN
+    DECLARE v_role VARCHAR(20);
+    
+    -- Check the role of the supervisor
+    SELECT role INTO v_role 
+    FROM staff 
+    WHERE staff_id = NEW.supervisor_id;
+    
+    IF v_role <> 'Manager' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Violation: Only staff with Manager role can be supervisors.';
+    END IF;
+END$$
+
+DROP TRIGGER IF EXISTS trg_check_supervisor_role_update;
+
+DELIMITER $$
+CREATE TRIGGER trg_check_supervisor_role_update
+BEFORE UPDATE ON staff_supervision
+FOR EACH ROW
+BEGIN
+    DECLARE v_role VARCHAR(20);
+    
+    SELECT role INTO v_role 
+    FROM staff 
+    WHERE staff_id = NEW.supervisor_id;
+    
+    IF v_role <> 'Manager' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Violation: Only staff with Manager role can be supervisors.';
+    END IF;
+END$$
+
+DELIMITER ;
+
+DROP TRIGGER IF EXISTS trg_book_pub_date_insert;
+DELIMITER $$
+CREATE TRIGGER trg_book_pub_date_insert
+BEFORE INSERT ON book
+FOR EACH ROW
+BEGIN
+    IF NEW.publication_date > CURDATE() THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Violation: Publication date cannot be in the future.';
+    END IF;
+END$$
+
+DELIMITER ;
+DROP TRIGGER IF EXISTS trg_book_pub_date_update;
+
+DELIMITER $$
+
+CREATE TRIGGER trg_book_pub_date_update
+BEFORE UPDATE ON book
+FOR EACH ROW
+BEGIN
+    IF NEW.publication_date > CURDATE() THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Violation: Publication date cannot be in the future.';
+    END IF;
+END$$
+
+DELIMITER ;
 DROP TRIGGER IF EXISTS trg_calculate_payment_total;
 
 DELIMITER $$
@@ -71,6 +176,53 @@ BEFORE INSERT ON payment
 FOR EACH ROW
 BEGIN
     SET NEW.total_amount = func_calculate_order_total(NEW.order_id);
+END$$
+
+DELIMITER ;
+
+DROP TRIGGER IF EXISTS trg_update_payment_on_product_insert;
+DELIMITER $$
+
+CREATE TRIGGER trg_update_payment_on_product_insert
+AFTER INSERT ON order_product
+FOR EACH ROW
+BEGIN
+    UPDATE payment 
+    SET total_amount = func_calculate_order_total(NEW.order_id)
+    WHERE order_id = NEW.order_id;
+END$$
+
+DELIMITER ;
+
+DROP TRIGGER IF EXISTS trg_update_payment_on_product_update;
+
+DELIMITER $$
+
+CREATE TRIGGER trg_update_payment_on_product_update
+AFTER UPDATE ON order_product
+FOR EACH ROW
+BEGIN
+    -- Only recalculate if the quantity or product changed, to save performance
+    IF NEW.quantity <> OLD.quantity OR NEW.product_id <> OLD.product_id THEN
+        UPDATE payment 
+        SET total_amount = func_calculate_order_total(NEW.order_id)
+        WHERE order_id = NEW.order_id;
+    END IF;
+END$$
+
+DELIMITER ;
+
+DROP TRIGGER IF EXISTS trg_update_payment_on_product_delete;
+DELIMITER $$
+
+CREATE TRIGGER trg_update_payment_on_product_delete
+AFTER DELETE ON order_product
+FOR EACH ROW
+BEGIN
+    -- We must use OLD.order_id to know which order the item was removed from
+    UPDATE payment 
+    SET total_amount = func_calculate_order_total(OLD.order_id)
+    WHERE order_id = OLD.order_id;
 END$$
 
 DELIMITER ;

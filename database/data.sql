@@ -119,12 +119,13 @@ INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, sa
                                                                                           (2, 'Nguyễn Quốc Bảo', 'quocbao', 'bao.nguyen@nhasach.vn', 'bao2024', 'Sales', 12000000.0),
                                                                                           (3, 'Lê Thu Trang', 'thutrang', 'trang.le@nhasach.vn', 'trangpass', 'Sales', 12000000.0),
                                                                                           (4, 'Hoàng Trọng Sơn', 'hoangson', 'son.hoang@nhasach.vn', 'sonpwd', 'Sales', 12000000.0),
-                                                                                          (5, 'Phạm Ngọc Anh', 'ngocanh', 'anh.ngoc@nhasach.vn', 'anhsecure', 'Sales', 12000000.0);
+                                                                                          (5, 'Phạm Ngọc Anh', 'ngocanh', 'anh.ngoc@nhasach.vn', 'anhsecure', 'Sales', 12000000.0),
+                                                                                          (6, 'Lê Minh Quân', 'minhquan', 'quan.le@nhasach.vn', 'quanpass', 'Manager', 20000000.0);
 
 INSERT INTO staff_supervision (supervisor_id, supervisee_id) VALUES
                                                                  (1, 2),
                                                                  (1, 3),
-                                                                 (4, 5);
+                                                                 (6, 5);
 
 INSERT INTO customer_order (order_id, customer_id, staff_id, order_status, order_date) VALUES
                                                                                            (1, 1, 2, 'Processing', '2024-02-12'),
