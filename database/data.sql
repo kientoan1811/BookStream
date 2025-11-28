@@ -1,7 +1,7 @@
 USE bookstream;
 
 INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, salary)
-VALUES ('SMN0001', 'Manager', 'sManager', 'smanager@example.com', 'sManager@123', 'Admin', 0);
+VALUES ('SMN0001', 'Nguyễn Minh Tâm', 'sManager', 'smanager@example.com', 'sManager@123', 'Admin', 0);
 
 INSERT INTO manufacturer (tax_id_number, company_name, address, website, phone_no) VALUES
                                                                                        ('MFRVN01', 'Nhà sản xuất MFRVN01', '123 Đường Nguyễn Huệ, Quận 1, Hồ Chí Minh', 'https://saigonprint.vn', '+84-28-3821-0001'),
