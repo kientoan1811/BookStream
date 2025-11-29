@@ -13,16 +13,16 @@ def get_db() -> Session:
         yield session
 
 
-def get_current_staff(db: Session = Depends(get_db)) -> StaffContext:
+def get_staff_by_id(staff_id: str, db: Session = Depends(get_db)) -> StaffContext:
     staff = fetch_one(
         db,
         """
         SELECT staff_id, username
         FROM staff
-        ORDER BY staff_id ASC
-        LIMIT 1
+        WHERE staff_id = :staff_id
         """,
+        {"staff_id": staff_id},
     )
     if not staff:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Staff not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
     return StaffContext(staff_id=staff["staff_id"], username=staff["username"])

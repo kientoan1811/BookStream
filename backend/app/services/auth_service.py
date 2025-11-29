@@ -108,3 +108,56 @@ def get_staff_profile(db: Session, staff_id: str) -> StaffResponse:
         role=row["role"],
         salary=float(row["salary"] or 0),
     )
+
+
+def update_staff_profile(
+    db: Session,
+    staff_id: str,
+    full_name: str | None = None,
+    email: str | None = None,
+    salary: float | None = None,
+) -> StaffResponse:
+    # Build update fields dynamically (staff_id cannot be changed due to foreign key constraints)
+    update_fields = []
+    params = {"staff_id": staff_id}
+
+    if full_name is not None:
+        update_fields.append("full_name = :full_name")
+        params["full_name"] = full_name
+
+    if email is not None:
+        update_fields.append("email = :email")
+        params["email"] = email
+
+    if salary is not None:
+        update_fields.append("salary = :salary")
+        params["salary"] = salary
+
+    if not update_fields:
+        # No fields to update, just return current profile
+        return get_staff_profile(db, staff_id)
+
+    try:
+        # Execute update
+        execute(
+            db,
+            f"UPDATE staff SET {', '.join(update_fields)} WHERE staff_id = :staff_id",
+            params,
+        )
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        error_msg = str(e)
+        if "Duplicate entry" in error_msg and "email" in error_msg:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Email '{email}' is already in use by another staff member"
+            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to update staff profile"
+        )
+
+    # Return updated profile
+    return get_staff_profile(db, staff_id)
+

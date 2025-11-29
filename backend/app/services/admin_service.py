@@ -15,6 +15,8 @@ from ..views.review import ReviewModerationResponse
 from ..views.staff import StaffCreateRequest, StaffResponse, StaffUpdateRequest
 from ..views.voucher import VoucherCreateRequest, VoucherResponse, VoucherUpdateRequest
 
+# Using get_sold_a_product_type SQL function for accurate sold quantity calculation
+# (only counts Completed orders with Completed payments)
 _ADMIN_PRODUCT_SELECT = """
 SELECT
     p.product_id,
@@ -34,7 +36,7 @@ SELECT
     nb.brand AS non_book_brand,
     GROUP_CONCAT(DISTINCT pc.category) AS category_names,
     GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
-    COALESCE(SUM(op.quantity), 0) AS sold_quantity
+    get_sold_a_product_type(p.product_id) AS sold_quantity
 FROM product p
 LEFT JOIN book b ON b.product_id = p.product_id
 LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
@@ -43,7 +45,6 @@ LEFT JOIN non_book nb ON nb.product_id = p.product_id
 LEFT JOIN product_category pc ON pc.product_id = p.product_id
 LEFT JOIN book_author ba ON ba.book_id = p.product_id
 LEFT JOIN authors a ON a.author_id = ba.author_id
-LEFT JOIN order_product op ON op.product_id = p.product_id
 """
 
 _ADMIN_PRODUCT_GROUP = """
@@ -448,7 +449,8 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
             """,
             {"order_id": order["order_id"]},
         )
-        total = sum(item["quantity"] * float(item["price"] or 0) for item in items)
+        # Use SQL function to calculate order total (includes voucher discount)
+        total = float(fetch_value(db, "SELECT func_calculate_order_total(:order_id)", {"order_id": order["order_id"]}) or 0)
         payment = fetch_one(
             db,
             """
@@ -847,6 +849,7 @@ def delete_review(db: Session, review_id: int) -> None:
 
 
 def list_customers(db: Session) -> List[AdminCustomerResponse]:
+    # Using SQL functions: func_calculate_age and get_customer_spending
     rows = fetch_all(
         db,
         """
@@ -859,11 +862,10 @@ def list_customers(db: Session) -> List[AdminCustomerResponse]:
             c.birthdate,
             c.loyalty_points,
             COUNT(DISTINCT co.order_id) AS total_orders,
-            COALESCE(SUM(op.quantity * p.price), 0) AS total_spent
+            func_calculate_age(c.customer_id) AS age,
+            get_customer_spending(c.customer_id) AS total_spent
         FROM customer c
         LEFT JOIN customer_order co ON co.customer_id = c.customer_id AND co.order_status != 'Pending'
-        LEFT JOIN order_product op ON op.order_id = co.order_id
-        LEFT JOIN product p ON p.product_id = op.product_id
         GROUP BY c.customer_id, c.full_name, c.username, c.email, c.default_address, c.birthdate, c.loyalty_points
         ORDER BY c.customer_id DESC
         """,
@@ -879,6 +881,7 @@ def list_customers(db: Session) -> List[AdminCustomerResponse]:
             loyalty_points=row["loyalty_points"],
             total_orders=int(row["total_orders"] or 0),
             total_spent=float(row["total_spent"] or 0),
+            age=int(row["age"] or 0),
         )
         for row in rows
     ]
@@ -893,6 +896,7 @@ def delete_customer(db: Session, customer_id: int) -> None:
 
 
 def get_dashboard_overview(db: Session) -> AdminDashboardOverview:
+    # Calculate total revenue from all orders (sum of quantity * price)
     revenue_value = fetch_value(
         db,
         """
@@ -909,6 +913,8 @@ def get_dashboard_overview(db: Session) -> AdminDashboardOverview:
         "SELECT COUNT(DISTINCT customer_id) FROM customer_order WHERE customer_id IS NOT NULL",
     )
 
+    # Using gross revenue (before voucher discount) for monthly chart
+    # to match the Total Revenue KPI calculation
     monthly_rows = fetch_all(
         db,
         """
@@ -917,15 +923,17 @@ def get_dashboard_overview(db: Session) -> AdminDashboardOverview:
             MONTH(co.order_date) AS order_month,
             COALESCE(SUM(op.quantity * p.price), 0) AS revenue
         FROM customer_order co
-        JOIN order_product op ON op.order_id = co.order_id
-        JOIN product p ON p.product_id = op.product_id
-        GROUP BY order_year, order_month
+        LEFT JOIN order_product op ON op.order_id = co.order_id
+        LEFT JOIN product p ON p.product_id = op.product_id
+        GROUP BY YEAR(co.order_date), MONTH(co.order_date)
         ORDER BY order_year DESC, order_month DESC
-        LIMIT 6
         """,
     )
     monthly_revenue = []
-    for row in reversed(list(monthly_rows)):
+    # Get last 6 months of data
+    rows_list = list(monthly_rows)
+    rows_list = rows_list[-6:] if len(rows_list) > 6 else rows_list
+    for row in reversed(rows_list):
         year = int(row.get("order_year") or 0)
         month = int(row.get("order_month") or 1)
         try:

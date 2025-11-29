@@ -15,20 +15,28 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [staffProfile, setStaffProfile] = useState<StaffProfile | null>(null);
-  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(true);
 
   const clearStaffAuth = () => {
+    localStorage.removeItem('staffId');
     setStaffProfile(null);
   };
 
   const fetchStaffProfile = async () => {
+    const staffId = localStorage.getItem('staffId');
+    if (!staffId) {
+      setStaffProfile(null);
+      setLoadingProfile(false);
+      return;
+    }
     try {
       setLoadingProfile(true);
-      const data = await apiClient.getStaffProfile();
+      const data = await apiClient.getStaffProfile(staffId);
       setStaffProfile(data);
     } catch (error) {
       console.error(error);
       setStaffProfile(null);
+      localStorage.removeItem('staffId');
     } finally {
       setLoadingProfile(false);
     }
@@ -40,6 +48,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const loginStaff = async (username: string, password: string) => {
     const profile = await apiClient.loginStaff(username, password);
+    localStorage.setItem('staffId', profile.staffId);
     setStaffProfile(profile);
   };
 

@@ -58,3 +58,16 @@ Online checkout now uses VNPay's sandbox gateway. The backend signs each payment
 ### Sandbox Credentials
 
 For test transactions, grab the sample bank/VISA accounts listed at https://sandbox.vnpayment.vn/apis/vnpay-demo/ and use them while completing the VNPay form
+
+## 6. SQL Functions Integration
+
+The following SQL functions from `database/functions.sql` are integrated into the backend services:
+
+| SQL Function | Integrated Location | Purpose |
+|-------------|---------------------|---------|
+| `func_calculate_age(customer_id)` | `admin_service.py` - `list_customers()` | Calculate customer age from birthdate |
+| `get_customer_spending(customer_id)` | `admin_service.py` - `list_customers()` | Get total spending from completed orders |
+| `get_sold_a_product_type(product_id)` | `admin_service.py` - `_ADMIN_PRODUCT_SELECT` | Get sold quantity for products |
+| `get_avg_rating(product_id)` | `catalog_service.py` - `_BOOK_BASE_SELECT`, `get_book_detail()`, `get_non_book_detail()` | Get average product rating |
+| `get_monthly_revenue(year, month)` | `admin_service.py` - `get_dashboard_overview()` | Monthly revenue calculation |
+| `func_calculate_order_total(order_id)` | `admin_service.py` - `list_orders()` | Calculate order total with voucher discount |

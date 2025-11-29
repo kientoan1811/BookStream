@@ -15,6 +15,7 @@ class AdminCustomerResponse(BaseModel):
     loyalty_points: int
     total_orders: int
     total_spent: float
+    age: int  # Calculated using func_calculate_age SQL function
 
     class Config:
         from_attributes = True

@@ -543,8 +543,41 @@ class ApiClient {
     return this.request<CustomerProfile>('/profile', {}, token);
   }
 
-  getStaffProfile() {
-    return this.request<any>('/auth/staff/me', {}).then(
+  getStaffProfile(staffId?: string) {
+    const id = staffId || localStorage.getItem('staffId');
+    if (!id) {
+      return Promise.reject(new Error('No staff ID'));
+    }
+    return this.request<any>(`/auth/staff/profile/${id}`, {}).then(
+      (row) =>
+        ({
+          staffId: row.staff_id ?? row.staffId,
+          username: row.username,
+          email: row.email,
+          fullName: row.full_name ?? row.fullName,
+          role: row.role,
+          salary: Number(row.salary ?? 0),
+        }) as StaffProfile,
+    );
+  }
+
+  updateStaffProfile(data: {
+    fullName?: string;
+    email?: string;
+    salary?: number;
+  }) {
+    const staffId = localStorage.getItem('staffId');
+    if (!staffId) {
+      return Promise.reject(new Error('No staff ID'));
+    }
+    return this.request<any>(`/auth/staff/profile/${staffId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        full_name: data.fullName,
+        email: data.email,
+        salary: data.salary,
+      }),
+    }).then(
       (row) =>
         ({
           staffId: row.staff_id ?? row.staffId,

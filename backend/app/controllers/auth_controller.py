@@ -3,11 +3,10 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from .deps import get_current_staff, get_db
+from .deps import get_db
 from ..views.auth import ChangePasswordRequest, LoginRequest
 from ..views.staff import StaffResponse
 from ..services import auth_service
-from ..models.context import StaffContext
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -17,16 +16,31 @@ def login_staff(payload: LoginRequest, db: Session = Depends(get_db)):
     return auth_service.authenticate_staff(db, payload.username, payload.password)
 
 
-@router.post("/staff/password")
+@router.post("/staff/password/{staff_id}")
 def change_staff_password(
+    staff_id: str,
     payload: ChangePasswordRequest,
     db: Session = Depends(get_db),
-    staff: StaffContext = Depends(get_current_staff),
 ):
-    auth_service.change_staff_password(db, staff.staff_id, payload.old_password, payload.new_password)
+    auth_service.change_staff_password(db, staff_id, payload.old_password, payload.new_password)
     return {"status": "ok"}
 
 
-@router.get("/staff/me", response_model=StaffResponse)
-def staff_me(db: Session = Depends(get_db), staff: StaffContext = Depends(get_current_staff)):
-    return auth_service.get_staff_profile(db, staff.staff_id)
+@router.get("/staff/profile/{staff_id}", response_model=StaffResponse)
+def get_staff_profile(staff_id: str, db: Session = Depends(get_db)):
+    return auth_service.get_staff_profile(db, staff_id)
+
+
+@router.put("/staff/profile/{staff_id}", response_model=StaffResponse)
+def update_staff_profile_route(
+    staff_id: str,
+    payload: dict,
+    db: Session = Depends(get_db),
+):
+    return auth_service.update_staff_profile(
+        db,
+        staff_id,
+        full_name=payload.get("full_name"),
+        email=payload.get("email"),
+        salary=payload.get("salary"),
+    )

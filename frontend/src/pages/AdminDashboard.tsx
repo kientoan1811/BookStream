@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
-import type { AdminDashboardSummary, AdminProduct, AuthorItem, PublisherItem, ManufacturerItem, HardcopyItem, SoftcopyItem } from '../types';
+import type { AdminDashboardSummary, AdminProduct, AdminOrderSummary, AuthorItem, PublisherItem, ManufacturerItem, HardcopyItem, SoftcopyItem } from '../types';
 import AddBookModal from '../components/admin/AddBookModal';
 import AddNonBookModal from '../components/admin/AddNonBookModal';
 import {
@@ -21,7 +21,7 @@ import {
   type SoftcopyFormData,
 } from '../components/admin/EntityModals';
 
-type Section = 'overview' | 'books' | 'nonbooks' | 'authors' | 'publishers' | 'manufacturers' | 'hardcopies' | 'softcopies';
+type Section = 'overview' | 'books' | 'nonbooks' | 'orders' | 'authors' | 'publishers' | 'manufacturers' | 'hardcopies' | 'softcopies';
 
 const statusColor = (status: string) => {
   const palette: Record<string, string> = {
@@ -121,6 +121,12 @@ const AdminDashboardPage = () => {
   const [softcopySort, setSoftcopySort] = useState<'none' | 'productId' | 'productName' | 'fileFormat'>('none');
   const [softcopySortDir, setSoftcopySortDir] = useState<'asc' | 'desc'>('asc');
 
+  // Orders section states
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderSort, setOrderSort] = useState<'none' | 'orderId' | 'orderDate' | 'total' | 'customerName'>('none');
+  const [orderSortDir, setOrderSortDir] = useState<'asc' | 'desc'>('desc');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'Pending' | 'Processing' | 'Completed' | 'Cancelled'>('all');
+
   const bookProductsState = useAsyncData(() => apiClient.getAdminBooks(), []);
   const nonBookProductsState = useAsyncData(() => apiClient.getAdminNonBooks(), []);
   const ordersState = useAsyncData(() => apiClient.getAdminOrders(), []);
@@ -143,6 +149,7 @@ const AdminDashboardPage = () => {
   const manufacturers = useMemo(() => manufacturersState.data ?? [], [manufacturersState.data]);
   const hardcopies = useMemo(() => hardcopiesState.data ?? [], [hardcopiesState.data]);
   const softcopies = useMemo(() => softcopiesState.data ?? [], [softcopiesState.data]);
+  const orders = useMemo(() => ordersState.data ?? [], [ordersState.data]);
 
   const filteredBooks = useMemo(
     () =>
@@ -297,6 +304,31 @@ const AdminDashboardPage = () => {
     });
     return next;
   }, [filteredSoftcopies, softcopySort, softcopySortDir]);
+
+  // Orders filtering and sorting
+  const filteredOrders = useMemo(
+    () => orders.filter((order) => {
+      const matchesSearch =
+        order.customerName.toLowerCase().includes(orderSearch.toLowerCase()) ||
+        order.orderId.toString().includes(orderSearch) ||
+        (order.customerEmail ?? '').toLowerCase().includes(orderSearch.toLowerCase());
+      const matchesStatus = orderStatusFilter === 'all' || order.orderStatus === orderStatusFilter;
+      return matchesSearch && matchesStatus;
+    }),
+    [orders, orderSearch, orderStatusFilter],
+  );
+  const sortedOrders = useMemo(() => {
+    if (orderSort === 'none') return filteredOrders;
+    const next = [...filteredOrders];
+    next.sort((a, b) => {
+      const dir = orderSortDir === 'asc' ? 1 : -1;
+      if (orderSort === 'orderId') return dir * (a.orderId - b.orderId);
+      if (orderSort === 'orderDate') return dir * (new Date(a.orderDate).getTime() - new Date(b.orderDate).getTime());
+      if (orderSort === 'total') return dir * (a.total - b.total);
+      return dir * a.customerName.localeCompare(b.customerName);
+    });
+    return next;
+  }, [filteredOrders, orderSort, orderSortDir]);
 
   const dashboardLoading = dashboardState.loading && !dashboardState.data;
   const kpis = dashboardState.data?.kpis ?? { revenue: 0, uniqueCustomers: 0, totalBooks: 0, totalOrders: 0 };
@@ -581,6 +613,17 @@ const AdminDashboardPage = () => {
     }
   };
 
+  const handleUpdateOrderStatus = async (orderId: number, newStatus: string) => {
+    if (!staffProfile) return;
+    try {
+      await apiClient.updateAdminOrderStatus(orderId, newStatus, '');
+      await ordersState.refresh();
+      showToast(`Order #${orderId} updated to ${newStatus}`);
+    } catch (error) {
+      showToast('Failed to update order status');
+    }
+  };
+
   // Add/Edit handlers for entities
   const handleAddAuthor = async (data: AuthorFormData): Promise<boolean> => {
     try {
@@ -782,6 +825,7 @@ const AdminDashboardPage = () => {
               ['overview', 'Dashboard Overview'],
               ['books', 'Books'],
               ['nonbooks', 'Non-Books'],
+              ['orders', 'Orders'],
               ['authors', 'Authors'],
               ['publishers', 'Publishers'],
               ['manufacturers', 'Manufacturers'],
@@ -858,9 +902,12 @@ const AdminDashboardPage = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <h3 style={{ margin: 0 }}>Monthly Revenue</h3>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(${monthlyRevenue.length || 1}, 1fr)`, gap: 10, alignItems: 'end', height: 180 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(${monthlyRevenue.length || 1}, 1fr)`, gap: 10, alignItems: 'end', height: 220 }}>
                     {monthlyRevenue.map((point) => (
-                      <div key={point.month} style={{ textAlign: 'center' }}>
+                      <div key={point.month} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <div style={{ fontSize: 12, fontWeight: 500, color: '#0f172a', marginBottom: 4, minHeight: 16 }}>
+                          {point.revenue.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                        </div>
                         <div
                           style={{
                             margin: '0 auto',
@@ -1149,6 +1196,158 @@ const AdminDashboardPage = () => {
                 </table>
               </div>
             </section>,
+          )}
+
+          {/* Orders Section */}
+          {activeSection === 'orders' && (
+            <section>
+              <div className="section-header" style={{ marginBottom: 16 }}>
+                <div>
+                  <h2 style={{ margin: 0 }}>Orders Management</h2>
+                  <p style={{ margin: 0, color: '#64748b' }}>View and manage customer orders.</p>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="Search orders..."
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    className="search-input"
+                    style={{ minWidth: 200 }}
+                  />
+                  <select
+                    value={orderStatusFilter}
+                    onChange={(e) => setOrderStatusFilter(e.target.value as 'all' | 'Pending' | 'Processing' | 'Completed' | 'Cancelled')}
+                    className="search-input"
+                    style={{ width: 140 }}
+                  >
+                    <option value="all">All Status</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Processing">Processing</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                  <select
+                    value={orderSort}
+                    onChange={(e) => setOrderSort(e.target.value as 'none' | 'orderId' | 'orderDate' | 'total' | 'customerName')}
+                    className="search-input"
+                    style={{ width: 140 }}
+                  >
+                    <option value="none">Sort by...</option>
+                    <option value="orderId">Order ID</option>
+                    <option value="orderDate">Date</option>
+                    <option value="total">Total</option>
+                    <option value="customerName">Customer</option>
+                  </select>
+                  <select
+                    value={orderSortDir}
+                    onChange={(e) => setOrderSortDir(e.target.value as 'asc' | 'desc')}
+                    className="search-input"
+                    style={{ width: 100 }}
+                  >
+                    <option value="asc">Asc</option>
+                    <option value="desc">Desc</option>
+                  </select>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  maxHeight: 520,
+                  overflowY: 'auto',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 14,
+                }}
+              >
+                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+                    <tr>
+                      <th style={{ width: '7%' }}>ID</th>
+                      <th style={{ width: '11%' }}>Date</th>
+                      <th style={{ width: '20%' }}>Customer</th>
+                      <th style={{ width: '12%' }}>Total</th>
+                      <th style={{ width: '8%' }}>Items</th>
+                      <th style={{ width: '12%' }}>Status</th>
+                      <th style={{ width: '12%' }}>Payment</th>
+                      <th style={{ width: '18%' }}>Update Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedOrders.map((order) => (
+                      <tr key={order.orderId} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                        <td>#{order.orderId}</td>
+                        <td>{new Date(order.orderDate).toLocaleDateString()}</td>
+                        <td style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div>{order.customerName}</div>
+                          {order.customerEmail && (
+                            <div style={{ fontSize: 11, color: '#64748b' }}>{order.customerEmail}</div>
+                          )}
+                        </td>
+                        <td>{formatCurrency(order.total)}</td>
+                        <td>{order.itemCount ?? order.items?.length ?? 0}</td>
+                        <td>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '4px 10px',
+                              borderRadius: 12,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              background: statusColor(order.orderStatus) + '20',
+                              color: statusColor(order.orderStatus),
+                            }}
+                          >
+                            {order.orderStatus}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '4px 8px',
+                              borderRadius: 10,
+                              fontSize: 11,
+                              fontWeight: 500,
+                              background: order.paymentStatus === 'Completed' ? '#dcfce7' : order.paymentStatus === 'Failed' ? '#fee2e2' : '#fef3c7',
+                              color: order.paymentStatus === 'Completed' ? '#166534' : order.paymentStatus === 'Failed' ? '#b91c1c' : '#92400e',
+                            }}
+                          >
+                            {order.paymentStatus ?? 'Pending'}
+                          </span>
+                        </td>
+                        <td>
+                          <select
+                            value={order.orderStatus}
+                            onChange={(e) => handleUpdateOrderStatus(order.orderId, e.target.value)}
+                            style={{
+                              padding: '4px 6px',
+                              fontSize: 11,
+                              borderRadius: 6,
+                              border: '1px solid #e2e8f0',
+                              background: '#f8fafc',
+                              cursor: 'pointer',
+                              width: '100%',
+                            }}
+                          >
+                            <option value="Pending">Pending</option>
+                            <option value="Processing">Processing</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                    {sortedOrders.length === 0 && (
+                      <tr>
+                        <td colSpan={8} style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+                          No orders found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           )}
 
           {/* Authors Section */}

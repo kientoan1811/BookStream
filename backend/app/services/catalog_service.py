@@ -13,6 +13,7 @@ from ..views.catalog import (
     UpdateHardcopyRequest, UpdateSoftcopyRequest
 )
 
+# Using get_avg_rating SQL function for average rating calculation
 _BOOK_BASE_SELECT = """
 SELECT
     p.product_id,
@@ -21,7 +22,7 @@ SELECT
     p.stock_quantity,
     pub.name AS publisher,
     m.company_name AS manufacturer,
-    COALESCE(r.avg_rating, 0) AS rating,
+    COALESCE(get_avg_rating(p.product_id), 0) AS rating,
     COALESCE(r.review_count, 0) AS review_count,
     GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
     GROUP_CONCAT(DISTINCT pc.category) AS category_names,
@@ -36,7 +37,6 @@ LEFT JOIN product_category pc ON pc.product_id = p.product_id
 LEFT JOIN (
     SELECT
         product_id,
-        AVG(rating) AS avg_rating,
         COUNT(review_id) AS review_count
     FROM review
     GROUP BY product_id
@@ -51,7 +51,6 @@ GROUP BY
     p.stock_quantity,
     pub.name,
     m.company_name,
-    r.avg_rating,
     r.review_count,
     b.publication_date
 """
@@ -179,6 +178,7 @@ def list_books(
 
 
 def get_book_detail(db: Session, product_id: int) -> BookDetail:
+    # Using get_avg_rating SQL function for average rating calculation
     row = fetch_one(
         db,
         """
@@ -197,7 +197,7 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
             nb.item_type,
             nb.material AS non_book_material,
             nb.brand AS non_book_brand,
-            COALESCE(r.avg_rating, 0) AS average_rating,
+            COALESCE(get_avg_rating(p.product_id), 0) AS average_rating,
             COALESCE(r.review_count, 0) AS review_count,
             GROUP_CONCAT(DISTINCT pc.category) AS category_names,
             GROUP_CONCAT(DISTINCT a.full_name) AS author_names
@@ -212,7 +212,6 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
         LEFT JOIN (
             SELECT
                 product_id,
-                AVG(rating) AS avg_rating,
                 COUNT(review_id) AS review_count
             FROM review
             GROUP BY product_id
@@ -229,7 +228,6 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
             b.edition,
             pub.name,
             m.company_name,
-            r.avg_rating,
             r.review_count
         """,
         {"product_id": product_id},
@@ -261,6 +259,7 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
 
 
 def get_non_book_detail(db: Session, product_id: int) -> BookDetail:
+    # Using get_avg_rating SQL function for average rating calculation
     row = fetch_one(
         db,
         """
@@ -274,7 +273,7 @@ def get_non_book_detail(db: Session, product_id: int) -> BookDetail:
             nb.material AS non_book_material,
             nb.brand AS non_book_brand,
             m.company_name AS manufacturer,
-            COALESCE(r.avg_rating, 0) AS average_rating,
+            COALESCE(get_avg_rating(p.product_id), 0) AS average_rating,
             COALESCE(r.review_count, 0) AS review_count,
             GROUP_CONCAT(DISTINCT pc.category) AS category_names
         FROM product p
@@ -284,7 +283,6 @@ def get_non_book_detail(db: Session, product_id: int) -> BookDetail:
         LEFT JOIN (
             SELECT
                 product_id,
-                AVG(rating) AS avg_rating,
                 COUNT(review_id) AS review_count
             FROM review
             GROUP BY product_id
@@ -300,7 +298,6 @@ def get_non_book_detail(db: Session, product_id: int) -> BookDetail:
             nb.material,
             nb.brand,
             m.company_name,
-            r.avg_rating,
             r.review_count
         """,
         {"product_id": product_id},
