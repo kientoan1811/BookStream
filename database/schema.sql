@@ -1,13 +1,13 @@
 DROP DATABASE IF EXISTS bookstream;
-    CREATE DATABASE bookstream ;
-    USE bookstream;
+CREATE DATABASE bookstream ;
+USE bookstream;
 
-    -- DBA task: create sManager account with full privileges on this schema
-    CREATE USER IF NOT EXISTS 'sManager'@'%' IDENTIFIED BY 'sManager@123';
-    GRANT ALL PRIVILEGES ON bookstream.* TO 'sManager'@'%';
-    FLUSH PRIVILEGES;
+-- DBA task: create sManager account with full privileges on this schema
+CREATE USER IF NOT EXISTS 'sManager'@'%' IDENTIFIED BY 'sManager@123';
+GRANT ALL PRIVILEGES ON bookstream.* TO 'sManager'@'%';
+FLUSH PRIVILEGES;
 
-    -- Master data ----------------------------------------------------------------
+-- Master data ----------------------------------------------------------------
 CREATE TABLE manufacturer (
                               tax_id_number VARCHAR(20) PRIMARY KEY,
                               company_name VARCHAR(150) NOT NULL UNIQUE,
@@ -207,6 +207,7 @@ CREATE TABLE shipping_record (
                                  status ENUM('Preparing','Shipped','Delivered','Failed') NOT NULL,
                                  start_delivery_date DATE NOT NULL,
                                  arrival_date DATE,
+                                 CONSTRAINT chk_shipping_status CHECK ((status <> 'Delivered') OR (arrival_date IS NOT NULL)),
                                  CONSTRAINT fk_shipping_order FOREIGN KEY (order_id)
                                      REFERENCES customer_order (order_id)
                                      ON DELETE CASCADE,

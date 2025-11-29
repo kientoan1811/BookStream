@@ -64,6 +64,91 @@ BEGIN
     
 END$$
 
+DELIMITER $$
+
+/* ============================================================
+   1) sp_manager_sales_summary
+      - Tóm tắt doanh thu theo từng product trong 1 khoảng ngày
+      - SELECT + WHERE + ORDER BY + GROUP BY + HAVING, join 4 bảng
+   ============================================================ */
+DROP PROCEDURE IF EXISTS sp_manager_sales_summary $$
+CREATE PROCEDURE sp_manager_sales_summary(
+    IN p_start_date  DATE,
+    IN p_end_date    DATE,
+    IN p_min_revenue DECIMAL(12,2)
+)
+BEGIN
+    /*
+      Mỗi dòng = 1 product:
+        - total_orders : số đơn Completed có bán product đó
+        - total_quantity: tổng số lượng bán
+        - gross_revenue: SUM(quantity * price)
+      Chỉ lấy các product có gross_revenue >= p_min_revenue.
+    */
+
+    SELECT
+        p.product_id,
+        p.name AS product_name,
+        COUNT(DISTINCT co.order_id)          AS total_orders,
+        SUM(op.quantity)                     AS total_quantity,
+        SUM(op.quantity * p.price)           AS gross_revenue
+    FROM customer_order AS co
+    JOIN order_product  AS op   ON co.order_id    = op.order_id
+    JOIN product        AS p    ON p.product_id   = op.product_id
+    JOIN payment        AS pay  ON pay.order_id   = co.order_id
+    WHERE pay.status = 'Completed'
+      AND co.order_status = 'Completed'
+      AND DATE(co.order_date) BETWEEN p_start_date AND p_end_date
+    GROUP BY p.product_id, p.name
+    HAVING gross_revenue >= p_min_revenue
+    ORDER BY gross_revenue DESC;
+END$$
+
+
+/* ============================================================
+   2) sp_manager_customer_segmentation
+      - Phân nhóm khách hàng theo tổng chi tiêu & số đơn trong khoảng ngày
+      - SELECT + WHERE + ORDER BY + GROUP BY + HAVING, join 3 bảng
+   ============================================================ */
+DROP PROCEDURE IF EXISTS sp_manager_customer_segmentation $$
+CREATE PROCEDURE sp_manager_customer_segmentation(
+    IN p_start_date DATE,
+    IN p_end_date   DATE,
+    IN p_min_total  DECIMAL(12,2),
+    IN p_min_orders INT
+)
+BEGIN
+    /*
+      Mỗi dòng = 1 customer:
+        - order_count, total_spent
+        - segment: Gold / Silver / Bronze
+      Chỉ lấy khách có order_count >= p_min_orders và total_spent >= p_min_total.
+    */
+
+    SELECT
+        c.customer_id,
+        c.full_name,
+        c.email,
+        COUNT(DISTINCT co.order_id) AS order_count,
+        SUM(pay.total_amount)       AS total_spent,
+        CASE
+            WHEN SUM(pay.total_amount) >= 5000000 THEN 'Gold'
+            WHEN SUM(pay.total_amount) >= 2000000 THEN 'Silver'
+            ELSE 'Bronze'
+        END AS segment
+    FROM customer       AS c
+    JOIN customer_order AS co  ON co.customer_id = c.customer_id
+    JOIN payment        AS pay ON pay.order_id   = co.order_id
+    WHERE pay.status = 'Completed'
+      AND co.order_status = 'Completed'
+      AND DATE(co.order_date) BETWEEN p_start_date AND p_end_date
+    GROUP BY c.customer_id, c.full_name, c.email
+    HAVING order_count >= p_min_orders
+       AND total_spent  >= p_min_total
+    ORDER BY total_spent DESC;
+END$$
+
+
 DELIMITER ;
 
 

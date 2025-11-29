@@ -1,7 +1,7 @@
 USE bookstream;
 
 INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, salary)
-VALUES ('SMN0001', 'Manager', 'sManager', 'smanager@example.com', 'sManager@123', 'Admin', 0);
+VALUES ('SMN0001', 'Nguyễn Minh Tâm', 'sManager', 'smanager@example.com', 'sManager@123', 'Admin', 0);
 
 INSERT INTO manufacturer (tax_id_number, company_name, address, website, phone_no) VALUES
                                                                                        ('MFRVN01', 'Nhà sản xuất MFRVN01', '123 Đường Nguyễn Huệ, Quận 1, Hồ Chí Minh', 'https://saigonprint.vn', '+84-28-3821-0001'),
@@ -119,12 +119,13 @@ INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, sa
                                                                                           (2, 'Nguyễn Quốc Bảo', 'quocbao', 'bao.nguyen@nhasach.vn', 'bao2024', 'Sales', 12000000.0),
                                                                                           (3, 'Lê Thu Trang', 'thutrang', 'trang.le@nhasach.vn', 'trangpass', 'Sales', 12000000.0),
                                                                                           (4, 'Hoàng Trọng Sơn', 'hoangson', 'son.hoang@nhasach.vn', 'sonpwd', 'Sales', 12000000.0),
-                                                                                          (5, 'Phạm Ngọc Anh', 'ngocanh', 'anh.ngoc@nhasach.vn', 'anhsecure', 'Sales', 12000000.0);
+                                                                                          (5, 'Phạm Ngọc Anh', 'ngocanh', 'anh.ngoc@nhasach.vn', 'anhsecure', 'Sales', 12000000.0),
+                                                                                          (6, 'Lê Minh Quân', 'minhquan', 'quan.le@nhasach.vn', 'quanpass', 'Manager', 20000000.0);
 
 INSERT INTO staff_supervision (supervisor_id, supervisee_id) VALUES
                                                                  (1, 2),
                                                                  (1, 3),
-                                                                 (4, 5);
+                                                                 (6, 5);
 
 INSERT INTO customer_order (order_id, customer_id, staff_id, order_status, order_date) VALUES
                                                                                            (1, 1, 2, 'Processing', '2024-02-12'),
