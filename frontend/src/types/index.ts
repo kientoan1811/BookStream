@@ -92,125 +92,6 @@ export interface BookDetail {
   reviewCount: number;
 }
 
-export interface CartItem {
-  productId: number;
-  name: string;
-  quantity: number;
-  price: number;
-  subtotal: number;
-  authors: string[];
-  categories: string[];
-}
-
-export interface CartSummary {
-  items: CartItem[];
-  subtotal: number;
-  shipping: number;
-  tax: number;
-  discount: number;
-  total: number;
-  voucherId?: number | null;
-  shippingMethod?: string | null;
-}
-
-export interface VoucherSummary {
-  voucherId: number;
-  code: string;
-  discountPercentage: number;
-  expirationDate: string;
-  quantity: number;
-  isExpired: boolean;
-}
-
-export interface CheckoutShipping {
-  fullName: string;
-  email: string;
-  phone: string;
-  address: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-  method: 'standard' | 'express';
-}
-
-export interface CheckoutPayment {
-  method: 'online' | 'in_person';
-  provider?: string;
-  transactionReference?: string;
-  invoiceId?: string;
-}
-
-export interface CheckoutPayload {
-  shipping: CheckoutShipping;
-  payment: CheckoutPayment;
-  voucherId?: number;
-}
-
-export interface VnPayInitResponse {
-  paymentUrl: string;
-  transactionReference: string;
-  amount: number;
-}
-
-export interface VnPayConfirmResponse {
-  orderId: number;
-  paymentStatus: string;
-  message: string;
-}
-
-export interface OrderItemDetail {
-  productId: number;
-  name: string;
-  quantity: number;
-  price: number;
-  categories: string[];
-}
-
-export interface ShippingDetail {
-  shippingId: number;
-  address: string;
-  method?: string | null;
-  status?: string | null;
-  startDeliveryDate?: string | null;
-  arrivalDate?: string | null;
-}
-
-export interface PaymentDetail {
-  paymentId: number;
-  status?: string | null;
-  transactionReference?: string | null;
-  method: 'online' | 'in_person';
-  provider?: string | null;
-  paidAt?: string | null;
-  invoiceId?: string | null;
-}
-
-export interface OrderSummary {
-  orderId: number;
-  orderStatus: string;
-  orderDate: string;
-  customerName: string;
-  total: number;
-   discount?: number;
-  voucherId?: number | null;
-  items: OrderItemDetail[];
-  shipping?: ShippingDetail | null;
-  payment?: PaymentDetail | null;
-  isCompleted?: boolean;
-}
-
-export interface CustomerProfile {
-  customerId: number;
-  fullName: string;
-  username: string;
-  email: string;
-  defaultAddress: string;
-  birthdate: string;
-  loyaltyPoints: number;
-  phones: string[];
-}
-
 export interface AdminProduct {
   productId: number;
   name: string;
@@ -318,12 +199,6 @@ export interface NonBookSummary {
   itemType?: string | null;
 }
 
-export interface TokenResponse {
-  access_token: string;
-  token_type: string;
-  scope: 'customer' | 'staff';
-}
-
 export interface HomeResponse {
   hero: BookSummary | null;
   featuredBooks: BookSummary[];
@@ -347,4 +222,29 @@ export interface StaffProfile {
   fullName: string;
   role: string;
   salary: number;
+}
+
+// Order creation types
+export interface OrderItemInput {
+  productId: number;
+  quantity: number;
+}
+
+export interface CreateOrderPayload {
+  customerId: number;
+  staffId: string;
+  voucherId?: number | null;
+  items: OrderItemInput[];
+  paymentMethod: 'online' | 'in_person';
+  paymentProvider?: string;
+  shippingAddress?: string;
+  shippingMethod: 'Standard' | 'Express';
+  markCompleted: boolean;
+}
+
+export interface CustomerOption {
+  customerId: number;
+  fullName: string;
+  email: string;
+  defaultAddress: string | null;
 }

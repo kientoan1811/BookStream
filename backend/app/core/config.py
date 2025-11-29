@@ -26,9 +26,6 @@ class Settings:
     mysql_password: str = os.getenv("MYSQL_PASSWORD", "")
     mysql_db: str = os.getenv("MYSQL_DATABASE", "bookstream")
     sqlalchemy_echo: bool = os.getenv("SQL_ECHO", "false").lower() == "true"
-    jwt_secret: str = os.getenv("JWT_SECRET", "change-me")
-    jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")
-    access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
     @property
     def database_url(self) -> str:

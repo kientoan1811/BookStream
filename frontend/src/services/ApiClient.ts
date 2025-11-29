@@ -7,22 +7,17 @@ import type {
   BookListResponse,
   BookSummary,
   CatalogFilters,
-  CartSummary,
   CategorySummary,
-  CheckoutPayload,
-  CustomerProfile,
+  CreateOrderPayload,
+  CustomerOption,
   HomeResponse,
   ManufacturerItem,
   HardcopyItem,
   SoftcopyItem,
-  OrderSummary,
   PublisherItem,
   Review,
   StaffProfile,
-  TokenResponse,
   UpsertProductPayload,
-  VnPayConfirmResponse,
-  VnPayInitResponse,
 } from '../types';
 
 class ApiClient {
@@ -32,12 +27,9 @@ class ApiClient {
     this.baseUrl = `${baseUrl.replace(/\/$/, '')}/api`;
   }
 
-  private async request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
+  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const headers = new Headers(options.headers ?? {});
     headers.set('Content-Type', 'application/json');
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
 
     const response = await fetch(`${this.baseUrl}${path}`, { ...options, headers });
     if (!response.ok) {
@@ -61,21 +53,7 @@ class ApiClient {
     return queryString ? `?${queryString}` : '';
   }
 
-  // Auth
-  loginCustomer(username: string, password: string) {
-    return this.request<TokenResponse>('/auth/customer/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    });
-  }
-
-  registerCustomer(username: string, password: string, address?: string, birthdate?: string) {
-    return this.request<TokenResponse>('/auth/customer/register', {
-      method: 'POST',
-      body: JSON.stringify({ username, password, address, birthdate }),
-    });
-  }
-
+  // Auth - Staff only
   loginStaff(username: string, password: string) {
     return this.request<any>('/auth/staff/login', {
       method: 'POST',
@@ -90,15 +68,12 @@ class ApiClient {
     }) as StaffProfile);
   }
 
-  changeCustomerPassword(oldPassword: string, newPassword: string, token: string) {
-    return this.request('/auth/customer/password', {
-      method: 'POST',
-      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
-    }, token);
-  }
-
   changeStaffPassword(oldPassword: string, newPassword: string) {
-    return this.request('/auth/staff/password', {
+    const staffId = localStorage.getItem('staffId');
+    if (!staffId) {
+      return Promise.reject(new Error('No staff ID'));
+    }
+    return this.request(`/auth/staff/password/${staffId}`, {
       method: 'POST',
       body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
     });
@@ -150,68 +125,6 @@ class ApiClient {
     reviewDate: raw.reviewDate ?? raw.review_date,
     content: raw.content ?? null,
     customerName: raw.customerName ?? raw.customer_name ?? 'Customer',
-  });
-
-  private mapOrderItemDetail = (raw: any): OrderSummary['items'][number] => ({
-    productId: raw.productId ?? raw.product_id,
-    name: raw.name,
-    quantity: raw.quantity,
-    price: Number(raw.price ?? 0),
-    categories: raw.categories ?? raw.category_names ?? [],
-  });
-
-  private mapShippingDetail = (raw: any): OrderSummary['shipping'] => (!raw ? null : ({
-    shippingId: raw.shippingId ?? raw.shipping_id,
-    address: raw.address,
-    method: raw.method,
-    status: raw.status,
-    startDeliveryDate: raw.startDeliveryDate ?? raw.start_delivery_date ?? null,
-    arrivalDate: raw.arrivalDate ?? raw.arrival_date ?? null,
-  }));
-
-  private mapPaymentDetail = (raw: any): OrderSummary['payment'] => (!raw ? null : ({
-    paymentId: raw.paymentId ?? raw.payment_id,
-    status: raw.status,
-    transactionReference: raw.transactionReference ?? raw.transaction_reference,
-    method: raw.method,
-    provider: raw.provider,
-    paidAt: raw.paidAt ?? raw.paid_at ?? null,
-    invoiceId: raw.invoiceId ?? raw.invoice_id ?? null,
-  }));
-
-  private mapOrderSummary = (raw: any): OrderSummary => ({
-    orderId: raw.orderId ?? raw.order_id,
-    orderStatus: raw.orderStatus ?? raw.order_status,
-    orderDate: raw.orderDate ?? raw.order_date,
-    customerName: raw.customerName ?? raw.customer_name,
-    total: Number(raw.total ?? raw.order_total ?? 0),
-    discount: Number(raw.discount ?? raw.discount_amount ?? 0),
-    voucherId: raw.voucherId ?? raw.voucher_id ?? null,
-    items: (raw.items ?? raw.order_items ?? []).map(this.mapOrderItemDetail),
-    shipping: this.mapShippingDetail(raw.shipping ?? raw.shipping_detail),
-    payment: this.mapPaymentDetail(raw.payment ?? raw.payment_detail),
-    isCompleted: Boolean(raw.is_successful ?? raw.isCompleted ?? false),
-  });
-
-  private mapCartItem = (raw: any): CartSummary['items'][number] => ({
-    productId: raw.productId ?? raw.product_id ?? raw.id,
-    name: raw.name ?? raw.product_name ?? 'Product',
-    quantity: Number(raw.quantity ?? raw.qty ?? 0),
-    price: Number(raw.price ?? raw.unit_price ?? 0),
-    subtotal: Number(raw.subtotal ?? raw.sub_total ?? (Number(raw.price ?? 0) * Number(raw.quantity ?? 0))),
-    authors: raw.authors ?? raw.author_names ?? [],
-    categories: raw.categories ?? raw.category_names ?? [],
-  });
-
-  private mapCartSummary = (raw: any): CartSummary => ({
-    items: (raw.items ?? raw.cart_items ?? []).map(this.mapCartItem),
-    subtotal: Number(raw.subtotal ?? raw.sub_total ?? 0),
-    shipping: Number(raw.shipping ?? raw.shipping_fee ?? 0),
-    tax: Number(raw.tax ?? raw.tax_amount ?? 0),
-    discount: Number(raw.discount ?? raw.discount_amount ?? 0),
-    total: Number(raw.total ?? raw.order_total ?? 0),
-    voucherId: raw.voucherId ?? raw.voucher_id ?? null,
-    shippingMethod: raw.shipping_method ?? raw.shippingMethod ?? null,
   });
 
   getHome() {
@@ -590,165 +503,6 @@ class ApiClient {
     );
   }
 
-  updateProfile(
-    payload: { fullName?: string | null; email?: string | null; defaultAddress?: string | null; birthdate?: string | null; phones: string[] },
-    token: string,
-  ) {
-    return this.request<CustomerProfile>(`/profile`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        full_name: payload.fullName,
-        email: payload.email,
-        default_address: payload.defaultAddress,
-        birthdate: payload.birthdate,
-        phones: payload.phones,
-      }),
-    }, token);
-  }
-
-  getProfileOrders(token: string) {
-    return this.request<any[]>('/profile/orders', {}, token).then((rows) => rows.map(this.mapOrderSummary));
-  }
-
-  getProfileReviews(token: string) {
-    return this.request<any[]>('/profile/reviews', {}, token).then((rows) => rows.map(this.mapReview));
-  }
-
-  deleteReview(reviewId: number, token: string) {
-    return this.request(`/profile/reviews/${reviewId}`, { method: 'DELETE' }, token);
-  }
-
-  // Cart
-  getCart(token: string, options?: { voucherId?: number; shippingMethod?: string }) {
-    const query = new URLSearchParams();
-    if (options?.voucherId !== undefined) query.set('voucher_id', String(options.voucherId));
-    if (options?.shippingMethod) query.set('shipping_method', options.shippingMethod);
-    const qs = query.toString() ? `?${query.toString()}` : '';
-    return this.request<any>(`/cart${qs}`, {}, token).then(this.mapCartSummary);
-  }
-
-  getCustomerVouchers(token: string) {
-    return this.request<any[]>('/cart/vouchers', {}, token).then((rows) =>
-      rows.map((row) => ({
-        voucherId: row.voucher_id ?? row.voucherId,
-        code: row.code,
-        discountPercentage: Number(row.discount_percentage ?? row.discountPercentage ?? 0),
-        expirationDate: row.expiration_date ?? row.expirationDate,
-        quantity: row.quantity ?? 0,
-        isExpired: Boolean(row.is_expired ?? row.isExpired ?? false),
-      })),
-    );
-  }
-
-  addCartItem(productId: number, quantity: number, token: string) {
-    return this.request<any>('/cart/items', {
-      method: 'POST',
-      body: JSON.stringify({ product_id: productId, quantity }),
-    }, token).then(this.mapCartSummary);
-  }
-
-  updateCartItem(productId: number, quantity: number, token: string) {
-    return this.request<any>(`/cart/items/${productId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ product_id: productId, quantity }),
-    }, token).then(this.mapCartSummary);
-  }
-
-  removeCartItem(productId: number, token: string) {
-    return this.request<any>(`/cart/items/${productId}`, {
-      method: 'DELETE',
-    }, token).then(this.mapCartSummary);
-  }
-
-  checkout(payload: CheckoutPayload, token: string) {
-    const body = JSON.stringify({
-      shipping: {
-        full_name: payload.shipping.fullName,
-        email: payload.shipping.email,
-        phone: payload.shipping.phone,
-        address: payload.shipping.address,
-        city: payload.shipping.city,
-        state: payload.shipping.state,
-        postal_code: payload.shipping.postalCode,
-        country: payload.shipping.country,
-        method: payload.shipping.method,
-      },
-      payment: {
-        method: payload.payment.method,
-        provider: payload.payment.provider,
-        transaction_reference: payload.payment.transactionReference,
-        invoice_id: payload.payment.invoiceId,
-      },
-      voucher_id: payload.voucherId,
-    });
-    return this.request<any>('/cart/checkout', { method: 'POST', body }, token).then(this.mapOrderSummary);
-  }
-
-  async createVnPayPaymentLink(
-    payload: {
-      bankCode?: string;
-      locale?: string;
-      transactionReference?: string;
-      orderInfo?: string;
-      voucherId?: number;
-      shippingMethod?: string;
-    },
-    token: string,
-  ): Promise<VnPayInitResponse> {
-    const body = JSON.stringify({
-      bank_code: payload.bankCode,
-      locale: payload.locale,
-      transaction_reference: payload.transactionReference,
-      order_info: payload.orderInfo,
-      voucher_id: payload.voucherId,
-      shipping_method: payload.shippingMethod,
-    });
-    const response = await this.request<{ payment_url: string; transaction_reference: string; amount: number }>(
-      '/cart/vnpay/url',
-      { method: 'POST', body },
-      token,
-    );
-    return {
-      paymentUrl: response.payment_url ?? (response as any).paymentUrl,
-      transactionReference: response.transaction_reference ?? (response as any).transactionReference,
-      amount: response.amount,
-    };
-  }
-
-  async createOrderVnPayPaymentLink(
-    orderId: number,
-    payload: { bankCode?: string; locale?: string; transactionReference?: string; orderInfo?: string },
-    token: string,
-  ): Promise<VnPayInitResponse> {
-    const body = JSON.stringify({
-      bank_code: payload.bankCode,
-      locale: payload.locale,
-      transaction_reference: payload.transactionReference,
-      order_info: payload.orderInfo,
-    });
-    const response = await this.request<{ payment_url: string; transaction_reference: string; amount: number }>(
-      `/cart/orders/${orderId}/vnpay/url`,
-      { method: 'POST', body },
-      token,
-    );
-    return {
-      paymentUrl: response.payment_url ?? (response as any).paymentUrl,
-      transactionReference: response.transaction_reference ?? (response as any).transactionReference,
-      amount: response.amount,
-    };
-  }
-
-  getOrder(orderId: number, token: string) {
-    return this.request<any>(`/cart/orders/${orderId}`, {}, token).then(this.mapOrderSummary);
-  }
-
-  confirmVnPayPayment(payload: Record<string, string>, token: string) {
-    return this.request<VnPayConfirmResponse>('/cart/vnpay/confirm', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }, token);
-  }
-
   // Admin
   getAdminProducts() {
     return this.request<any[]>('/admin/products', {}).then((rows) => rows.map(this.mapAdminProduct));
@@ -784,57 +538,87 @@ class ApiClient {
     return this.request<any[]>('/admin/orders', {}).then((rows) => rows.map(this.mapAdminOrderSummary));
   }
 
+  createAdminOrder(payload: CreateOrderPayload) {
+    return this.request<any>('/admin/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer_id: payload.customerId,
+        staff_id: payload.staffId,
+        voucher_id: payload.voucherId ?? null,
+        items: payload.items.map((item) => ({
+          product_id: item.productId,
+          quantity: item.quantity,
+        })),
+        payment_method: payload.paymentMethod,
+        payment_provider: payload.paymentProvider,
+        shipping_address: payload.shippingAddress,
+        shipping_method: payload.shippingMethod,
+        mark_completed: payload.markCompleted,
+      }),
+    }).then(this.mapAdminOrderSummary);
+  }
+
+  getAdminCustomersForOrder(): Promise<CustomerOption[]> {
+    return this.request<any[]>('/admin/customers', {}).then((rows) =>
+      rows.map((row) => ({
+        customerId: row.customer_id ?? row.customerId,
+        fullName: row.full_name ?? row.fullName,
+        email: row.email,
+        defaultAddress: row.address ?? row.default_address ?? row.defaultAddress ?? null,
+      })),
+    );
+  }
+
   getAdminDashboardSummary() {
     return this.request<any>('/admin/dashboard/summary', {}).then(this.mapAdminDashboardSummary);
   }
 
   // Staff
-  getAdminStaff(token: string) {
-    return this.request<any[]>('/admin/staff', {}, token);
+  getAdminStaff() {
+    return this.request<any[]>('/admin/staff', {});
   }
 
-  createAdminStaff(payload: { staff_id: string; full_name: string; username: string; email?: string; password: string; role: string; salary: number }, token: string) {
-    return this.request<any>('/admin/staff', { method: 'POST', body: JSON.stringify(payload) }, token);
+  createAdminStaff(payload: { staff_id: string; full_name: string; username: string; email?: string; password: string; role: string; salary: number }) {
+    return this.request<any>('/admin/staff', { method: 'POST', body: JSON.stringify(payload) });
   }
 
   updateAdminStaff(
     staffId: string,
     payload: { email?: string; password?: string; full_name?: string; role?: string; salary?: number },
-    token: string,
   ) {
-    return this.request<any>(`/admin/staff/${staffId}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+    return this.request<any>(`/admin/staff/${staffId}`, { method: 'PUT', body: JSON.stringify(payload) });
   }
 
-  deleteAdminStaff(staffId: string, token: string) {
-    return this.request(`/admin/staff/${staffId}`, { method: 'DELETE' }, token);
+  deleteAdminStaff(staffId: string) {
+    return this.request(`/admin/staff/${staffId}`, { method: 'DELETE' });
   }
 
   // Reviews moderation
-  getAdminReviews(token: string) {
-    return this.request<any[]>('/admin/reviews', {}, token);
+  getAdminReviews() {
+    return this.request<any[]>('/admin/reviews', {});
   }
 
-  deleteAdminReview(reviewId: number, token: string) {
-    return this.request(`/admin/reviews/${reviewId}`, { method: 'DELETE' }, token);
+  deleteAdminReview(reviewId: number) {
+    return this.request(`/admin/reviews/${reviewId}`, { method: 'DELETE' });
   }
 
-  getAdminCustomers(token: string) {
-    return this.request<any[]>('/admin/customers', {}, token);
+  getAdminCustomers() {
+    return this.request<any[]>('/admin/customers', {});
   }
 
-  deleteAdminCustomer(customerId: number, token: string) {
-    return this.request(`/admin/customers/${customerId}`, { method: 'DELETE' }, token);
+  deleteAdminCustomer(customerId: number) {
+    return this.request(`/admin/customers/${customerId}`, { method: 'DELETE' });
   }
 
-  updateAdminOrderStatus(orderId: number, status: string, token: string) {
+  updateAdminOrderStatus(orderId: number, status: string) {
     return this.request<any>(`/admin/orders/${orderId}/status`, {
       method: 'POST',
       body: JSON.stringify({ status }),
-    }, token).then(this.mapAdminOrderSummary);
+    }).then(this.mapAdminOrderSummary);
   }
 
-  getAdminVouchers(token: string) {
-    return this.request<any[]>('/admin/vouchers', {}, token).then((rows) =>
+  getAdminVouchers() {
+    return this.request<any[]>('/admin/vouchers', {}).then((rows) =>
       rows.map((row) => ({
         voucherId: row.voucher_id ?? row.voucherId,
         code: row.code,
@@ -845,7 +629,7 @@ class ApiClient {
     );
   }
 
-  createAdminVoucher(payload: { code: string; expirationDate?: string; discountPercentage: number; dateIssued?: string }, token: string) {
+  createAdminVoucher(payload: { code: string; expirationDate?: string; discountPercentage: number; dateIssued?: string }) {
     return this.request<any>('/admin/vouchers', {
       method: 'POST',
       body: JSON.stringify({
@@ -854,13 +638,12 @@ class ApiClient {
         discount_percentage: payload.discountPercentage,
         date_issued: payload.dateIssued,
       }),
-    }, token);
+    });
   }
 
   updateAdminVoucher(
     voucherId: number,
     payload: { code?: string | null; expirationDate?: string | null; discountPercentage?: number | null; dateIssued?: string | null },
-    token: string,
   ) {
     return this.request<any>(`/admin/vouchers/${voucherId}`, {
       method: 'PUT',
@@ -870,11 +653,11 @@ class ApiClient {
         discount_percentage: payload.discountPercentage,
         date_issued: payload.dateIssued,
       }),
-    }, token);
+    });
   }
 
-  deleteAdminVoucher(voucherId: number, token: string) {
-    return this.request(`/admin/vouchers/${voucherId}`, { method: 'DELETE' }, token);
+  deleteAdminVoucher(voucherId: number) {
+    return this.request(`/admin/vouchers/${voucherId}`, { method: 'DELETE' });
   }
 
   private transformProductPayload(payload: UpsertProductPayload) {

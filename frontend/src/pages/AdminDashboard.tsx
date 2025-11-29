@@ -8,6 +8,7 @@ import { formatCurrency } from '../utils/format';
 import type { AdminDashboardSummary, AdminProduct, AdminOrderSummary, AuthorItem, PublisherItem, ManufacturerItem, HardcopyItem, SoftcopyItem } from '../types';
 import AddBookModal from '../components/admin/AddBookModal';
 import AddNonBookModal from '../components/admin/AddNonBookModal';
+import CreateOrderModal from '../components/admin/CreateOrderModal';
 import {
   AuthorModal,
   PublisherModal,
@@ -99,6 +100,7 @@ const AdminDashboardPage = () => {
   const [editManufacturerData, setEditManufacturerData] = useState<{ taxIdNumber: string; data: ManufacturerFormData } | null>(null);
   const [editHardcopyData, setEditHardcopyData] = useState<{ productId: number; productName: string; data: HardcopyFormData } | null>(null);
   const [editSoftcopyData, setEditSoftcopyData] = useState<{ productId: number; productName: string; data: SoftcopyFormData } | null>(null);
+  const [isCreateOrderModalOpen, setIsCreateOrderModalOpen] = useState(false);
 
   // New section states
   const [authorSearch, setAuthorSearch] = useState('');
@@ -1207,6 +1209,13 @@ const AdminDashboardPage = () => {
                   <p style={{ margin: 0, color: '#64748b' }}>View and manage customer orders.</p>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button
+                    onClick={() => setIsCreateOrderModalOpen(true)}
+                    className="btn btn-primary"
+                    style={{ marginRight: 8 }}
+                  >
+                    + New Order
+                  </button>
                   <input
                     type="text"
                     placeholder="Search orders..."
@@ -1948,6 +1957,17 @@ const AdminDashboardPage = () => {
         onSubmit={handleEditSoftcopy}
         initialData={editSoftcopyData?.data}
         productName={editSoftcopyData?.productName}
+      />
+
+      {/* Create Order Modal */}
+      <CreateOrderModal
+        isOpen={isCreateOrderModalOpen}
+        onClose={() => setIsCreateOrderModalOpen(false)}
+        onOrderCreated={() => {
+          ordersState.refresh();
+          dashboardState.refresh();
+          showToast('Order created successfully!');
+        }}
       />
     </div>
   );

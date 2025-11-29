@@ -1,0 +1,109 @@
+"""Staff management service."""
+from __future__ import annotations
+
+from typing import List
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from ..core.security import get_password_hash
+from ..db.sql_utils import execute, fetch_all, fetch_one
+from ..views.staff import StaffCreateRequest, StaffResponse, StaffUpdateRequest
+
+
+def list_staff(db: Session) -> List[StaffResponse]:
+    rows = fetch_all(db, "SELECT staff_id, username, email, full_name, role, salary FROM staff ORDER BY staff_id DESC")
+    return [
+        StaffResponse(
+            staff_id=row["staff_id"],
+            username=row["username"],
+            email=row["email"],
+            full_name=row["full_name"],
+            role=row["role"],
+            salary=float(row["salary"] or 0),
+        )
+        for row in rows
+    ]
+
+
+def create_staff(db: Session, payload: StaffCreateRequest) -> StaffResponse:
+    existing = fetch_one(
+        db,
+        "SELECT staff_id FROM staff WHERE username = :username OR email = :email OR staff_id = :staff_id",
+        {"username": payload.username, "email": payload.email, "staff_id": payload.staff_id},
+    )
+    if existing:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Staff already exists")
+    result = execute(
+        db,
+        """
+        INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, salary)
+        VALUES (:staff_id, :full_name, :username, :email, :password_hash, :role, :salary)
+        """,
+        {
+            "staff_id": payload.staff_id,
+            "full_name": payload.full_name,
+            "username": payload.username,
+            "email": payload.email,
+            "password_hash": get_password_hash(payload.password),
+            "role": payload.role,
+            "salary": payload.salary,
+        },
+    )
+    db.commit()
+    return StaffResponse(
+        staff_id=payload.staff_id,
+        username=payload.username,
+        email=payload.email,
+        full_name=payload.full_name,
+        role=payload.role,
+        salary=payload.salary,
+    )
+
+
+def update_staff(db: Session, staff_id: str, payload: StaffUpdateRequest) -> StaffResponse:
+    staff = fetch_one(
+        db, "SELECT staff_id, username, email, full_name, role, salary FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id}
+    )
+    if not staff:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    execute(
+        db,
+        """
+        UPDATE staff
+        SET email = COALESCE(:email, email),
+            full_name = COALESCE(:full_name, full_name),
+            role = COALESCE(:role, role),
+            salary = COALESCE(:salary, salary),
+            password_hash = COALESCE(:password_hash, password_hash)
+        WHERE staff_id = :staff_id
+        """,
+        {
+            "email": payload.email,
+            "full_name": payload.full_name,
+            "role": payload.role,
+            "salary": payload.salary,
+            "password_hash": get_password_hash(payload.password) if payload.password else None,
+            "staff_id": staff_id,
+        },
+    )
+    db.commit()
+    updated = fetch_one(
+        db, "SELECT staff_id, username, email, full_name, role, salary FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id}
+    )
+    return StaffResponse(
+        staff_id=updated["staff_id"],
+        username=updated["username"],
+        email=updated["email"],
+        full_name=updated["full_name"],
+        role=updated["role"],
+        salary=float(updated["salary"] or 0),
+    )
+
+
+def delete_staff(db: Session, staff_id: str) -> None:
+    exists = fetch_one(db, "SELECT staff_id FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    execute(db, "DELETE FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id})
+    db.commit()
