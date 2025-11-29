@@ -127,13 +127,14 @@ INSERT INTO staff_supervision (supervisor_id, supervisee_id) VALUES
                                                                  (1, 3),
                                                                  (6, 5);
 
-INSERT INTO customer_order (order_id, customer_id, staff_id, order_status, order_date) VALUES
-                                                                                           (1, 1, 2, 'Processing', '2024-02-12'),
-                                                                                           (2, 3, 2, 'Processing', '2024-02-10'),
-                                                                                           (3, 2, 1, 'Completed', '2024-01-28'),
-                                                                                           (4, 5, 3, 'Pending', '2024-03-05'),
-                                                                                           (5, 4, 5, 'Processing', '2024-03-02'),
-                                                                                           (6, 6, 4, 'Completed', '2024-02-20');
+INSERT INTO customer_order (order_id, customer_id, staff_id, voucher_id, order_status, order_date) VALUES
+                                                                                           (1, 1, 2,1 ,'Processing', '2024-02-12'),
+                                                                                           (2, 3, 2,1 ,'Processing', '2024-02-10'),
+                                                                                           (3, 2, 1,2 ,'Completed', '2024-01-28'),
+                                                                                           (4, 5, 3,3 ,'Pending', '2024-03-05'),
+                                                                                           (5, 4, 5,null, 'Processing', '2024-03-02'),
+                                                                                           (6, 6, 4,4  ,'Completed', '2024-02-20'),
+                                                                                           (7, 6, 4,4 ,'Completed', '2024-01-20');
 
 INSERT INTO order_product (order_id, product_id, quantity) VALUES
                                                                (1, 1, 2),
@@ -147,7 +148,10 @@ INSERT INTO order_product (order_id, product_id, quantity) VALUES
                                                                (5, 6, 1),
                                                                (5, 10, 2),
                                                                (6, 3, 1),
-                                                               (6, 11, 1);
+                                                               (6, 11, 1),
+                                                               (7, 11, 1),
+                                                               (7, 10, 1);
+
 
 INSERT INTO shipping_record
 (shipping_id, order_id, company_name, address, method, status, start_delivery_date, arrival_date) VALUES
@@ -156,12 +160,13 @@ INSERT INTO shipping_record
                                                                                                       (3, 3, 'Shopee Express', '17 Lê Duẩn, Quận 1, Hồ Chí Minh', 'Standard', 'Delivered', '2024-01-29', '2024-02-01'),
                                                                                                       (4, 6, 'J&T Express', '102 Võ Văn Tần, Quận 3, Hồ Chí Minh', 'Express', 'Delivered', '2024-02-21', '2024-02-23');
 INSERT INTO payment (payment_id, order_id, status, transaction_reference, total_amount) VALUES
-                                                                                            (1, 1, 'Completed', 'PAY2024021201', 225000.0),
-                                                                                            (2, 2, 'Completed', 'PAY2024021001', 303000.0),
-                                                                                            (3, 3, 'Completed', 'PAY2024012801', 314000.0),
-                                                                                            (4, 4, 'Pending', 'PAY2024030501', 395000.0),
-                                                                                            (5, 5, 'Completed', 'PAY2024030201', 640000.0),
-                                                                                            (6, 6, 'Completed', 'PAY2024022001', 800000.0);
+                                                                                            (1, 1, 'Completed', 'PAY2024021201',0),
+                                                                                            (2, 2, 'Completed', 'PAY2024021001', 0),
+                                                                                            (3, 3, 'Completed', 'PAY2024012801', 0),
+                                                                                            (4, 4, 'Pending', 'PAY2024030501', 0),
+                                                                                            (5, 5, 'Completed', 'PAY2024030201', 0),
+                                                                                            (6, 6, 'Completed', 'PAY2024022001', 0),
+                                                                                            (7, 7, 'Completed', 'PAY2024022002', 0);
 
 INSERT INTO online_payment (payment_id, provider, timestamp) VALUES
                                                                  (1, 'Momo', '2024-02-12 09:20:00'),
