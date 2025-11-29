@@ -21,6 +21,7 @@ SELECT
     p.name,
     p.price,
     p.stock_quantity,
+    p.tax_id_number,
     CASE
       WHEN b.product_id IS NOT NULL THEN 'book'
       WHEN nb.product_id IS NOT NULL THEN 'non_book'
@@ -51,6 +52,7 @@ GROUP BY
     p.name,
     p.price,
     p.stock_quantity,
+    p.tax_id_number,
     product_type,
     pub.name,
     m.company_name,
@@ -83,6 +85,7 @@ def _build_admin_product(row: Mapping[str, object]) -> AdminProduct:
         product_type=product_type,
         publisher=row["publisher"],
         manufacturer=row["manufacturer"],
+        tax_id_number=row.get("tax_id_number"),
         non_book_type=row.get("non_book_type"),
         non_book_brand=row.get("non_book_brand"),
         non_book_material=row.get("non_book_material"),

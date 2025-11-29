@@ -4,46 +4,51 @@ import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatCurrency } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
+import AddBookModal from '../components/admin/AddBookModal';
 
 const AdminProductsPage = () => {
   const { staffProfile, logoutStaff } = useAuth();
   const navigate = useNavigate();
-  const [newProduct, setNewProduct] = useState({ name: '', price: 100000, stockQuantity: 10, publisherId: 1 });
+  const [isAddBookModalOpen, setIsAddBookModalOpen] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
 
   const inventoryState = useAsyncData(() => apiClient.getAdminProducts(), []);
 
   const ordersState = useAsyncData(() => apiClient.getAdminOrders(), []);
 
-  const handleCreate = async () => {
-    if (!staffProfile) return;
-    await apiClient.createAdminProduct(
-      {
-        name: newProduct.name,
-        description: 'Created via admin panel',
-        price: newProduct.price,
-        stockQuantity: newProduct.stockQuantity,
-        taxIdNumber: 'MFRVN01',
+  const handleAddBook = async (formData: any): Promise<boolean> => {
+    if (!staffProfile) return false;
+    try {
+      await apiClient.createAdminProduct({
+        name: formData.name,
+        description: formData.description || 'Created via admin panel',
+        price: formData.price,
+        stockQuantity: formData.stockQuantity,
+        taxIdNumber: formData.manufacturerId || 'MFRVN01',
         productType: 'book',
-        publisherId: newProduct.publisherId,
-        isbn: undefined,
-        publicationDate: undefined,
-        edition: undefined,
-        authorIds: [1],
-        categories: ['Admin'],
-        isHardcopy: false,
-        hasSoftcopy: false,
-        hardcopyBinding: undefined,
-        hardcopyPrintEdition: undefined,
-        hardcopySize: undefined,
-        softcopyFileFormat: undefined,
-        softcopyLicenseKey: undefined,
+        publisherId: formData.publisherId || 1,
+        isbn: formData.isbn || undefined,
+        publicationDate: formData.publicationDate || undefined,
+        edition: formData.edition || undefined,
+        authorIds: formData.authorIds?.length ? formData.authorIds : [1],
+        categories: formData.categories?.length ? formData.categories : ['Admin'],
+        isHardcopy: formData.isHardcopy,
+        hasSoftcopy: formData.hasSoftcopy,
+        hardcopyBinding: formData.hardcopyBinding || undefined,
+        hardcopyPrintEdition: formData.hardcopyPrintEdition || undefined,
+        hardcopySize: formData.hardcopySize || undefined,
+        softcopyFileFormat: formData.softcopyFileFormat || undefined,
+        softcopyLicenseKey: formData.softcopyLicenseKey || undefined,
         nonBookBrand: undefined,
         nonBookMaterial: undefined,
         nonBookType: undefined,
-      },
-    );
-    await inventoryState.refresh();
+      });
+      await inventoryState.refresh();
+      setIsAddBookModalOpen(false);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const handleDeleteProduct = async (productId: number) => {
@@ -66,44 +71,23 @@ const AdminProductsPage = () => {
             <h2>Product Inventory Management</h2>
             <p style={{ color: '#94a3b8', margin: 0 }}>Manage products straight from the catalog backend.</p>
           </div>
-          <button
-            className="btn btn-secondary"
-            onClick={() => {
-              logoutStaff();
-              navigate('/');
-            }}
-          >
-            Sign Out
-          </button>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
-          {['name', 'publisherId'].map((field) => (
-            <label key={field} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {field === 'publisherId' ? 'Publisher ID' : 'Name'}
-              <input
-                value={(newProduct as Record<string, string | number>)[field] as string}
-                onChange={(event) =>
-                  setNewProduct({
-                    ...newProduct,
-                    [field]: field === 'publisherId' ? Number(event.target.value) : event.target.value,
-                  })
-                }
-              />
-            </label>
-          ))}
-          {['price', 'stockQuantity'].map((field) => (
-            <label key={field} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {field === 'stockQuantity' ? 'Stock Quantity' : 'Price'}
-              <input
-                type="number"
-                value={(newProduct as Record<string, string | number>)[field] as number}
-                onChange={(event) => setNewProduct({ ...newProduct, [field]: Number(event.target.value) })}
-              />
-            </label>
-          ))}
-          <button className="btn btn-primary" onClick={handleCreate}>
-            Add Product
-          </button>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button
+              className="btn btn-primary"
+              onClick={() => setIsAddBookModalOpen(true)}
+            >
+              + Add Book
+            </button>
+            <button
+              className="btn btn-secondary"
+              onClick={() => {
+                logoutStaff();
+                navigate('/');
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
         {inventoryState.error && <p style={{ color: '#ef4444' }}>{inventoryState.error}</p>}
         <div style={{ maxHeight: 480, overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: 12 }}>
@@ -285,6 +269,12 @@ const AdminProductsPage = () => {
           </table>
         </div>
       </section>
+
+      <AddBookModal
+        isOpen={isAddBookModalOpen}
+        onClose={() => setIsAddBookModalOpen(false)}
+        onSubmit={handleAddBook}
+      />
     </div>
   );
 };

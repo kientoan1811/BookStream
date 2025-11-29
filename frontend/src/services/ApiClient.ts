@@ -2,6 +2,7 @@ import type {
   AdminOrderSummary,
   AdminProduct,
   AdminDashboardSummary,
+  AuthorItem,
   BookDetail,
   BookListResponse,
   BookSummary,
@@ -11,7 +12,11 @@ import type {
   CheckoutPayload,
   CustomerProfile,
   HomeResponse,
+  ManufacturerItem,
+  HardcopyItem,
+  SoftcopyItem,
   OrderSummary,
+  PublisherItem,
   Review,
   StaffProfile,
   TokenResponse,
@@ -242,6 +247,234 @@ class ApiClient {
       minPrice: Number(data.min_price ?? data.minPrice ?? 0),
       maxPrice: Number(data.max_price ?? data.maxPrice ?? 0),
     } satisfies CatalogFilters));
+  }
+
+  getPublishers() {
+    return this.request<any[]>('/publishers').then((rows) =>
+      rows.map((row) => ({
+        publisherId: row.publisher_id ?? row.publisherId,
+        name: row.name,
+        address: row.address ?? null,
+        website: row.website ?? null,
+        specialization: row.specialization ?? null,
+      } satisfies PublisherItem))
+    );
+  }
+
+  getAuthors() {
+    return this.request<any[]>('/authors').then((rows) =>
+      rows.map((row) => ({
+        authorId: row.author_id ?? row.authorId,
+        fullName: row.full_name ?? row.fullName,
+        biography: row.biography ?? null,
+        genre: row.genre ?? null,
+      } satisfies AuthorItem))
+    );
+  }
+
+  getManufacturers() {
+    return this.request<any[]>('/manufacturers').then((rows) =>
+      rows.map((row) => ({
+        taxIdNumber: row.tax_id_number ?? row.taxIdNumber,
+        companyName: row.company_name ?? row.companyName,
+        address: row.address,
+        website: row.website ?? null,
+        phoneNo: row.phone_no ?? row.phoneNo,
+      } satisfies ManufacturerItem))
+    );
+  }
+
+  getAllCategories() {
+    return this.request<string[]>('/categories/all');
+  }
+
+  // Create new entities
+  createAuthor(data: { fullName: string; biography?: string; genre?: string }) {
+    return this.request<any>('/authors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        full_name: data.fullName,
+        biography: data.biography || null,
+        genre: data.genre || null,
+      }),
+    }).then((row) => ({
+      authorId: row.author_id ?? row.authorId,
+      fullName: row.full_name ?? row.fullName,
+      biography: row.biography ?? null,
+      genre: row.genre ?? null,
+    } as AuthorItem));
+  }
+
+  createPublisher(data: { name: string; address: string; website?: string; specialization?: string }) {
+    return this.request<any>('/publishers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: data.name,
+        address: data.address,
+        website: data.website || null,
+        specialization: data.specialization || null,
+      }),
+    }).then((row) => ({
+      publisherId: row.publisher_id ?? row.publisherId,
+      name: row.name,
+      address: row.address ?? null,
+      website: row.website ?? null,
+      specialization: row.specialization ?? null,
+    } as PublisherItem));
+  }
+
+  createManufacturer(data: { taxIdNumber: string; companyName: string; address: string; website?: string; phoneNo: string }) {
+    return this.request<any>('/manufacturers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tax_id_number: data.taxIdNumber,
+        company_name: data.companyName,
+        address: data.address,
+        website: data.website || null,
+        phone_no: data.phoneNo,
+      }),
+    }).then((row) => ({
+      taxIdNumber: row.tax_id_number ?? row.taxIdNumber,
+      companyName: row.company_name ?? row.companyName,
+      address: row.address,
+      website: row.website ?? null,
+      phoneNo: row.phone_no ?? row.phoneNo,
+    } as ManufacturerItem));
+  }
+
+  // Hardcopy endpoints
+  getHardcopies() {
+    return this.request<any[]>('/hardcopies').then((rows) =>
+      rows.map((row) => ({
+        productId: row.product_id ?? row.productId,
+        productName: row.product_name ?? row.productName,
+        printEdition: row.print_edition ?? row.printEdition ?? null,
+        size: row.size ?? null,
+        bindingType: row.binding_type ?? row.bindingType ?? null,
+      } satisfies HardcopyItem))
+    );
+  }
+
+  updateHardcopy(productId: number, data: { printEdition?: string; size?: string; bindingType?: string }) {
+    return this.request<any>(`/hardcopies/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        print_edition: data.printEdition,
+        size: data.size,
+        binding_type: data.bindingType,
+      }),
+    }).then((row) => ({
+      productId: row.product_id ?? row.productId,
+      productName: row.product_name ?? row.productName,
+      printEdition: row.print_edition ?? row.printEdition ?? null,
+      size: row.size ?? null,
+      bindingType: row.binding_type ?? row.bindingType ?? null,
+    } as HardcopyItem));
+  }
+
+  deleteHardcopy(productId: number) {
+    return this.request(`/hardcopies/${productId}`, { method: 'DELETE' });
+  }
+
+  // Softcopy endpoints
+  getSoftcopies() {
+    return this.request<any[]>('/softcopies').then((rows) =>
+      rows.map((row) => ({
+        productId: row.product_id ?? row.productId,
+        productName: row.product_name ?? row.productName,
+        fileFormat: row.file_format ?? row.fileFormat,
+        licenseKey: row.license_key ?? row.licenseKey ?? null,
+      } satisfies SoftcopyItem))
+    );
+  }
+
+  updateSoftcopy(productId: number, data: { fileFormat?: string; licenseKey?: string }) {
+    return this.request<any>(`/softcopies/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        file_format: data.fileFormat,
+        license_key: data.licenseKey,
+      }),
+    }).then((row) => ({
+      productId: row.product_id ?? row.productId,
+      productName: row.product_name ?? row.productName,
+      fileFormat: row.file_format ?? row.fileFormat,
+      licenseKey: row.license_key ?? row.licenseKey ?? null,
+    } as SoftcopyItem));
+  }
+
+  deleteSoftcopy(productId: number) {
+    return this.request(`/softcopies/${productId}`, { method: 'DELETE' });
+  }
+
+  // Author update/delete
+  updateAuthor(authorId: number, data: { fullName?: string; biography?: string; genre?: string }) {
+    return this.request<any>(`/authors/${authorId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        full_name: data.fullName,
+        biography: data.biography,
+        genre: data.genre,
+      }),
+    }).then((row) => ({
+      authorId: row.author_id ?? row.authorId,
+      fullName: row.full_name ?? row.fullName,
+      biography: row.biography ?? null,
+      genre: row.genre ?? null,
+    } as AuthorItem));
+  }
+
+  deleteAuthor(authorId: number) {
+    return this.request(`/authors/${authorId}`, { method: 'DELETE' });
+  }
+
+  // Publisher update/delete
+  updatePublisher(publisherId: number, data: { name?: string; address?: string; website?: string; specialization?: string }) {
+    return this.request<any>(`/publishers/${publisherId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: data.name,
+        address: data.address,
+        website: data.website,
+        specialization: data.specialization,
+      }),
+    }).then((row) => ({
+      publisherId: row.publisher_id ?? row.publisherId,
+      name: row.name,
+      address: row.address ?? null,
+      website: row.website ?? null,
+      specialization: row.specialization ?? null,
+    } as PublisherItem));
+  }
+
+  deletePublisher(publisherId: number) {
+    return this.request(`/publishers/${publisherId}`, { method: 'DELETE' });
+  }
+
+  // Manufacturer update/delete
+  updateManufacturer(taxIdNumber: string, data: { companyName?: string; address?: string; website?: string; phoneNo?: string }) {
+    return this.request<any>(`/manufacturers/${taxIdNumber}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        company_name: data.companyName,
+        address: data.address,
+        website: data.website,
+        phone_no: data.phoneNo,
+      }),
+    }).then((row) => ({
+      taxIdNumber: row.tax_id_number ?? row.taxIdNumber,
+      companyName: row.company_name ?? row.companyName,
+      address: row.address,
+      website: row.website ?? null,
+      phoneNo: row.phone_no ?? row.phoneNo,
+    } as ManufacturerItem));
+  }
+
+  deleteManufacturer(taxIdNumber: string) {
+    return this.request(`/manufacturers/${taxIdNumber}`, { method: 'DELETE' });
   }
 
   getBooks(params: {

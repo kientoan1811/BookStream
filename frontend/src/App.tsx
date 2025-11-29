@@ -6,6 +6,7 @@ import CategoriesPage from './pages/Categories';
 import ProductDetailPage from './pages/ProductDetail';
 import AdminDashboardPage from './pages/AdminDashboard';
 import LoginPage from './pages/Login';
+import AccountPage from './pages/Account';
 
 const App = () => {
   const { staffProfile } = useAuth();
@@ -18,6 +19,7 @@ const App = () => {
         <Route path="/books/:productId" element={<ProductDetailPage />} />
         <Route path="/non-books/:productId" element={<ProductDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/account" element={<AccountPage />} />
         <Route path="/admin" element={staffProfile ? <AdminDashboardPage /> : <Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

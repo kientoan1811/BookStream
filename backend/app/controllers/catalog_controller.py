@@ -4,7 +4,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .deps import get_db
-from ..views.catalog import BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, ReviewOut
+from ..views.catalog import (
+    BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, 
+    ReviewOut, PublisherItem, AuthorItem, ManufacturerItem, HardcopyItem, SoftcopyItem,
+    CreateAuthorRequest, CreatePublisherRequest, CreateManufacturerRequest,
+    UpdateAuthorRequest, UpdatePublisherRequest, UpdateManufacturerRequest,
+    UpdateHardcopyRequest, UpdateSoftcopyRequest
+)
 from ..services import catalog_service
 
 router = APIRouter(tags=["catalog"])
@@ -89,3 +95,150 @@ def related_books(product_id: int, db: Session = Depends(get_db)):
 @router.get("/catalog/filters", response_model=CatalogFilters)
 def catalog_filter_metadata(db: Session = Depends(get_db)):
     return catalog_service.catalog_filters(db)
+
+
+@router.get("/publishers", response_model=list[PublisherItem])
+def list_publishers(db: Session = Depends(get_db)):
+    return catalog_service.list_publishers(db)
+
+
+@router.get("/authors", response_model=list[AuthorItem])
+def list_authors(db: Session = Depends(get_db)):
+    return catalog_service.list_authors(db)
+
+
+@router.get("/manufacturers", response_model=list[ManufacturerItem])
+def list_manufacturers(db: Session = Depends(get_db)):
+    return catalog_service.list_manufacturers(db)
+
+
+@router.get("/categories/all", response_model=list[str])
+def list_all_categories(db: Session = Depends(get_db)):
+    return catalog_service.list_all_categories(db)
+
+
+@router.post("/authors", response_model=AuthorItem)
+def create_author(data: CreateAuthorRequest, db: Session = Depends(get_db)):
+    """Create a new author."""
+    try:
+        return catalog_service.create_author(db, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/publishers", response_model=PublisherItem)
+def create_publisher(data: CreatePublisherRequest, db: Session = Depends(get_db)):
+    """Create a new publisher."""
+    try:
+        return catalog_service.create_publisher(db, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/manufacturers", response_model=ManufacturerItem)
+def create_manufacturer(data: CreateManufacturerRequest, db: Session = Depends(get_db)):
+    """Create a new manufacturer."""
+    try:
+        return catalog_service.create_manufacturer(db, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# Hardcopy endpoints
+@router.get("/hardcopies", response_model=list[HardcopyItem])
+def list_hardcopies(db: Session = Depends(get_db)):
+    return catalog_service.list_hardcopies(db)
+
+
+@router.put("/hardcopies/{product_id}", response_model=HardcopyItem)
+def update_hardcopy(product_id: int, data: UpdateHardcopyRequest, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.update_hardcopy(db, product_id, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/hardcopies/{product_id}")
+def delete_hardcopy(product_id: int, db: Session = Depends(get_db)):
+    try:
+        catalog_service.delete_hardcopy(db, product_id)
+        return {"status": "deleted"}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# Softcopy endpoints
+@router.get("/softcopies", response_model=list[SoftcopyItem])
+def list_softcopies(db: Session = Depends(get_db)):
+    return catalog_service.list_softcopies(db)
+
+
+@router.put("/softcopies/{product_id}", response_model=SoftcopyItem)
+def update_softcopy(product_id: int, data: UpdateSoftcopyRequest, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.update_softcopy(db, product_id, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/softcopies/{product_id}")
+def delete_softcopy(product_id: int, db: Session = Depends(get_db)):
+    try:
+        catalog_service.delete_softcopy(db, product_id)
+        return {"status": "deleted"}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# Author update/delete endpoints
+@router.put("/authors/{author_id}", response_model=AuthorItem)
+def update_author(author_id: int, data: UpdateAuthorRequest, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.update_author(db, author_id, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/authors/{author_id}")
+def delete_author(author_id: int, db: Session = Depends(get_db)):
+    try:
+        catalog_service.delete_author(db, author_id)
+        return {"status": "deleted"}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# Publisher update/delete endpoints
+@router.put("/publishers/{publisher_id}", response_model=PublisherItem)
+def update_publisher(publisher_id: int, data: UpdatePublisherRequest, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.update_publisher(db, publisher_id, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/publishers/{publisher_id}")
+def delete_publisher(publisher_id: int, db: Session = Depends(get_db)):
+    try:
+        catalog_service.delete_publisher(db, publisher_id)
+        return {"status": "deleted"}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# Manufacturer update/delete endpoints
+@router.put("/manufacturers/{tax_id_number}", response_model=ManufacturerItem)
+def update_manufacturer(tax_id_number: str, data: UpdateManufacturerRequest, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.update_manufacturer(db, tax_id_number, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/manufacturers/{tax_id_number}")
+def delete_manufacturer(tax_id_number: str, db: Session = Depends(get_db)):
+    try:
+        catalog_service.delete_manufacturer(db, tax_id_number)
+        return {"status": "deleted"}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

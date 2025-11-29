@@ -3,6 +3,44 @@ export interface CategorySummary {
   productCount: number;
 }
 
+export interface PublisherItem {
+  publisherId: number;
+  name: string;
+  address: string | null;
+  website: string | null;
+  specialization: string | null;
+}
+
+export interface AuthorItem {
+  authorId: number;
+  fullName: string;
+  biography: string | null;
+  genre: string | null;
+}
+
+export interface ManufacturerItem {
+  taxIdNumber: string;
+  companyName: string;
+  address: string;
+  website: string | null;
+  phoneNo: string;
+}
+
+export interface HardcopyItem {
+  productId: number;
+  productName: string;
+  printEdition: string | null;
+  size: string | null;
+  bindingType: string | null;
+}
+
+export interface SoftcopyItem {
+  productId: number;
+  productName: string;
+  fileFormat: string;
+  licenseKey: string | null;
+}
+
 export interface Review {
   reviewId: number;
   rating: number;
@@ -181,6 +219,7 @@ export interface AdminProduct {
   productType?: string | null;
   publisher?: string | null;
   manufacturer?: string | null;
+  taxIdNumber?: string | null;
   nonBookType?: string | null;
   nonBookBrand?: string | null;
   nonBookMaterial?: string | null;

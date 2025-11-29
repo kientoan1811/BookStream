@@ -16,6 +16,7 @@ class AdminProduct(ORMModel):
     product_type: Optional[str] = None
     publisher: Optional[str]
     manufacturer: Optional[str]
+    tax_id_number: Optional[str] = None
     non_book_type: Optional[str] = None
     non_book_brand: Optional[str] = None
     non_book_material: Optional[str] = None

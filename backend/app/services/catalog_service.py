@@ -5,7 +5,13 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from sqlalchemy.orm import Session
 
 from ..db.sql_utils import execute, fetch_all, fetch_one
-from ..views.catalog import BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, ReviewOut
+from ..views.catalog import (
+    BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, 
+    ReviewOut, PublisherItem, AuthorItem, ManufacturerItem, HardcopyItem, SoftcopyItem,
+    CreateAuthorRequest, CreatePublisherRequest, CreateManufacturerRequest,
+    UpdateAuthorRequest, UpdatePublisherRequest, UpdateManufacturerRequest,
+    UpdateHardcopyRequest, UpdateSoftcopyRequest
+)
 
 _BOOK_BASE_SELECT = """
 SELECT
@@ -487,3 +493,417 @@ def catalog_filters(db: Session) -> CatalogFilters:
         min_price=float(price_range["min_price"] or 0),
         max_price=float(price_range["max_price"] or 0),
     )
+
+
+def list_publishers(db: Session) -> List[PublisherItem]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT publisher_id, name, address, website, specialization
+        FROM publisher
+        ORDER BY name ASC
+        """,
+    )
+    return [PublisherItem(
+        publisher_id=row["publisher_id"],
+        name=row["name"],
+        address=row["address"],
+        website=row["website"],
+        specialization=row["specialization"],
+    ) for row in rows]
+
+
+def list_authors(db: Session) -> List[AuthorItem]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT author_id, full_name, biography, genre
+        FROM authors
+        ORDER BY full_name ASC
+        """,
+    )
+    return [AuthorItem(
+        author_id=row["author_id"],
+        full_name=row["full_name"],
+        biography=row["biography"],
+        genre=row["genre"],
+    ) for row in rows]
+
+
+def list_manufacturers(db: Session) -> List[ManufacturerItem]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT tax_id_number, company_name, address, website, phone_no
+        FROM manufacturer
+        ORDER BY company_name ASC
+        """,
+    )
+    return [ManufacturerItem(
+        tax_id_number=row["tax_id_number"],
+        company_name=row["company_name"],
+        address=row["address"],
+        website=row["website"],
+        phone_no=row["phone_no"],
+    ) for row in rows]
+
+
+def list_all_categories(db: Session) -> List[str]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT DISTINCT category
+        FROM product_category
+        ORDER BY category ASC
+        """,
+    )
+    return [row["category"] for row in rows]
+
+
+def create_author(db: Session, data: CreateAuthorRequest) -> AuthorItem:
+    """Create a new author and return the created author."""
+    execute(
+        db,
+        """
+        INSERT INTO authors (full_name, biography, genre)
+        VALUES (:full_name, :biography, :genre)
+        """,
+        {
+            "full_name": data.full_name,
+            "biography": data.biography,
+            "genre": data.genre,
+        },
+    )
+    db.commit()
+    
+    # Fetch the newly created author
+    row = fetch_one(
+        db,
+        """
+        SELECT author_id, full_name, biography, genre
+        FROM authors
+        WHERE full_name = :full_name
+        ORDER BY author_id DESC
+        LIMIT 1
+        """,
+        {"full_name": data.full_name},
+    )
+    return AuthorItem(
+        author_id=row["author_id"],
+        full_name=row["full_name"],
+        biography=row["biography"],
+        genre=row["genre"],
+    )
+
+
+def create_publisher(db: Session, data: CreatePublisherRequest) -> PublisherItem:
+    """Create a new publisher and return the created publisher."""
+    execute(
+        db,
+        """
+        INSERT INTO publisher (name, address, website, specialization)
+        VALUES (:name, :address, :website, :specialization)
+        """,
+        {
+            "name": data.name,
+            "address": data.address,
+            "website": data.website,
+            "specialization": data.specialization,
+        },
+    )
+    db.commit()
+    
+    # Fetch the newly created publisher
+    row = fetch_one(
+        db,
+        """
+        SELECT publisher_id, name, address, website, specialization
+        FROM publisher
+        WHERE name = :name
+        ORDER BY publisher_id DESC
+        LIMIT 1
+        """,
+        {"name": data.name},
+    )
+    return PublisherItem(
+        publisher_id=row["publisher_id"],
+        name=row["name"],
+        address=row["address"],
+        website=row["website"],
+        specialization=row["specialization"],
+    )
+
+
+def create_manufacturer(db: Session, data: CreateManufacturerRequest) -> ManufacturerItem:
+    """Create a new manufacturer and return the created manufacturer."""
+    execute(
+        db,
+        """
+        INSERT INTO manufacturer (tax_id_number, company_name, address, website, phone_no)
+        VALUES (:tax_id_number, :company_name, :address, :website, :phone_no)
+        """,
+        {
+            "tax_id_number": data.tax_id_number,
+            "company_name": data.company_name,
+            "address": data.address,
+            "website": data.website,
+            "phone_no": data.phone_no,
+        },
+    )
+    db.commit()
+    
+    return ManufacturerItem(
+        tax_id_number=data.tax_id_number,
+        company_name=data.company_name,
+        address=data.address,
+        website=data.website,
+        phone_no=data.phone_no,
+    )
+
+
+# Hardcopy functions
+def list_hardcopies(db: Session) -> List[HardcopyItem]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT h.product_id, p.name AS product_name, h.print_edition, h.size, h.binding_type
+        FROM hardcopy h
+        JOIN product p ON p.product_id = h.product_id
+        ORDER BY p.name
+        """,
+    )
+    return [HardcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        print_edition=row["print_edition"],
+        size=row["size"],
+        binding_type=row["binding_type"],
+    ) for row in rows]
+
+
+def update_hardcopy(db: Session, product_id: int, data: UpdateHardcopyRequest) -> HardcopyItem:
+    """Update a hardcopy entry."""
+    updates = []
+    params = {"product_id": product_id}
+    
+    if data.print_edition is not None:
+        updates.append("print_edition = :print_edition")
+        params["print_edition"] = data.print_edition
+    if data.size is not None:
+        updates.append("size = :size")
+        params["size"] = data.size
+    if data.binding_type is not None:
+        updates.append("binding_type = :binding_type")
+        params["binding_type"] = data.binding_type
+    
+    if updates:
+        execute(db, f"UPDATE hardcopy SET {', '.join(updates)} WHERE product_id = :product_id", params)
+        db.commit()
+    
+    row = fetch_one(
+        db,
+        """
+        SELECT h.product_id, p.name AS product_name, h.print_edition, h.size, h.binding_type
+        FROM hardcopy h
+        JOIN product p ON p.product_id = h.product_id
+        WHERE h.product_id = :product_id
+        """,
+        {"product_id": product_id},
+    )
+    return HardcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        print_edition=row["print_edition"],
+        size=row["size"],
+        binding_type=row["binding_type"],
+    )
+
+
+def delete_hardcopy(db: Session, product_id: int) -> None:
+    """Delete a hardcopy entry."""
+    execute(db, "DELETE FROM hardcopy WHERE product_id = :product_id", {"product_id": product_id})
+    db.commit()
+
+
+# Softcopy functions
+def list_softcopies(db: Session) -> List[SoftcopyItem]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT s.product_id, p.name AS product_name, s.file_format, s.license_key
+        FROM softcopy s
+        JOIN product p ON p.product_id = s.product_id
+        ORDER BY p.name
+        """,
+    )
+    return [SoftcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        file_format=row["file_format"],
+        license_key=row["license_key"],
+    ) for row in rows]
+
+
+def update_softcopy(db: Session, product_id: int, data: UpdateSoftcopyRequest) -> SoftcopyItem:
+    """Update a softcopy entry."""
+    updates = []
+    params = {"product_id": product_id}
+    
+    if data.file_format is not None:
+        updates.append("file_format = :file_format")
+        params["file_format"] = data.file_format
+    if data.license_key is not None:
+        updates.append("license_key = :license_key")
+        params["license_key"] = data.license_key
+    
+    if updates:
+        execute(db, f"UPDATE softcopy SET {', '.join(updates)} WHERE product_id = :product_id", params)
+        db.commit()
+    
+    row = fetch_one(
+        db,
+        """
+        SELECT s.product_id, p.name AS product_name, s.file_format, s.license_key
+        FROM softcopy s
+        JOIN product p ON p.product_id = s.product_id
+        WHERE s.product_id = :product_id
+        """,
+        {"product_id": product_id},
+    )
+    return SoftcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        file_format=row["file_format"],
+        license_key=row["license_key"],
+    )
+
+
+def delete_softcopy(db: Session, product_id: int) -> None:
+    """Delete a softcopy entry."""
+    execute(db, "DELETE FROM softcopy WHERE product_id = :product_id", {"product_id": product_id})
+    db.commit()
+
+
+# Update/Delete Authors
+def update_author(db: Session, author_id: int, data: UpdateAuthorRequest) -> AuthorItem:
+    """Update an author."""
+    updates = []
+    params = {"author_id": author_id}
+    
+    if data.full_name is not None:
+        updates.append("full_name = :full_name")
+        params["full_name"] = data.full_name
+    if data.biography is not None:
+        updates.append("biography = :biography")
+        params["biography"] = data.biography
+    if data.genre is not None:
+        updates.append("genre = :genre")
+        params["genre"] = data.genre
+    
+    if updates:
+        execute(db, f"UPDATE authors SET {', '.join(updates)} WHERE author_id = :author_id", params)
+        db.commit()
+    
+    row = fetch_one(
+        db,
+        "SELECT author_id, full_name, biography, genre FROM authors WHERE author_id = :author_id",
+        {"author_id": author_id},
+    )
+    return AuthorItem(
+        author_id=row["author_id"],
+        full_name=row["full_name"],
+        biography=row["biography"],
+        genre=row["genre"],
+    )
+
+
+def delete_author(db: Session, author_id: int) -> None:
+    """Delete an author."""
+    execute(db, "DELETE FROM authors WHERE author_id = :author_id", {"author_id": author_id})
+    db.commit()
+
+
+# Update/Delete Publishers
+def update_publisher(db: Session, publisher_id: int, data: UpdatePublisherRequest) -> PublisherItem:
+    """Update a publisher."""
+    updates = []
+    params = {"publisher_id": publisher_id}
+    
+    if data.name is not None:
+        updates.append("name = :name")
+        params["name"] = data.name
+    if data.address is not None:
+        updates.append("address = :address")
+        params["address"] = data.address
+    if data.website is not None:
+        updates.append("website = :website")
+        params["website"] = data.website
+    if data.specialization is not None:
+        updates.append("specialization = :specialization")
+        params["specialization"] = data.specialization
+    
+    if updates:
+        execute(db, f"UPDATE publisher SET {', '.join(updates)} WHERE publisher_id = :publisher_id", params)
+        db.commit()
+    
+    row = fetch_one(
+        db,
+        "SELECT publisher_id, name, address, website, specialization FROM publisher WHERE publisher_id = :publisher_id",
+        {"publisher_id": publisher_id},
+    )
+    return PublisherItem(
+        publisher_id=row["publisher_id"],
+        name=row["name"],
+        address=row["address"],
+        website=row["website"],
+        specialization=row["specialization"],
+    )
+
+
+def delete_publisher(db: Session, publisher_id: int) -> None:
+    """Delete a publisher."""
+    execute(db, "DELETE FROM publisher WHERE publisher_id = :publisher_id", {"publisher_id": publisher_id})
+    db.commit()
+
+
+# Update/Delete Manufacturers
+def update_manufacturer(db: Session, tax_id_number: str, data: UpdateManufacturerRequest) -> ManufacturerItem:
+    """Update a manufacturer."""
+    updates = []
+    params = {"tax_id_number": tax_id_number}
+    
+    if data.company_name is not None:
+        updates.append("company_name = :company_name")
+        params["company_name"] = data.company_name
+    if data.address is not None:
+        updates.append("address = :address")
+        params["address"] = data.address
+    if data.website is not None:
+        updates.append("website = :website")
+        params["website"] = data.website
+    if data.phone_no is not None:
+        updates.append("phone_no = :phone_no")
+        params["phone_no"] = data.phone_no
+    
+    if updates:
+        execute(db, f"UPDATE manufacturer SET {', '.join(updates)} WHERE tax_id_number = :tax_id_number", params)
+        db.commit()
+    
+    row = fetch_one(
+        db,
+        "SELECT tax_id_number, company_name, address, website, phone_no FROM manufacturer WHERE tax_id_number = :tax_id_number",
+        {"tax_id_number": tax_id_number},
+    )
+    return ManufacturerItem(
+        tax_id_number=row["tax_id_number"],
+        company_name=row["company_name"],
+        address=row["address"],
+        website=row["website"],
+        phone_no=row["phone_no"],
+    )
+
+
+def delete_manufacturer(db: Session, tax_id_number: str) -> None:
+    """Delete a manufacturer."""
+    execute(db, "DELETE FROM manufacturer WHERE tax_id_number = :tax_id_number", {"tax_id_number": tax_id_number})
+    db.commit()

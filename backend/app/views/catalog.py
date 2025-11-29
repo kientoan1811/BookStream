@@ -70,3 +70,100 @@ class CatalogFilters(ORMModel):
     publishers: List[str]
     min_price: float
     max_price: float
+
+
+class PublisherItem(ORMModel):
+    publisher_id: int
+    name: str
+    address: Optional[str]
+    website: Optional[str]
+    specialization: Optional[str]
+
+
+class AuthorItem(ORMModel):
+    author_id: int
+    full_name: str
+    biography: Optional[str]
+    genre: Optional[str]
+
+
+class ManufacturerItem(ORMModel):
+    tax_id_number: str
+    company_name: str
+    address: str
+    website: Optional[str]
+    phone_no: str
+
+
+# Create request models
+class CreateAuthorRequest(BaseModel):
+    full_name: str
+    biography: Optional[str] = None
+    genre: Optional[str] = None
+
+
+class CreatePublisherRequest(BaseModel):
+    name: str
+    address: str
+    website: Optional[str] = None
+    specialization: Optional[str] = None
+
+
+class CreateManufacturerRequest(BaseModel):
+    tax_id_number: str
+    company_name: str
+    address: str
+    website: Optional[str] = None
+    phone_no: str
+
+
+class CreateCategoryRequest(BaseModel):
+    name: str
+
+
+# Hardcopy and Softcopy items
+class HardcopyItem(ORMModel):
+    product_id: int
+    product_name: str
+    print_edition: Optional[str]
+    size: Optional[str]
+    binding_type: Optional[str]
+
+
+class SoftcopyItem(ORMModel):
+    product_id: int
+    product_name: str
+    file_format: str
+    license_key: Optional[str]
+
+
+# Update request models
+class UpdateAuthorRequest(BaseModel):
+    full_name: Optional[str] = None
+    biography: Optional[str] = None
+    genre: Optional[str] = None
+
+
+class UpdatePublisherRequest(BaseModel):
+    name: Optional[str] = None
+    address: Optional[str] = None
+    website: Optional[str] = None
+    specialization: Optional[str] = None
+
+
+class UpdateManufacturerRequest(BaseModel):
+    company_name: Optional[str] = None
+    address: Optional[str] = None
+    website: Optional[str] = None
+    phone_no: Optional[str] = None
+
+
+class UpdateHardcopyRequest(BaseModel):
+    print_edition: Optional[str] = None
+    size: Optional[str] = None
+    binding_type: Optional[str] = None
+
+
+class UpdateSoftcopyRequest(BaseModel):
+    file_format: Optional[str] = None
+    license_key: Optional[str] = None
