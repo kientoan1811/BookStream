@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
@@ -63,11 +63,6 @@ class ReviewOut(ORMModel):
     product_id: int
     order_id: int
     product_name: Optional[str]
-
-
-class ReviewCreate(BaseModel):
-    rating: int
-    content: Optional[str]
 
 
 class CatalogFilters(ORMModel):

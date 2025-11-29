@@ -1,37 +1,20 @@
-import { useState } from 'react';
-import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import BookCard from '../components/cards/BookCard';
 import ReviewCard from '../components/cards/ReviewCard';
 import RatingStars from '../components/common/RatingStars';
 import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
-import { useCart } from '../context/CartContext';
-import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../utils/format';
 
 const ProductDetailPage = () => {
   const { productId } = useParams();
   const location = useLocation();
   const id = Number(productId);
-  const navigate = useNavigate();
-  const { addToCart } = useCart();
-  const { customerToken } = useAuth();
-  const [rating, setRating] = useState(5);
-  const [content, setContent] = useState('');
 
   const isNonBookRoute = location.pathname.includes('/non-books/');
   const bookState = useAsyncData(() => (isNonBookRoute ? apiClient.getNonBookDetail(id) : apiClient.getBook(id)), [id, isNonBookRoute]);
   const reviewsState = useAsyncData(() => apiClient.getBookReviews(id), [id]);
   const relatedState = useAsyncData(() => apiClient.getRelatedBooks(id), [id]);
-
-  const handleReview = async () => {
-    if (!customerToken) {
-      alert('Please log in to write a review.');
-      return;
-    }
-    await apiClient.submitReview(id, { rating, content }, customerToken);
-    await reviewsState.refresh();
-  };
 
   if (bookState.loading || !bookState.data) {
     return <p>Loading book details...</p>;
@@ -53,18 +36,6 @@ const ProductDetailPage = () => {
           <RatingStars value={book.averageRating} reviewCount={book.reviewCount} />
           <strong style={{ fontSize: 32, display: 'block', margin: '20px 0' }}>{formatCurrency(book.price)}</strong>
           <p style={{ color: '#475569', lineHeight: 1.7 }}>{book.description ?? 'No description provided.'}</p>
-          <div style={{ display: 'flex', gap: 16, marginTop: 24 }}>
-            <button
-              className="btn btn-primary"
-              onClick={() =>
-                addToCart(book.productId)
-                  .then(() => navigate('/cart'))
-                  .catch(() => alert('Please log in to add items to your cart.'))
-              }
-            >
-              Add to Cart
-            </button>
-          </div>
           <div style={{ marginTop: 30 }}>
             <h4>Product Details</h4>
             <ul style={{ listStyle: 'none', padding: 0, color: '#475569', lineHeight: 1.8 }}>
@@ -94,24 +65,10 @@ const ProductDetailPage = () => {
           <section className="page-section">
             <div className="section-header">
               <h2>Customer Reviews</h2>
-              <div style={{ display: 'flex', gap: 12 }}>
-                <select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-                  {[5, 4, 3, 2, 1].map((value) => (
-                    <option key={value} value={value}>
-                      {value} stars
-                    </option>
-                  ))}
-                </select>
-                <input value={content} onChange={(e) => setContent(e.target.value)} placeholder="Share your thoughts" />
-                <button className="btn btn-secondary" onClick={handleReview}>
-                  Submit Review
-                </button>
-              </div>
             </div>
             <div className="card-grid">
-              {reviewsState.data?.map((review) => (
-                <ReviewCard key={review.reviewId} review={review} />
-              ))}
+              {reviewsState.data?.map((review) => <ReviewCard key={review.reviewId} review={review} />)}
+              {!reviewsState.loading && !reviewsState.data?.length && <p style={{ color: '#94a3b8' }}>No reviews yet.</p>}
             </div>
           </section>
 

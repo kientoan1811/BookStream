@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import type { BookSummary } from '../../types';
 import RatingStars from '../common/RatingStars';
 import { formatCurrency } from '../../utils/format';
-import { useCart } from '../../context/CartContext';
 
 interface Props {
   book: BookSummary;
@@ -12,12 +11,6 @@ interface Props {
 const getBookArtwork = (book: BookSummary) => `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(book.title)}`;
 
 const BookCard = ({ book, compact }: Props) => {
-  const { addToCart } = useCart();
-
-  const handleAdd = () => {
-    addToCart(book.productId).catch(() => alert('Please log in to add items to your cart.'));
-  };
-
   return (
     <div className="book-card">
       <Link to={`/books/${book.productId}`} style={{ textDecoration: 'none', color: 'inherit' }}>
@@ -52,9 +45,9 @@ const BookCard = ({ book, compact }: Props) => {
         }}
       >
         <strong>{formatCurrency(book.price)}</strong>
-        <button type="button" className="btn btn-secondary" onClick={handleAdd}>
-          Add to Cart
-        </button>
+        <Link to={`/books/${book.productId}`} className="btn btn-secondary">
+          View Details
+        </Link>
       </div>
     </div>
   );

@@ -4,26 +4,19 @@ import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatCurrency } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
-import type { AdminOrderSummary } from '../types';
 
 const AdminProductsPage = () => {
-  const { staffToken, logoutStaff } = useAuth();
+  const { staffProfile, logoutStaff } = useAuth();
   const navigate = useNavigate();
   const [newProduct, setNewProduct] = useState({ name: '', price: 100000, stockQuantity: 10, publisherId: 1 });
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
 
-  const inventoryState = useAsyncData(() => {
-    if (!staffToken) return Promise.resolve([]);
-    return apiClient.getAdminProducts(staffToken);
-  }, [staffToken]);
+  const inventoryState = useAsyncData(() => apiClient.getAdminProducts(), []);
 
-  const ordersState = useAsyncData(() => {
-    if (!staffToken) return Promise.resolve<AdminOrderSummary[]>([]);
-    return apiClient.getAdminOrders(staffToken);
-  }, [staffToken]);
+  const ordersState = useAsyncData(() => apiClient.getAdminOrders(), []);
 
   const handleCreate = async () => {
-    if (!staffToken) return;
+    if (!staffProfile) return;
     await apiClient.createAdminProduct(
       {
         name: newProduct.name,
@@ -49,20 +42,19 @@ const AdminProductsPage = () => {
         nonBookMaterial: undefined,
         nonBookType: undefined,
       },
-      staffToken,
     );
     await inventoryState.refresh();
   };
 
   const handleDeleteProduct = async (productId: number) => {
-    if (!staffToken) return;
+    if (!staffProfile) return;
     const confirmed = window.confirm('Delete this product?');
     if (!confirmed) return;
-    await apiClient.deleteAdminProduct(productId, staffToken);
+    await apiClient.deleteAdminProduct(productId);
     await inventoryState.refresh();
   };
 
-  if (!staffToken) {
+  if (!staffProfile) {
     return <Navigate to="/" replace />;
   }
 

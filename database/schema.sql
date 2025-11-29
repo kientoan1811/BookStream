@@ -262,6 +262,7 @@ CREATE TABLE review (
                         CONSTRAINT uq_review_customer_product UNIQUE (customer_id, product_id)
 );
 
+# Indexing for performance optimization
 CREATE INDEX idx_product_name ON product (name);
 CREATE INDEX idx_product_price ON product (price);
 CREATE INDEX idx_order_customer ON customer_order (customer_id, order_status);

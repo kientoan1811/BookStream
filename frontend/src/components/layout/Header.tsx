@@ -1,30 +1,19 @@
 import { useState } from 'react';
-import { FiBookOpen, FiSearch, FiShoppingCart, FiUser } from 'react-icons/fi';
+import { FiBookOpen, FiLogOut, FiSearch, FiUser } from 'react-icons/fi';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 
 const Header = () => {
-  const { cart } = useCart();
-  const { profile, customerToken, staffToken } = useAuth();
-  const cartCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const { staffProfile, logoutStaff } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
 
   const links = [
     { label: 'Home', to: '/' },
     { label: 'Categories', to: '/categories' },
-    ...(customerToken ? [{ label: 'Account', to: '/account' }] : []),
-    ...(staffToken ? [{ label: 'Admin', to: '/admin' }] : []),
-    { label: 'Cart', to: '/cart' },
+    { label: 'Account', to: '/account' },
+    ...(staffProfile ? [{ label: 'Admin', to: '/admin' }] : []),
   ];
-
-  const loginCta = (() => {
-    if (staffToken) return { to: '/account', label: profile?.username ?? 'Staff' };
-    if (customerToken && profile) return { to: '/account', label: profile.username };
-    if (customerToken) return { to: '/account', label: 'Account' };
-    return { to: '/login', label: 'Login' };
-  })();
 
   return (
     <header>
@@ -80,12 +69,23 @@ const Header = () => {
               onChange={(event) => setSearchTerm(event.target.value)}
             />
           </form>
-          <Link to={loginCta.to} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FiUser /> {loginCta.label}
-          </Link>
-          <Link to="/cart" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FiShoppingCart /> Cart ({cartCount})
-          </Link>
+          {!staffProfile ? (
+            <Link to="/login" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <FiUser /> Login
+            </Link>
+          ) : (
+            <button
+              className="btn btn-primary"
+              type="button"
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+              onClick={() => {
+                logoutStaff();
+                navigate('/');
+              }}
+            >
+              <FiLogOut /> Logout
+            </button>
+          )}
         </div>
       </div>
     </header>

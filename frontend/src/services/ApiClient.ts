@@ -72,10 +72,17 @@ class ApiClient {
   }
 
   loginStaff(username: string, password: string) {
-    return this.request<TokenResponse>('/auth/staff/login', {
+    return this.request<any>('/auth/staff/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
-    });
+    }).then((row) => ({
+      staffId: row.staff_id ?? row.staffId,
+      username: row.username,
+      email: row.email,
+      fullName: row.full_name ?? row.fullName,
+      role: row.role,
+      salary: Number(row.salary ?? 0),
+    }) as StaffProfile);
   }
 
   changeCustomerPassword(oldPassword: string, newPassword: string, token: string) {
@@ -85,11 +92,11 @@ class ApiClient {
     }, token);
   }
 
-  changeStaffPassword(oldPassword: string, newPassword: string, token: string) {
+  changeStaffPassword(oldPassword: string, newPassword: string) {
     return this.request('/auth/staff/password', {
       method: 'POST',
       body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
-    }, token);
+    });
   }
 
   // Catalog
@@ -303,15 +310,18 @@ class ApiClient {
     return this.request<CustomerProfile>('/profile', {}, token);
   }
 
-  getStaffProfile(token: string) {
-    return this.request<any>('/auth/staff/me', {}, token).then((row) => ({
-      staffId: row.staff_id ?? row.staffId,
-      username: row.username,
-      email: row.email,
-      fullName: row.full_name ?? row.fullName,
-      role: row.role,
-      salary: Number(row.salary ?? 0),
-    }) as StaffProfile);
+  getStaffProfile() {
+    return this.request<any>('/auth/staff/me', {}).then(
+      (row) =>
+        ({
+          staffId: row.staff_id ?? row.staffId,
+          username: row.username,
+          email: row.email,
+          fullName: row.full_name ?? row.fullName,
+          role: row.role,
+          salary: Number(row.salary ?? 0),
+        }) as StaffProfile,
+    );
   }
 
   updateProfile(
@@ -474,34 +484,42 @@ class ApiClient {
   }
 
   // Admin
-  getAdminProducts(token: string) {
-    return this.request<any[]>('/admin/products', {}, token).then((rows) => rows.map(this.mapAdminProduct));
+  getAdminProducts() {
+    return this.request<any[]>('/admin/products', {}).then((rows) => rows.map(this.mapAdminProduct));
   }
 
-  createAdminProduct(payload: UpsertProductPayload, token: string) {
+  getAdminBooks() {
+    return this.request<any[]>('/admin/products/books', {}).then((rows) => rows.map(this.mapAdminProduct));
+  }
+
+  getAdminNonBooks() {
+    return this.request<any[]>('/admin/products/non-books', {}).then((rows) => rows.map(this.mapAdminProduct));
+  }
+
+  createAdminProduct(payload: UpsertProductPayload) {
     return this.request<AdminProduct>('/admin/products', {
       method: 'POST',
       body: JSON.stringify(this.transformProductPayload(payload)),
-    }, token);
+    });
   }
 
-  updateAdminProduct(productId: number, payload: UpsertProductPayload, token: string) {
+  updateAdminProduct(productId: number, payload: UpsertProductPayload) {
     return this.request<AdminProduct>(`/admin/products/${productId}`, {
       method: 'PUT',
       body: JSON.stringify(this.transformProductPayload(payload)),
-    }, token);
+    });
   }
 
-  deleteAdminProduct(productId: number, token: string) {
-    return this.request(`/admin/products/${productId}`, { method: 'DELETE' }, token);
+  deleteAdminProduct(productId: number) {
+    return this.request(`/admin/products/${productId}`, { method: 'DELETE' });
   }
 
-  getAdminOrders(token: string) {
-    return this.request<any[]>('/admin/orders', {}, token).then((rows) => rows.map(this.mapAdminOrderSummary));
+  getAdminOrders() {
+    return this.request<any[]>('/admin/orders', {}).then((rows) => rows.map(this.mapAdminOrderSummary));
   }
 
-  getAdminDashboardSummary(token: string) {
-    return this.request<any>('/admin/dashboard/summary', {}, token).then(this.mapAdminDashboardSummary);
+  getAdminDashboardSummary() {
+    return this.request<any>('/admin/dashboard/summary', {}).then(this.mapAdminDashboardSummary);
   }
 
   // Staff
@@ -619,17 +637,35 @@ class ApiClient {
       non_book_brand: payload.nonBookBrand,
     };
   }
-  private mapAdminProduct = (raw: any): AdminProduct => ({
-    productId: raw.productId ?? raw.product_id,
-    name: raw.name,
-    price: Number(raw.price ?? 0),
-    stockQuantity: raw.stockQuantity ?? raw.stock_quantity ?? 0,
-    publisher: raw.publisher,
-    manufacturer: raw.manufacturer,
-    categories: raw.categories ?? raw.category_names ?? [],
-    authors: raw.authors ?? raw.author_names ?? [],
-    stockStatus: raw.stockStatus ?? raw.stock_status ?? null,
-  });
+  private mapAdminProduct = (raw: any): AdminProduct => {
+    const toList = (value: any) => {
+      if (Array.isArray(value)) return value;
+      if (typeof value === 'string') {
+        return value
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean);
+      }
+      return [];
+    };
+
+    return {
+      productId: raw.productId ?? raw.product_id,
+      name: raw.name,
+      price: Number(raw.price ?? 0),
+      stockQuantity: raw.stockQuantity ?? raw.stock_quantity ?? 0,
+      productType: raw.productType ?? raw.product_type ?? null,
+      publisher: raw.publisher,
+      manufacturer: raw.manufacturer,
+      nonBookType: raw.nonBookType ?? raw.non_book_type ?? null,
+      nonBookBrand: raw.nonBookBrand ?? raw.non_book_brand ?? null,
+      nonBookMaterial: raw.nonBookMaterial ?? raw.non_book_material ?? null,
+      sold: raw.sold ?? raw.sold_quantity ?? null,
+      categories: toList(raw.categories ?? raw.category_names),
+      authors: toList(raw.authors ?? raw.author_names),
+      stockStatus: raw.stockStatus ?? raw.stock_status ?? null,
+    };
+  };
 
   private mapAdminOrderItem = (raw: any): AdminOrderSummary['items'][number] => ({
     productId: raw.productId ?? raw.product_id,

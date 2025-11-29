@@ -178,11 +178,16 @@ export interface AdminProduct {
   name: string;
   price: number;
   stockQuantity: number;
+  productType?: string | null;
   publisher?: string | null;
   manufacturer?: string | null;
+  nonBookType?: string | null;
+  nonBookBrand?: string | null;
+  nonBookMaterial?: string | null;
   categories: string[];
   authors: string[];
   stockStatus?: string | null;
+  sold?: number;
 }
 
 export interface AdminOrderItem {

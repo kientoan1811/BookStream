@@ -1,14 +1,39 @@
-import { useMemo, useRef, useState } from 'react';
+﻿import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
-import type { AdminDashboardSummary, AdminOrderSummary, AdminProduct, UpsertProductPayload } from '../types';
+import type { AdminDashboardSummary, AdminProduct, UpsertProductPayload } from '../types';
 
-type Section = 'overview' | 'books' | 'orders' | 'customers' | 'staff' | 'inventory' | 'vouchers';
-type StatusFilter = 'all' | 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled';
+type Section = 'overview' | 'books' | 'nonbooks';
+
+type BookForm = {
+  name: string;
+  description: string;
+  price: number;
+  stockQuantity: number;
+  taxIdNumber: string;
+  publisherId: number;
+  isbn: string;
+  publicationDate: string;
+  edition: string;
+  categories: string;
+  authors: string;
+};
+
+type NonBookForm = {
+  name: string;
+  description: string;
+  price: number;
+  stockQuantity: number;
+  taxIdNumber: string;
+  nonBookType: string;
+  nonBookMaterial: string;
+  nonBookBrand: string;
+  categories: string;
+};
 
 const statusColor = (status: string) => {
   const palette: Record<string, string> = {
@@ -21,87 +46,214 @@ const statusColor = (status: string) => {
   return palette[status.toLowerCase()] ?? '#475569';
 };
 
-const makeBookPayload = (input: {
-  name: string;
-  price: number;
-  stockQuantity: number;
-  categories?: string[];
-  authors?: string[];
-  description?: string;
-}): UpsertProductPayload => ({
-  name: input.name,
-  description: input.description ?? 'Managed from admin dashboard',
-  price: input.price,
-  stockQuantity: input.stockQuantity,
-  taxIdNumber: 'MFRVN01',
-  productType: 'book',
-  publisherId: 1,
-  isbn: undefined,
-  publicationDate: undefined,
-  edition: undefined,
-  authorIds: [1],
-  categories: input.categories ?? ['General'],
-  isHardcopy: true,
-  hardcopyBinding: 'Paperback',
-  hardcopySize: 'Standard',
-  hardcopyPrintEdition: '1st',
-  hasSoftcopy: false,
-  softcopyLicenseKey: undefined,
-  softcopyFileFormat: undefined,
-  nonBookBrand: undefined,
-  nonBookMaterial: undefined,
-  nonBookType: undefined,
-});
+const makeBookPayload = (input: BookForm): UpsertProductPayload => {
+  const authorIds = input.authors
+    .split(',')
+    .map((a) => a.trim())
+    .filter(Boolean)
+    .map((a) => Number(a))
+    .filter((a) => !Number.isNaN(a));
+  const categories = input.categories
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  return {
+    name: input.name,
+    description: input.description || 'Managed from admin dashboard',
+    price: input.price,
+    stockQuantity: input.stockQuantity,
+    taxIdNumber: input.taxIdNumber || undefined,
+    productType: 'book',
+    publisherId: input.publisherId || undefined,
+    isbn: input.isbn || undefined,
+    publicationDate: input.publicationDate || undefined,
+    edition: input.edition || undefined,
+    authorIds: authorIds.length ? authorIds : [1],
+    categories: categories.length ? categories : ['General'],
+    isHardcopy: true,
+    hardcopyBinding: 'Paperback',
+    hardcopySize: 'Standard',
+    hardcopyPrintEdition: '1st',
+    hasSoftcopy: false,
+    softcopyLicenseKey: undefined,
+    softcopyFileFormat: undefined,
+    nonBookBrand: undefined,
+    nonBookMaterial: undefined,
+    nonBookType: undefined,
+  };
+};
+
+const makeNonBookPayload = (input: NonBookForm): UpsertProductPayload => {
+  const categories = input.categories
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  return {
+    name: input.name,
+    description: input.description || 'Managed from admin dashboard',
+    price: input.price,
+    stockQuantity: input.stockQuantity,
+    taxIdNumber: input.taxIdNumber || undefined,
+    productType: 'non_book',
+    publisherId: undefined,
+    isbn: undefined,
+    publicationDate: undefined,
+    edition: undefined,
+    authorIds: [],
+    categories: categories.length ? categories : ['General'],
+    isHardcopy: false,
+    hardcopyBinding: undefined,
+    hardcopySize: undefined,
+    hardcopyPrintEdition: undefined,
+    hasSoftcopy: false,
+    softcopyLicenseKey: undefined,
+    softcopyFileFormat: undefined,
+    nonBookBrand: input.nonBookBrand,
+    nonBookMaterial: input.nonBookMaterial,
+    nonBookType: input.nonBookType,
+  };
+};
 
 const AdminDashboardPage = () => {
-  const { staffToken } = useAuth();
-  const navigate = useNavigate();
+  const { staffProfile } = useAuth();
 
   const toastTimer = useRef<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   const showToast = (message: string) => {
-    if (toastTimer.current) {
-      window.clearTimeout(toastTimer.current);
-    }
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
     setToastMessage(message);
     toastTimer.current = window.setTimeout(() => setToastMessage(null), 2400);
   };
 
   const [activeSection, setActiveSection] = useState<Section>('overview');
   const [bookSearch, setBookSearch] = useState('');
-  const [orderStatusFilter, setOrderStatusFilter] = useState<StatusFilter>('all');
-  const [voucherForm, setVoucherForm] = useState({ code: '', discountPercentage: 5, dateIssued: '', expirationDate: '' });
-  const [newBook, setNewBook] = useState({ name: '', price: 120000, stockQuantity: 10, categories: 'General', authors: 'Unknown' });
-  const [staffForm, setStaffForm] = useState({
-    staffId: '',
-    username: '',
-    password: '',
-    fullName: '',
-    role: 'Manager',
-    email: '',
-    salary: 0,
+  const [bookSort, setBookSort] = useState<'name' | 'price' | 'stock' | 'sold'>('name');
+  const [bookSortDir, setBookSortDir] = useState<'asc' | 'desc'>('asc');
+  const [bookStockFilter, setBookStockFilter] = useState<'all' | 'in' | 'low' | 'out'>('all');
+  const [bookCategoryFilter, setBookCategoryFilter] = useState<string>('');
+  const [nonBookSearch, setNonBookSearch] = useState('');
+  const [nonBookSort, setNonBookSort] = useState<'name' | 'price' | 'stock' | 'sold'>('name');
+  const [nonBookSortDir, setNonBookSortDir] = useState<'asc' | 'desc'>('asc');
+  const [nonBookStockFilter, setNonBookStockFilter] = useState<'all' | 'in' | 'low' | 'out'>('all');
+  const [nonBookCategoryFilter, setNonBookCategoryFilter] = useState<string>('');
+  const [newBook, setNewBook] = useState<BookForm>({
+    name: '',
+    description: '',
+    price: 120000,
+    stockQuantity: 10,
+    taxIdNumber: 'MFRVN01',
+    publisherId: 1,
+    isbn: '',
+    publicationDate: '',
+    edition: '',
+    categories: 'General',
+    authors: '1',
   });
+  const [newNonBook, setNewNonBook] = useState<NonBookForm>({
+    name: '',
+    description: '',
+    price: 90000,
+    stockQuantity: 15,
+    taxIdNumber: '',
+    nonBookType: 'Accessory',
+    nonBookMaterial: '',
+    nonBookBrand: '',
+    categories: 'General',
+  });
+  const [editBook, setEditBook] = useState<
+    | (BookForm & {
+        productId: number;
+      })
+    | null
+  >(null);
+  const [editNonBook, setEditNonBook] = useState<
+    | (NonBookForm & {
+        productId: number;
+      })
+    | null
+  >(null);
 
-  const productsState = useAsyncData(() => (staffToken ? apiClient.getAdminProducts(staffToken) : Promise.resolve<AdminProduct[]>([])), [staffToken]);
-  const ordersState = useAsyncData(() => (staffToken ? apiClient.getAdminOrders(staffToken) : Promise.resolve<AdminOrderSummary[]>([])), [staffToken]);
-  const vouchersState = useAsyncData(() => (staffToken ? apiClient.getAdminVouchers(staffToken) : Promise.resolve<any[]>([])), [staffToken]);
-  const staffState = useAsyncData(() => (staffToken ? apiClient.getAdminStaff(staffToken) : Promise.resolve<any[]>([])), [staffToken]);
-  const customersState = useAsyncData(() => (staffToken ? apiClient.getAdminCustomers(staffToken) : Promise.resolve<any[]>([])), [staffToken]);
+  const bookProductsState = useAsyncData(() => apiClient.getAdminBooks(), []);
+  const nonBookProductsState = useAsyncData(() => apiClient.getAdminNonBooks(), []);
+  const ordersState = useAsyncData(() => apiClient.getAdminOrders(), []);
   const dashboardState = useAsyncData<AdminDashboardSummary | null>(
-    () => (staffToken ? apiClient.getAdminDashboardSummary(staffToken) : Promise.resolve<AdminDashboardSummary | null>(null)),
-    [staffToken],
-  );
-  const filteredProducts = useMemo(
-    () => (productsState.data ?? []).filter((item) => item.name.toLowerCase().includes(bookSearch.toLowerCase())),
-    [productsState.data, bookSearch],
+    () => apiClient.getAdminDashboardSummary(),
+    [],
   );
 
-  const filteredOrders = useMemo(() => {
-    if (!ordersState.data) return [];
-    if (orderStatusFilter === 'all') return ordersState.data;
-    return ordersState.data.filter((order) => order.orderStatus.toLowerCase() === orderStatusFilter);
-  }, [ordersState.data, orderStatusFilter]);
+  const bookProducts = useMemo(() => bookProductsState.data ?? [], [bookProductsState.data]);
+  const nonBookProducts = useMemo(() => nonBookProductsState.data ?? [], [nonBookProductsState.data]);
+
+  const filteredBooks = useMemo(
+    () =>
+      bookProducts.filter((item) => {
+        const matchesName = item.name.toLowerCase().includes(bookSearch.toLowerCase());
+        const matchesCategory =
+          !bookCategoryFilter ||
+          (item.categories ?? []).some((c) => c.toLowerCase().includes(bookCategoryFilter.toLowerCase()));
+        return matchesName && matchesCategory;
+      }),
+    [bookProducts, bookSearch, bookCategoryFilter],
+  );
+  const sortedBooks = useMemo(() => {
+    const next = [...filteredBooks];
+    if (bookStockFilter !== 'all') {
+      next.splice(
+        0,
+        next.length,
+        ...next.filter((item) => {
+          const s = (item.stockStatus ?? '').toLowerCase();
+          if (bookStockFilter === 'in') return s !== 'out_of_stock' && s !== 'low_stock';
+          if (bookStockFilter === 'low') return s === 'low_stock';
+          return s === 'out_of_stock';
+        }),
+      );
+    }
+    next.sort((a, b) => {
+      const dir = bookSortDir === 'asc' ? 1 : -1;
+      if (bookSort === 'name') return dir * a.name.localeCompare(b.name);
+      if (bookSort === 'price') return dir * (a.price - b.price);
+      if (bookSort === 'stock') return dir * (a.stockQuantity - b.stockQuantity);
+      return dir * ((a.sold ?? 0) - (b.sold ?? 0));
+    });
+    return next;
+  }, [filteredBooks, bookSort, bookSortDir, bookStockFilter]);
+  const filteredNonBooks = useMemo(
+    () =>
+      nonBookProducts.filter((item) => {
+        const matchesName = item.name.toLowerCase().includes(nonBookSearch.toLowerCase());
+        const matchesCategory =
+          !nonBookCategoryFilter ||
+          (item.categories ?? []).some((c) => c.toLowerCase().includes(nonBookCategoryFilter.toLowerCase()));
+        return matchesName && matchesCategory;
+      }),
+    [nonBookProducts, nonBookSearch, nonBookCategoryFilter],
+  );
+  const sortedNonBooks = useMemo(() => {
+    const next = [...filteredNonBooks];
+    if (nonBookStockFilter !== 'all') {
+      next.splice(
+        0,
+        next.length,
+        ...next.filter((item) => {
+          const s = (item.stockStatus ?? '').toLowerCase();
+          if (nonBookStockFilter === 'in') return s !== 'out_of_stock' && s !== 'low_stock';
+          if (nonBookStockFilter === 'low') return s === 'low_stock';
+          return s === 'out_of_stock';
+        }),
+      );
+    }
+    next.sort((a, b) => {
+      const dir = nonBookSortDir === 'asc' ? 1 : -1;
+      if (nonBookSort === 'name') return dir * a.name.localeCompare(b.name);
+      if (nonBookSort === 'price') return dir * (a.price - b.price);
+      if (nonBookSort === 'stock') return dir * (a.stockQuantity - b.stockQuantity);
+      return dir * ((a.sold ?? 0) - (b.sold ?? 0));
+    });
+    return next;
+  }, [filteredNonBooks, nonBookSort, nonBookSortDir, nonBookStockFilter]);
 
   const dashboardLoading = dashboardState.loading && !dashboardState.data;
   const kpis = dashboardState.data?.kpis ?? { revenue: 0, uniqueCustomers: 0, totalBooks: 0, totalOrders: 0 };
@@ -112,143 +264,147 @@ const AdminDashboardPage = () => {
   const show = (section: Section, node: ReactNode) => (activeSection === section ? node : null);
 
   const handleCreateBook = async () => {
-    if (!staffToken || !newBook.name.trim()) return;
-    await apiClient.createAdminProduct(
-      makeBookPayload({
-        name: newBook.name,
-        price: newBook.price,
-        stockQuantity: newBook.stockQuantity,
-        categories: newBook.categories
-          .split(',')
-          .map((c) => c.trim())
-          .filter(Boolean),
-        authors: newBook.authors
-          .split(',')
-          .map((a) => a.trim())
-          .filter(Boolean),
-      }),
-      staffToken,
-    );
-    setNewBook({ ...newBook, name: '' });
-    await productsState.refresh();
+    if (!staffProfile || !newBook.name.trim()) return;
+    try {
+      await apiClient.createAdminProduct(makeBookPayload(newBook));
+      setNewBook({ ...newBook, name: '' });
+      await bookProductsState.refresh();
+      showToast('Book created');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not create book (possibly duplicate name).';
+      showToast(message);
+    }
   };
 
   const handleUpdateBook = async (product: AdminProduct) => {
-    if (!staffToken) return;
-    const price = Number(prompt('Update price', String(product.price)));
-    if (Number.isNaN(price)) return;
-    const stock = Number(prompt('Update stock quantity', String(product.stockQuantity)));
-    if (Number.isNaN(stock)) return;
-    await apiClient.updateAdminProduct(
-      product.productId,
-      makeBookPayload({
-        name: product.name,
-        price,
-        stockQuantity: stock,
-        categories: product.categories,
-        authors: product.authors,
-      }),
-      staffToken,
-    );
-    await productsState.refresh();
+    if (!staffProfile) return;
+    setEditBook({
+      productId: product.productId,
+      name: product.name,
+      description: newBook.description,
+      price: product.price,
+      stockQuantity: product.stockQuantity,
+      taxIdNumber: product.manufacturer ?? newBook.taxIdNumber,
+      publisherId: newBook.publisherId,
+      isbn: newBook.isbn,
+      publicationDate: newBook.publicationDate,
+      edition: newBook.edition,
+      categories: (product.categories ?? []).join(', ') || newBook.categories,
+      authors: (product.authors ?? []).join(', ') || newBook.authors,
+    });
   };
 
   const handleDeleteBook = async (productId: number) => {
-    if (!staffToken) return;
+    if (!staffProfile) return;
     const confirmed = window.confirm('Delete this book?');
     if (!confirmed) return;
-    await apiClient.deleteAdminProduct(productId, staffToken);
-    await productsState.refresh();
+    await apiClient.deleteAdminProduct(productId);
+    await bookProductsState.refresh();
   };
 
-  const handleOrderStatus = async (orderId: number, status: string) => {
-    if (!staffToken) return;
-    await apiClient.updateAdminOrderStatus(orderId, status, staffToken);
-    await ordersState.refresh();
+  const handleCreateNonBook = async () => {
+    if (!staffProfile || !newNonBook.name.trim()) return;
+    try {
+      await apiClient.createAdminProduct(makeNonBookPayload(newNonBook));
+      setNewNonBook({ ...newNonBook, name: '' });
+      await nonBookProductsState.refresh();
+      showToast('Non-book created');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not create non-book (possibly duplicate name).';
+      showToast(message);
+    }
   };
 
-  const handleCancelOrder = async (orderId: number) => {
-    if (!staffToken) return;
-    const confirmed = window.confirm('Cancel this order?');
+  const handleUpdateNonBook = async (product: AdminProduct) => {
+    if (!staffProfile) return;
+    setEditNonBook({
+      productId: product.productId,
+      name: product.name,
+      description: newNonBook.description,
+      price: product.price,
+      stockQuantity: product.stockQuantity,
+      taxIdNumber: product.manufacturer ?? newNonBook.taxIdNumber,
+      nonBookBrand: product.nonBookBrand ?? '',
+      nonBookMaterial: product.nonBookMaterial ?? '',
+      nonBookType: product.nonBookType ?? '',
+      categories: (product.categories ?? []).join(', ') || newNonBook.categories,
+    });
+  };
+
+  const handleDeleteNonBook = async (productId: number) => {
+    if (!staffProfile) return;
+    const confirmed = window.confirm('Delete this non-book?');
     if (!confirmed) return;
-    await apiClient.updateAdminOrderStatus(orderId, 'cancelled', staffToken);
-    await ordersState.refresh();
+    await apiClient.deleteAdminProduct(productId);
+    await nonBookProductsState.refresh();
   };
 
-  const handleCreateVoucher = async () => {
-    if (!staffToken || !voucherForm.code.trim()) return;
-    await apiClient.createAdminVoucher(
-      {
-        code: voucherForm.code.trim(),
-        discountPercentage: voucherForm.discountPercentage,
-        dateIssued: voucherForm.dateIssued || undefined,
-        expirationDate: voucherForm.expirationDate || undefined,
-      },
-      staffToken,
-    );
-    setVoucherForm({ code: '', discountPercentage: 5, dateIssued: '', expirationDate: '' });
-    await vouchersState.refresh();
-    showToast('Voucher created');
+  const submitEditBook = async () => {
+    if (!editBook) return;
+    try {
+      await apiClient.updateAdminProduct(
+        editBook.productId,
+        makeBookPayload({
+          name: editBook.name,
+          description: editBook.description,
+          price: editBook.price,
+          stockQuantity: editBook.stockQuantity,
+          taxIdNumber: editBook.taxIdNumber,
+          publisherId: editBook.publisherId,
+          isbn: editBook.isbn,
+          publicationDate: editBook.publicationDate,
+          edition: editBook.edition,
+          categories: editBook.categories,
+          authors: editBook.authors,
+        }),
+      );
+      await bookProductsState.refresh();
+      showToast('Book updated');
+      setEditBook(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not update book';
+      showToast(message);
+    }
   };
 
-  const handleDeleteVoucher = async (voucherId: number) => {
-    if (!staffToken) return;
-    const confirmed = window.confirm('Delete this voucher?');
-    if (!confirmed) return;
-    await apiClient.deleteAdminVoucher(voucherId, staffToken);
-    await vouchersState.refresh();
+  const submitEditNonBook = async () => {
+    if (!editNonBook) return;
+    try {
+      await apiClient.updateAdminProduct(
+        editNonBook.productId,
+        makeNonBookPayload({
+          name: editNonBook.name,
+          description: editNonBook.description,
+          price: editNonBook.price,
+          stockQuantity: editNonBook.stockQuantity,
+          taxIdNumber: editNonBook.taxIdNumber,
+          nonBookBrand: editNonBook.nonBookBrand,
+          nonBookMaterial: editNonBook.nonBookMaterial,
+          nonBookType: editNonBook.nonBookType,
+          categories: editNonBook.categories,
+        }),
+      );
+      await nonBookProductsState.refresh();
+      showToast('Non-book updated');
+      setEditNonBook(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not update non-book';
+      showToast(message);
+    }
   };
 
-  const handleCreateStaff = async () => {
-    if (!staffToken || !staffForm.username || !staffForm.password || !staffForm.fullName || !staffForm.staffId) return;
-    await apiClient.createAdminStaff(
-      {
-        staff_id: staffForm.staffId,
-        full_name: staffForm.fullName,
-        username: staffForm.username,
-        password: staffForm.password,
-        role: staffForm.role,
-        email: staffForm.email || undefined,
-        salary: staffForm.salary,
-      },
-      staffToken,
-    );
-    setStaffForm({ staffId: '', username: '', password: '', fullName: '', role: 'Manager', email: '', salary: 0 });
-    await staffState.refresh();
-  };
-
-  const handleUpdateStaff = async (staffId: string, currentRole: string) => {
-    if (!staffToken) return;
-    const nextRole = prompt('Update role', currentRole);
-    if (!nextRole) return;
-    await apiClient.updateAdminStaff(staffId, { role: nextRole }, staffToken);
-    await staffState.refresh();
-    showToast('Staff role updated');
-  };
-
-  const handleDeleteStaff = async (staffId: string) => {
-    if (!staffToken) return;
-    const confirmed = window.confirm('Delete this staff account?');
-    if (!confirmed) return;
-    await apiClient.deleteAdminStaff(staffId, staffToken);
-    await staffState.refresh();
-    showToast('Staff deleted');
-  };
-
-  const handleDeleteCustomer = async (customerId: number) => {
-    if (!staffToken) return;
-    const confirmed = window.confirm('Delete this customer?');
-    if (!confirmed) return;
-    await apiClient.deleteAdminCustomer(customerId, staffToken);
-    await customersState.refresh();
-  };
-
-  if (!staffToken) {
+  if (!staffProfile) {
     return <Navigate to="/" replace />;
   }
 
   return (
-    <div style={{ padding: '24px 32px' }}>
+    <div
+      style={{
+        padding: '16px 12px',
+        maxWidth: '1600px',
+        margin: '0 auto',
+      }}
+    >
       {toastMessage && (
         <div
           style={{
@@ -272,8 +428,8 @@ const AdminDashboardPage = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '260px 1fr',
-          gap: 20,
+          gridTemplateColumns: '200px minmax(0, 1fr)',
+          gap: 12,
           alignItems: 'start',
         }}
       >
@@ -282,7 +438,7 @@ const AdminDashboardPage = () => {
             background: '#f8fafc',
             color: '#0f172a',
             borderRadius: 18,
-            padding: 20,
+            padding: 14,
             boxShadow: '0 12px 36px rgba(15,23,42,0.12)',
             position: 'sticky',
             top: 100,
@@ -299,11 +455,7 @@ const AdminDashboardPage = () => {
             {([
               ['overview', 'Dashboard Overview'],
               ['books', 'Books'],
-              ['orders', 'Orders'],
-              ['customers', 'Customers'],
-              ['staff', 'Staff & Roles'],
-              ['inventory', 'Inventory'],
-              ['vouchers', 'Vouchers'],
+              ['nonbooks', 'Non-Books'],
             ] as [Section, string][]).map(([key, label]) => (
               <button
                 key={key}
@@ -344,9 +496,6 @@ const AdminDashboardPage = () => {
               <div style={{ color: '#94a3b8', fontSize: 13 }}>Admin / {activeSection}</div>
               <h1 style={{ margin: 0 }}>Book Store Management</h1>
             </div>
-            <button className="btn btn-primary" onClick={() => navigate('/account')}>
-              Account
-            </button>
           </div>
 
           {show(
@@ -393,9 +542,7 @@ const AdminDashboardPage = () => {
                         <div style={{ marginTop: 6, color: '#475569' }}>{point.month}</div>
                       </div>
                     ))}
-                    {monthlyRevenue.length === 0 && (
-                      <div style={{ textAlign: 'center', color: '#94a3b8' }}>No revenue data yet.</div>
-                    )}
+                    {monthlyRevenue.length === 0 && <div style={{ textAlign: 'center', color: '#94a3b8' }}>No revenue data yet.</div>}
                   </div>
                 </div>
 
@@ -472,14 +619,49 @@ const AdminDashboardPage = () => {
               <div className="section-header">
                 <div>
                   <h2 style={{ margin: 0 }}>Books Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Search, add, edit, delete books (real DB).</p>
+                  <p style={{ margin: 0, color: '#64748b' }}>Search, add, edit, delete books.</p>
                 </div>
-                <input
-                  className="search-input"
-                  placeholder="Search books..."
-                  value={bookSearch}
-                  onChange={(event) => setBookSearch(event.target.value)}
-                />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    className="search-input"
+                    placeholder="Search books..."
+                    value={bookSearch}
+                    onChange={(event) => setBookSearch(event.target.value)}
+                  />
+                  <input
+                    className="search-input"
+                    placeholder="Filter category..."
+                    value={bookCategoryFilter}
+                    onChange={(event) => setBookCategoryFilter(event.target.value)}
+                    style={{ width: 170 }}
+                  />
+                  <select value={bookSort} onChange={(e) => setBookSort(e.target.value as any)} className="search-input" style={{ width: 160 }}>
+                    <option value="name">Sort: Name</option>
+                    <option value="price">Sort: Price</option>
+                    <option value="stock">Sort: Stock</option>
+                    <option value="sold">Sort: Sold</option>
+                  </select>
+                  <select
+                    value={bookSortDir}
+                    onChange={(e) => setBookSortDir(e.target.value as any)}
+                    className="search-input"
+                    style={{ width: 130 }}
+                  >
+                    <option value="asc">Asc</option>
+                    <option value="desc">Desc</option>
+                  </select>
+                  <select
+                    value={bookStockFilter}
+                    onChange={(e) => setBookStockFilter(e.target.value as any)}
+                    className="search-input"
+                    style={{ width: 160 }}
+                  >
+                    <option value="all">Stock: All</option>
+                    <option value="in">Stock: In</option>
+                    <option value="low">Stock: Low</option>
+                    <option value="out">Stock: Out</option>
+                  </select>
+                </div>
               </div>
 
               <div className="form-grid">
@@ -488,27 +670,43 @@ const AdminDashboardPage = () => {
                   <input value={newBook.name} onChange={(event) => setNewBook({ ...newBook, name: event.target.value })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
+                  Description
+                  <input value={newBook.description} onChange={(event) => setNewBook({ ...newBook, description: event.target.value })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
                   Price
-                  <input
-                    type="number"
-                    value={newBook.price}
-                    onChange={(event) => setNewBook({ ...newBook, price: Number(event.target.value) })}
-                  />
+                  <input type="number" value={newBook.price} onChange={(event) => setNewBook({ ...newBook, price: Number(event.target.value) })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
                   Stock
-                  <input
-                    type="number"
-                    value={newBook.stockQuantity}
-                    onChange={(event) => setNewBook({ ...newBook, stockQuantity: Number(event.target.value) })}
-                  />
+                  <input type="number" value={newBook.stockQuantity} onChange={(event) => setNewBook({ ...newBook, stockQuantity: Number(event.target.value) })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  Tax ID Number
+                  <input value={newBook.taxIdNumber} onChange={(event) => setNewBook({ ...newBook, taxIdNumber: event.target.value })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  Publisher ID
+                  <input type="number" value={newBook.publisherId} onChange={(event) => setNewBook({ ...newBook, publisherId: Number(event.target.value) })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  ISBN
+                  <input value={newBook.isbn} onChange={(event) => setNewBook({ ...newBook, isbn: event.target.value })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  Publication Date
+                  <input type="date" value={newBook.publicationDate} onChange={(event) => setNewBook({ ...newBook, publicationDate: event.target.value })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  Edition
+                  <input value={newBook.edition} onChange={(event) => setNewBook({ ...newBook, edition: event.target.value })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
                   Categories (comma separated)
                   <input value={newBook.categories} onChange={(event) => setNewBook({ ...newBook, categories: event.target.value })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Authors (comma separated)
+                  Author IDs (comma separated)
                   <input value={newBook.authors} onChange={(event) => setNewBook({ ...newBook, authors: event.target.value })} />
                 </label>
                 <div style={{ display: 'flex', alignItems: 'flex-end' }}>
@@ -518,8 +716,16 @@ const AdminDashboardPage = () => {
                 </div>
               </div>
 
-              <div style={{ maxHeight: 520, overflow: 'auto', border: '1px solid var(--border-color)', borderRadius: 14 }}>
-                <table className="table-card" style={{ margin: 0 }}>
+              <div
+                style={{
+                  maxHeight: 520,
+                  overflowY: 'auto',
+                  overflowX: 'hidden',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 14,
+                }}
+              >
+                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse' }}>
                   <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
                     <tr>
                       <th>Title</th>
@@ -527,21 +733,32 @@ const AdminDashboardPage = () => {
                       <th>Categories</th>
                       <th>Price</th>
                       <th>Stock</th>
+                      <th>Sold</th>
                       <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredProducts.map((product) => (
-                      <tr key={product.productId}>
+                    {sortedBooks.map((product) => (
+                      <tr key={product.productId} style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td>{product.name}</td>
-                        <td>{product.authors.join(', ') || 'N/A'}</td>
-                        <td>{product.categories.join(', ') || 'N/A'}</td>
+                        <td>{(product.authors ?? []).join(', ') || 'N/A'}</td>
+                        <td>{(product.categories ?? []).join(', ') || 'N/A'}</td>
                         <td>{formatCurrency(product.price)}</td>
                         <td>{product.stockQuantity}</td>
-                        <td style={{ display: 'flex', gap: 8 }}>
+                        <td>{product.sold ?? 0}</td>
+                        <td
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 10,
+                            borderLeft: '1px solid var(--border-color)',
+                            paddingLeft: 10,
+                          }}
+                        >
                           <button className="btn btn-ghost" onClick={() => handleUpdateBook(product)}>
                             Edit
                           </button>
+                          <span style={{ width: 1, height: 20, background: 'var(--border-color)' }} />
                           <button className="btn btn-ghost" onClick={() => handleDeleteBook(product.productId)}>
                             Delete
                           </button>
@@ -555,299 +772,153 @@ const AdminDashboardPage = () => {
           )}
 
           {show(
-            'orders',
-            <section className="panel" style={{ display: 'grid', gap: 12 }}>
+            'nonbooks',
+            <section className="panel" style={{ display: 'grid', gap: 16 }}>
               <div className="section-header">
                 <div>
-                  <h2 style={{ margin: 0 }}>Orders Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Update status directly in database.</p>
+                  <h2 style={{ margin: 0 }}>Non-Books</h2>
+                  <p style={{ margin: 0, color: '#64748b' }}>Manage accessories and merchandise.</p>
                 </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {(['all', 'pending', 'confirmed', 'shipping', 'completed', 'cancelled'] as StatusFilter[]).map((status) => (
-                    <button
-                      key={status}
-                      className="btn btn-secondary"
-                      style={{ background: orderStatusFilter === status ? '#0ea5e9' : '#eaf5ff', color: orderStatusFilter === status ? '#fff' : '#0ea5e9' }}
-                      onClick={() => setOrderStatusFilter(status)}
-                    >
-                      {status}
-                    </button>
-                  ))}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    className="search-input"
+                    placeholder="Search non-books..."
+                    value={nonBookSearch}
+                    onChange={(event) => setNonBookSearch(event.target.value)}
+                  />
+                  <input
+                    className="search-input"
+                    placeholder="Filter category..."
+                    value={nonBookCategoryFilter}
+                    onChange={(event) => setNonBookCategoryFilter(event.target.value)}
+                    style={{ width: 170 }}
+                  />
+                  <select
+                    value={nonBookSort}
+                    onChange={(e) => setNonBookSort(e.target.value as any)}
+                    className="search-input"
+                    style={{ width: 160 }}
+                  >
+                    <option value="name">Sort: Name</option>
+                    <option value="price">Sort: Price</option>
+                    <option value="stock">Sort: Stock</option>
+                    <option value="sold">Sort: Sold</option>
+                  </select>
+                  <select
+                    value={nonBookSortDir}
+                    onChange={(e) => setNonBookSortDir(e.target.value as any)}
+                    className="search-input"
+                    style={{ width: 130 }}
+                  >
+                    <option value="asc">Asc</option>
+                    <option value="desc">Desc</option>
+                  </select>
+                  <select
+                    value={nonBookStockFilter}
+                    onChange={(e) => setNonBookStockFilter(e.target.value as any)}
+                    className="search-input"
+                    style={{ width: 160 }}
+                  >
+                    <option value="all">Stock: All</option>
+                    <option value="in">Stock: In</option>
+                    <option value="low">Stock: Low</option>
+                    <option value="out">Stock: Out</option>
+                  </select>
                 </div>
               </div>
-              <div style={{ maxHeight: 540, overflow: 'auto' }}>
-                <table className="table-card">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Customer</th>
-                      <th>Status</th>
-                      <th>Payment</th>
-                      <th>Total</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredOrders.map((order) => (
-                      <tr key={order.orderId}>
-                        <td>#{order.orderId}</td>
-                        <td>{order.customerName}</td>
-                        <td style={{ color: statusColor(order.orderStatus), fontWeight: 600 }}>{order.orderStatus}</td>
-                        <td>{order.paymentStatus ?? 'Pending'}</td>
-                        <td>{formatCurrency(order.total)}</td>
-                        <td style={{ display: 'flex', gap: 8 }}>
-                          <select value={order.orderStatus} onChange={(event) => handleOrderStatus(order.orderId, event.target.value)}>
-                            {['pending', 'confirmed', 'shipping', 'completed', 'cancelled'].map((status) => (
-                              <option key={status} value={status}>
-                                {status}
-                              </option>
-                            ))}
-                          </select>
-                          <button className="btn btn-ghost" onClick={() => handleCancelOrder(order.orderId)}>
-                            Cancel
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>,
-          )}
 
-          {show(
-            'customers',
-            <section className="panel" style={{ display: 'grid', gap: 12 }}>
-              <div className="section-header">
-                <div>
-                  <h2 style={{ margin: 0 }}>Customers Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Data synced from database.</p>
-                </div>
-                <button className="btn btn-secondary" onClick={() => customersState.refresh()}>
-                  Refresh
-                </button>
-              </div>
-              <div style={{ maxHeight: 520, overflow: 'auto' }}>
-                <table className="table-card">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Total Orders</th>
-                      <th>Total Spent</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(customersState.data ?? []).map((customer) => (
-                      <tr key={customer.customer_id ?? customer.customerId}>
-                        <td>{customer.name ?? customer.username}</td>
-                        <td>{customer.email ?? 'N/A'}</td>
-                        <td>{customer.total_orders ?? customer.totalOrders ?? 0}</td>
-                        <td>{formatCurrency(Number(customer.total_spent ?? customer.totalSpent ?? 0))}</td>
-                        <td>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteCustomer(customer.customer_id ?? customer.customerId)}>
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>,
-          )}
-
-          {show(
-            'staff',
-            <section className="panel" style={{ display: 'grid', gap: 12 }}>
-              <div className="section-header">
-                <div>
-                  <h2 style={{ margin: 0 }}>Staff & Roles</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Manage staff accounts and roles.</p>
-                </div>
-              </div>
               <div className="form-grid">
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Staff ID
-                  <input value={staffForm.staffId} onChange={(event) => setStaffForm({ ...staffForm, staffId: event.target.value })} />
+                  Name
+                  <input value={newNonBook.name} onChange={(event) => setNewNonBook({ ...newNonBook, name: event.target.value })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Username
-                  <input value={staffForm.username} onChange={(event) => setStaffForm({ ...staffForm, username: event.target.value })} />
+                  Description
+                  <input value={newNonBook.description} onChange={(event) => setNewNonBook({ ...newNonBook, description: event.target.value })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Password
-                  <input value={staffForm.password} onChange={(event) => setStaffForm({ ...staffForm, password: event.target.value })} />
+                  Price
+                  <input type="number" value={newNonBook.price} onChange={(event) => setNewNonBook({ ...newNonBook, price: Number(event.target.value) })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Full Name
-                  <input value={staffForm.fullName} onChange={(event) => setStaffForm({ ...staffForm, fullName: event.target.value })} />
+                  Stock
+                  <input type="number" value={newNonBook.stockQuantity} onChange={(event) => setNewNonBook({ ...newNonBook, stockQuantity: Number(event.target.value) })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Role
-                  <input value={staffForm.role} onChange={(event) => setStaffForm({ ...staffForm, role: event.target.value })} />
+                  Tax ID Number
+                  <input value={newNonBook.taxIdNumber} onChange={(event) => setNewNonBook({ ...newNonBook, taxIdNumber: event.target.value })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Email
-                  <input value={staffForm.email} onChange={(event) => setStaffForm({ ...staffForm, email: event.target.value })} />
+                  Type
+                  <input value={newNonBook.nonBookType} onChange={(event) => setNewNonBook({ ...newNonBook, nonBookType: event.target.value })} />
                 </label>
                 <label style={{ display: 'grid', gap: 6 }}>
-                  Salary
-                  <input
-                    type="number"
-                    value={staffForm.salary}
-                    onChange={(event) => setStaffForm({ ...staffForm, salary: Number(event.target.value) })}
-                  />
+                  Material
+                  <input value={newNonBook.nonBookMaterial} onChange={(event) => setNewNonBook({ ...newNonBook, nonBookMaterial: event.target.value })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  Brand
+                  <input value={newNonBook.nonBookBrand} onChange={(event) => setNewNonBook({ ...newNonBook, nonBookBrand: event.target.value })} />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  Categories (comma separated)
+                  <input value={newNonBook.categories} onChange={(event) => setNewNonBook({ ...newNonBook, categories: event.target.value })} />
                 </label>
                 <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                  <button className="btn btn-primary" onClick={handleCreateStaff}>
-                    Add Staff
+                  <button className="btn btn-primary" onClick={handleCreateNonBook}>
+                    Add Non-Book
                   </button>
                 </div>
               </div>
 
-              <div style={{ maxHeight: 520, overflow: 'auto' }}>
-                <table className="table-card">
-                  <thead>
+              <div
+                style={{
+                  maxHeight: 520,
+                  overflowY: 'auto',
+                  overflowX: 'hidden',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 14,
+                }}
+              >
+                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse' }}>
+                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
                     <tr>
                       <th>Name</th>
-                      <th>Role</th>
-                      <th>Email</th>
+                      <th>Type</th>
+                      <th>Brand</th>
+                      <th>Material</th>
+                      <th>Categories</th>
+                      <th>Price</th>
+                      <th>Stock</th>
+                      <th>Sold</th>
                       <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {(staffState.data ?? []).map((staff) => (
-                      <tr key={staff.staff_id ?? staff.staffId}>
-                        <td>{staff.full_name ?? staff.name ?? staff.username}</td>
-                        <td>{staff.role ?? staff.staff_role ?? 'staff'}</td>
-                        <td>{staff.email ?? 'N/A'}</td>
-                        <td style={{ display: 'flex', gap: 8 }}>
-                          <button className="btn btn-ghost" onClick={() => handleUpdateStaff(staff.staff_id ?? staff.staffId, staff.role ?? staff.staff_role ?? 'staff')}>
+                    {sortedNonBooks.map((product) => (
+                      <tr key={product.productId} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                        <td>{product.name}</td>
+                        <td>{product.nonBookType ?? 'N/A'}</td>
+                        <td>{product.nonBookBrand ?? 'N/A'}</td>
+                        <td>{product.nonBookMaterial ?? 'N/A'}</td>
+                        <td>{(product.categories ?? []).join(', ') || 'N/A'}</td>
+                        <td>{formatCurrency(product.price)}</td>
+                        <td>{product.stockQuantity}</td>
+                        <td>{product.sold ?? 0}</td>
+                        <td
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 10,
+                            borderLeft: '1px solid var(--border-color)',
+                            paddingLeft: 10,
+                          }}
+                        >
+                          <button className="btn btn-ghost" onClick={() => handleUpdateNonBook(product)}>
                             Edit
                           </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteStaff(staff.staff_id ?? staff.staffId)}>
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>,
-          )}
-
-          {show(
-            'inventory',
-            <section className="panel" style={{ display: 'grid', gap: 12 }}>
-              <div className="section-header">
-                <div>
-                  <h2 style={{ margin: 0 }}>Inventory</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Stock tracking at a glance.</p>
-                </div>
-                <button className="btn btn-secondary" onClick={() => productsState.refresh()}>
-                  Refresh
-                </button>
-              </div>
-              <div style={{ display: 'flex', gap: 12, color: '#475569', fontSize: 14, alignItems: 'center' }}>
-                <span style={{ color: '#16a34a', fontWeight: 700 }}>
-                  {(dashboardState.data?.inventory?.green ?? (productsState.data ?? []).filter((p) => p.stockQuantity >= 10).length)} Green (&ge;10)
-                </span>
-                <span style={{ color: '#f59e0b', fontWeight: 700 }}>
-                  {(dashboardState.data?.inventory?.yellow ?? (productsState.data ?? []).filter((p) => p.stockQuantity > 0 && p.stockQuantity < 10).length)} Yellow (&lt;10)
-                </span>
-                <span style={{ color: '#dc2626', fontWeight: 700 }}>
-                  {(dashboardState.data?.inventory?.red ?? (productsState.data ?? []).filter((p) => p.stockQuantity === 0).length)} Red (0)
-                </span>
-              </div>
-              <div style={{ maxHeight: 520, overflow: 'auto' }}>
-                <table className="table-card">
-                  <thead>
-                    <tr>
-                      <th>Book</th>
-                      <th>Stock</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(productsState.data ?? []).map((product) => {
-                      const statusKey = (product.stockStatus ?? '').toLowerCase();
-                      let status = 'OK';
-                      if (statusKey === 'out_of_stock') status = 'Out of Stock';
-                      else if (statusKey === 'low_stock') status = 'Low Stock';
-                      const color = status === 'OK' ? '#16a34a' : status === 'Low Stock' ? '#f59e0b' : '#dc2626';
-                      return (
-                        <tr key={product.productId}>
-                          <td>{product.name}</td>
-                          <td>{product.stockQuantity}</td>
-                          <td style={{ color, fontWeight: 600 }}>{status}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>,
-          )}
-
-          {show(
-            'vouchers',
-            <section className="panel" style={{ display: 'grid', gap: 12 }}>
-              <div className="section-header">
-                <div>
-                  <h2 style={{ margin: 0 }}>Voucher / Promotions</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Create and manage voucher codes.</p>
-                </div>
-              </div>
-              <div className="form-grid">
-                <label style={{ display: 'grid', gap: 6 }}>
-                  Voucher Code
-                  <input value={voucherForm.code} onChange={(event) => setVoucherForm({ ...voucherForm, code: event.target.value })} />
-                </label>
-                <label style={{ display: 'grid', gap: 6 }}>
-                  Discount %
-                  <input
-                    type="number"
-                    value={voucherForm.discountPercentage}
-                    onChange={(event) => setVoucherForm({ ...voucherForm, discountPercentage: Number(event.target.value) })}
-                  />
-                </label>
-                <label style={{ display: 'grid', gap: 6 }}>
-                  Issued Date
-                  <input type="date" value={voucherForm.dateIssued} onChange={(event) => setVoucherForm({ ...voucherForm, dateIssued: event.target.value })} />
-                </label>
-                <label style={{ display: 'grid', gap: 6 }}>
-                  Expiration Date
-                  <input type="date" value={voucherForm.expirationDate} onChange={(event) => setVoucherForm({ ...voucherForm, expirationDate: event.target.value })} />
-                </label>
-                <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                  <button className="btn btn-primary" onClick={handleCreateVoucher}>
-                    Create Voucher
-                  </button>
-                </div>
-              </div>
-              <div style={{ maxHeight: 520, overflow: 'auto' }}>
-                <table className="table-card">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Discount</th>
-                      <th>Issued</th>
-                      <th>Expires</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(vouchersState.data ?? []).map((voucher) => (
-                      <tr key={voucher.voucher_id ?? voucher.voucherId}>
-                        <td>{voucher.code ?? `VOUCHER-${voucher.voucher_id ?? voucher.voucherId}`}</td>
-                        <td>{voucher.discount_percentage ?? voucher.discountPercentage}%</td>
-                        <td>{voucher.date_issued ?? voucher.dateIssued ?? 'N/A'}</td>
-                        <td>{voucher.expiration_date ?? voucher.expirationDate ?? 'N/A'}</td>
-                        <td>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteVoucher(voucher.voucher_id ?? voucher.voucherId)}>
+                          <span style={{ width: 1, height: 20, background: 'var(--border-color)' }} />
+                          <button className="btn btn-ghost" onClick={() => handleDeleteNonBook(product.productId)}>
                             Delete
                           </button>
                         </td>
@@ -860,6 +931,207 @@ const AdminDashboardPage = () => {
           )}
         </div>
       </div>
+
+      {editBook && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15,23,42,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 2000,
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              background: '#fff',
+              borderRadius: 16,
+              width: '100%',
+              maxWidth: 620,
+              padding: 20,
+              boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
+              display: 'grid',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0 }}>Edit Book</h3>
+              <button className="btn btn-ghost" onClick={() => setEditBook(null)} aria-label="Close edit book">
+                ×
+              </button>
+            </div>
+            <div className="form-grid">
+              <label style={{ display: 'grid', gap: 6 }}>
+                Title
+                <input value={editBook.name} onChange={(e) => setEditBook({ ...editBook, name: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Price
+                <input
+                  type="number"
+                  value={editBook.price}
+                  onChange={(e) => setEditBook({ ...editBook, price: Number(e.target.value) })}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Stock
+                <input
+                  type="number"
+                  value={editBook.stockQuantity}
+                  onChange={(e) => setEditBook({ ...editBook, stockQuantity: Number(e.target.value) })}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Publisher ID
+                <input
+                  type="number"
+                  value={editBook.publisherId}
+                  onChange={(e) => setEditBook({ ...editBook, publisherId: Number(e.target.value) })}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Tax ID Number
+                <input value={editBook.taxIdNumber} onChange={(e) => setEditBook({ ...editBook, taxIdNumber: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                ISBN
+                <input value={editBook.isbn} onChange={(e) => setEditBook({ ...editBook, isbn: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Publication Date
+                <input
+                  type="date"
+                  value={editBook.publicationDate}
+                  onChange={(e) => setEditBook({ ...editBook, publicationDate: e.target.value })}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Edition
+                <input value={editBook.edition} onChange={(e) => setEditBook({ ...editBook, edition: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Categories
+                <input
+                  value={editBook.categories}
+                  onChange={(e) => setEditBook({ ...editBook, categories: e.target.value })}
+                  placeholder="Comma separated"
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Author IDs
+                <input
+                  value={editBook.authors}
+                  onChange={(e) => setEditBook({ ...editBook, authors: e.target.value })}
+                  placeholder="Comma separated"
+                />
+              </label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button className="btn btn-secondary" onClick={() => setEditBook(null)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" onClick={submitEditBook}>
+                Save changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editNonBook && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15,23,42,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 2000,
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              background: '#fff',
+              borderRadius: 16,
+              width: '100%',
+              maxWidth: 620,
+              padding: 20,
+              boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
+              display: 'grid',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0 }}>Edit Non-Book</h3>
+              <button className="btn btn-ghost" onClick={() => setEditNonBook(null)} aria-label="Close edit non-book">
+                ×
+              </button>
+            </div>
+            <div className="form-grid">
+              <label style={{ display: 'grid', gap: 6 }}>
+                Name
+                <input value={editNonBook.name} onChange={(e) => setEditNonBook({ ...editNonBook, name: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Price
+                <input
+                  type="number"
+                  value={editNonBook.price}
+                  onChange={(e) => setEditNonBook({ ...editNonBook, price: Number(e.target.value) })}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Stock
+                <input
+                  type="number"
+                  value={editNonBook.stockQuantity}
+                  onChange={(e) => setEditNonBook({ ...editNonBook, stockQuantity: Number(e.target.value) })}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Tax ID Number
+                <input value={editNonBook.taxIdNumber} onChange={(e) => setEditNonBook({ ...editNonBook, taxIdNumber: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Type
+                <input value={editNonBook.nonBookType} onChange={(e) => setEditNonBook({ ...editNonBook, nonBookType: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Material
+                <input
+                  value={editNonBook.nonBookMaterial}
+                  onChange={(e) => setEditNonBook({ ...editNonBook, nonBookMaterial: e.target.value })}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Brand
+                <input value={editNonBook.nonBookBrand} onChange={(e) => setEditNonBook({ ...editNonBook, nonBookBrand: e.target.value })} />
+              </label>
+              <label style={{ display: 'grid', gap: 6 }}>
+                Categories
+                <input
+                  value={editNonBook.categories}
+                  onChange={(e) => setEditNonBook({ ...editNonBook, categories: e.target.value })}
+                  placeholder="Comma separated"
+                />
+              </label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button className="btn btn-secondary" onClick={() => setEditNonBook(null)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" onClick={submitEditNonBook}>
+                Save changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

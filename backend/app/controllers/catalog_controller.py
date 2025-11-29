@@ -3,9 +3,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .deps import get_current_customer, get_db
-from ..models.context import CustomerContext
-from ..views.catalog import BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, ReviewCreate, ReviewOut
+from .deps import get_db
+from ..views.catalog import BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, ReviewOut
 from ..services import catalog_service
 
 router = APIRouter(tags=["catalog"])
@@ -80,16 +79,6 @@ def non_book_detail(product_id: int, db: Session = Depends(get_db)):
 @router.get("/books/{product_id}/reviews", response_model=list[ReviewOut])
 def book_reviews(product_id: int, db: Session = Depends(get_db)):
     return catalog_service.list_reviews(db, product_id)
-
-
-@router.post("/books/{product_id}/reviews", response_model=ReviewOut)
-def add_review(
-    product_id: int,
-    payload: ReviewCreate,
-    db: Session = Depends(get_db),
-    customer: CustomerContext = Depends(get_current_customer),
-):
-    return catalog_service.save_review(db, customer.customer_id, product_id, payload)
 
 
 @router.get("/books/{product_id}/related", response_model=list[BookSummary])

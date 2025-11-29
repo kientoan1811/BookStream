@@ -21,17 +21,28 @@ SELECT
     p.name,
     p.price,
     p.stock_quantity,
+    CASE
+      WHEN b.product_id IS NOT NULL THEN 'book'
+      WHEN nb.product_id IS NOT NULL THEN 'non_book'
+      ELSE 'product'
+    END AS product_type,
     pub.name AS publisher,
     m.company_name AS manufacturer,
+    nb.item_type AS non_book_type,
+    nb.material AS non_book_material,
+    nb.brand AS non_book_brand,
     GROUP_CONCAT(DISTINCT pc.category) AS category_names,
-    GROUP_CONCAT(DISTINCT a.full_name) AS author_names
+    GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
+    COALESCE(SUM(op.quantity), 0) AS sold_quantity
 FROM product p
 LEFT JOIN book b ON b.product_id = p.product_id
 LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
 LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
+LEFT JOIN non_book nb ON nb.product_id = p.product_id
 LEFT JOIN product_category pc ON pc.product_id = p.product_id
 LEFT JOIN book_author ba ON ba.book_id = p.product_id
 LEFT JOIN authors a ON a.author_id = ba.author_id
+LEFT JOIN order_product op ON op.product_id = p.product_id
 """
 
 _ADMIN_PRODUCT_GROUP = """
@@ -40,8 +51,12 @@ GROUP BY
     p.name,
     p.price,
     p.stock_quantity,
+    product_type,
     pub.name,
-    m.company_name
+    m.company_name,
+    nb.item_type,
+    nb.material,
+    nb.brand
 """
 
 
@@ -49,6 +64,8 @@ def _build_admin_product(row: Mapping[str, object]) -> AdminProduct:
     categories = str(row["category_names"]).split(",") if row["category_names"] else []
     authors = str(row["author_names"]).split(",") if row["author_names"] else []
     quantity = row["stock_quantity"]
+    product_type = row.get("product_type")
+    sold = row.get("sold_quantity") or 0
     status_label = "ok"
     try:
         qty_value = int(quantity)
@@ -63,11 +80,16 @@ def _build_admin_product(row: Mapping[str, object]) -> AdminProduct:
         name=row["name"],
         price=float(row["price"]),
         stock_quantity=row["stock_quantity"],
+        product_type=product_type,
         publisher=row["publisher"],
         manufacturer=row["manufacturer"],
+        non_book_type=row.get("non_book_type"),
+        non_book_brand=row.get("non_book_brand"),
+        non_book_material=row.get("non_book_material"),
         categories=categories if categories != ["None"] else [],
         authors=authors if authors != ["None"] else [],
         stock_status=status_label,
+        sold=int(sold),
     )
 
 
@@ -87,6 +109,16 @@ def _fetch_admin_product(db: Session, product_id: int) -> AdminProduct:
 
 def list_products(db: Session) -> List[AdminProduct]:
     rows = fetch_all(db, f"{_ADMIN_PRODUCT_SELECT} {_ADMIN_PRODUCT_GROUP}")
+    return [_build_admin_product(row) for row in rows]
+
+
+def list_books(db: Session) -> List[AdminProduct]:
+    rows = fetch_all(db, f"{_ADMIN_PRODUCT_SELECT} WHERE b.product_id IS NOT NULL {_ADMIN_PRODUCT_GROUP}")
+    return [_build_admin_product(row) for row in rows]
+
+
+def list_non_books(db: Session) -> List[AdminProduct]:
+    rows = fetch_all(db, f"{_ADMIN_PRODUCT_SELECT} WHERE nb.product_id IS NOT NULL {_ADMIN_PRODUCT_GROUP}")
     return [_build_admin_product(row) for row in rows]
 
 

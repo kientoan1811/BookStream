@@ -1,21 +1,11 @@
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from ..db.sql_utils import execute, fetch_all, fetch_one
-from ..views.catalog import (
-    BookDetail,
-    BookListResponse,
-    BookSummary,
-    CatalogFilters,
-    CategorySummary,
-    ReviewCreate,
-    ReviewOut,
-)
+from ..views.catalog import BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, ReviewOut
 
 _BOOK_BASE_SELECT = """
 SELECT
@@ -368,97 +358,6 @@ def list_reviews(db: Session, product_id: int) -> List[ReviewOut]:
         )
         for row in rows
     ]
-
-
-def save_review(db: Session, customer_id: int, product_id: int, payload: ReviewCreate) -> ReviewOut:
-    order = fetch_one(
-        db,
-        """
-        SELECT co.order_id
-        FROM customer_order co
-        JOIN order_product op ON op.order_id = co.order_id AND op.product_id = :product_id
-        WHERE co.customer_id = :customer_id
-        ORDER BY co.order_date DESC
-        LIMIT 1
-        """,
-        {"customer_id": customer_id, "product_id": product_id},
-    )
-    if not order:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Purchase required before reviewing")
-    existing = fetch_one(
-        db,
-        """
-        SELECT review_id, review_date
-        FROM review
-        WHERE product_id = :product_id AND customer_id = :customer_id
-        """,
-        {"product_id": product_id, "customer_id": customer_id},
-    )
-    today = datetime.utcnow().date()
-    if existing:
-        execute(
-            db,
-            """
-            UPDATE review
-            SET rating = :rating,
-                content = :content,
-                review_date = COALESCE(review_date, :today)
-            WHERE review_id = :review_id
-            """,
-            {
-                "rating": payload.rating,
-                "content": payload.content,
-                "today": today,
-                "review_id": existing["review_id"],
-            },
-        )
-        review_id = existing["review_id"]
-    else:
-        result = execute(
-            db,
-            """
-            INSERT INTO review (customer_id, order_id, product_id, rating, content, review_date)
-            VALUES (:customer_id, :order_id, :product_id, :rating, :content, :review_date)
-            """,
-            {
-                "customer_id": customer_id,
-                "order_id": order["order_id"],
-                "product_id": product_id,
-                "rating": payload.rating,
-                "content": payload.content,
-                "review_date": today,
-            },
-        )
-        review_id = int(result.lastrowid)
-    db.commit()
-    review_row = fetch_one(
-        db,
-        """
-        SELECT review_id, rating, review_date, content
-        FROM review
-        WHERE review_id = :review_id
-        """,
-        {"review_id": review_id},
-    )
-    customer = fetch_one(
-        db,
-        "SELECT username FROM customer WHERE customer_id = :customer_id",
-        {"customer_id": customer_id},
-    )
-    product = fetch_one(
-        db,
-        "SELECT name FROM product WHERE product_id = :product_id",
-        {"product_id": product_id},
-    )
-    return ReviewOut(
-        review_id=review_id,
-        rating=review_row["rating"] if review_row else payload.rating,
-        review_date=review_row["review_date"] if review_row else today,
-        content=review_row["content"] if review_row else payload.content,
-        customer_name=customer["username"] if customer else "Customer",
-        product_name=product["name"] if product else None,
-        product_id=product_id,
-    )
 
 
 def get_related_books(db: Session, product_id: int) -> List[BookSummary]:

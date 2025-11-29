@@ -3,12 +3,10 @@ import BookCard from '../components/cards/BookCard';
 import { apiClient } from '../services/ApiClient';
 import { useAsyncData } from '../hooks/useAsyncData';
 import type { NonBookSummary } from '../types';
-import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/format';
 
 const HomePage = () => {
   const { data, loading, error } = useAsyncData(() => apiClient.getHome(), []);
-  const { addToCart } = useCart();
 
   if (loading || !data) {
     return <p>Loading homepage...</p>;
@@ -120,13 +118,9 @@ const HomePage = () => {
                 </Link>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                   <strong>{formatCurrency(item.price)}</strong>
-                  <button
-                    className="btn btn-secondary"
-                    disabled={item.stockQuantity === 0}
-                    onClick={() => addToCart(item.productId)}
-                  >
-                    Add to Cart
-                  </button>
+                  <Link className="btn btn-secondary" to={`/non-books/${item.productId}`}>
+                    View Details
+                  </Link>
                 </div>
               </div>
             );

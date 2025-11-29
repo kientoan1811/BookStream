@@ -13,11 +13,16 @@ class AdminProduct(ORMModel):
     name: str
     price: float
     stock_quantity: int
+    product_type: Optional[str] = None
     publisher: Optional[str]
     manufacturer: Optional[str]
+    non_book_type: Optional[str] = None
+    non_book_brand: Optional[str] = None
+    non_book_material: Optional[str] = None
     categories: List[str]
     authors: List[str]
     stock_status: Optional[str] = None
+    sold: Optional[int] = None
 
 
 class AdminOrderItem(ORMModel):
