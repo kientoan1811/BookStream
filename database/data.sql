@@ -4,12 +4,11 @@ INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, sa
 VALUES ('SMN0001', 'Nguyễn Minh Tâm', 'sManager', 'smanager@example.com', 'sManager@123', 'Admin', 0);
 
 INSERT INTO manufacturer (tax_id_number, company_name, address, website, phone_no) VALUES
-                                                                                       ('MFRVN01', 'Nhà sản xuất MFRVN01', '123 Đường Nguyễn Huệ, Quận 1, Hồ Chí Minh', 'https://saigonprint.vn', '+84-28-3821-0001'),
-                                                                                       ('MFRVN02', 'Nhà sản xuất MFRVN02', '45 Nguyễn Văn Trỗi, Phú Nhuận, Hồ Chí Minh', 'https://vietquangmedia.vn', '+84-28-3999-1122'),
-                                                                                       ('MFRVN03', 'Nhà sản xuất MFRVN03', '89 Trần Hưng Đạo, Quận 5, Hồ Chí Minh', 'https://sakurastationery.vn', '+84-28-3855-7788'),
-                                                                                       ('MFRVN04', 'Nhà sản xuất MFRVN04', '12 Nguyễn Thị Minh Khai, Quận 3, Hồ Chí Minh', 'https://saigonkraft.vn', '+84-28-3832-6677'),
-                                                                                       ('MFRVN05', 'Nhà sản xuất MFRVN05', '5 Lê Lợi, Quận 1, Hồ Chí Minh', 'https://moclamaudio.vn', '+84-28-7300-8899');
-
+                                                                                       ('SGPR', 'Saigon Print', '123 Đường Nguyễn Huệ, Quận 1, Hồ Chí Minh', 'https://saigonprint.vn', '+84-28-3821-0001'),
+                                                                                       ('VQMD', 'Việt Quang Media', '45 Nguyễn Văn Trỗi, Phú Nhuận, Hồ Chí Minh', 'https://vietquangmedia.vn', '+84-28-3999-1122'),
+                                                                                       ('SKST', 'Sakura Stationery', '89 Trần Hưng Đạo, Quận 5, Hồ Chí Minh', 'https://sakurastationery.vn', '+84-28-3855-7788'),
+                                                                                       ('SGKF', 'Saigon Kraft', '12 Nguyễn Thị Minh Khai, Quận 3, Hồ Chí Minh', 'https://saigonkraft.vn', '+84-28-3832-6677'),
+                                                                                       ('MCLA', 'Mộc Lâm Audio', '5 Lê Lợi, Quận 1, Hồ Chí Minh', 'https://moclamaudio.vn', '+84-28-7300-8899');
 INSERT INTO publisher (name, website, address, specialization) VALUES
                                                                    ('NXB Trẻ', 'https://nxbtre.com.vn', '161B Lý Chính Thắng, Quận 3, Hồ Chí Minh', 'Sách thiếu nhi và văn học'),
                                                                    ('NXB Kim Đồng', 'https://nxbkimdong.com.vn', '55 Quang Trung, Quận Hoàn Kiếm, Hà Nội', 'Truyện tranh và thiếu nhi'),

@@ -967,7 +967,7 @@ def query_publishers(db: Session, params: PublisherQueryParams) -> List[dict]:
     sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
     
     sql = f"""
-        SELECT publisher_id, name, specialization
+        SELECT publisher_id, name, address, website, specialization
         FROM publisher
         WHERE {where_clause}
         ORDER BY {order_clause} {sort_dir}
@@ -977,6 +977,8 @@ def query_publishers(db: Session, params: PublisherQueryParams) -> List[dict]:
     return [{
         "publisherId": r["publisher_id"],
         "name": r["name"],
+        "address": r.get("address"),
+        "website": r.get("website"),
         "specialization": r.get("specialization")
     } for r in rows]
 
@@ -999,7 +1001,7 @@ def query_manufacturers(db: Session, params: ManufacturerQueryParams) -> List[di
     sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
     
     sql = f"""
-        SELECT tax_id_number, company_name
+        SELECT tax_id_number, company_name, address, website, phone_no
         FROM manufacturer
         WHERE {where_clause}
         ORDER BY {order_clause} {sort_dir}
@@ -1008,7 +1010,10 @@ def query_manufacturers(db: Session, params: ManufacturerQueryParams) -> List[di
     rows = fetch_all(db, sql, query_params)
     return [{
         "taxIdNumber": r["tax_id_number"],
-        "companyName": r["company_name"]
+        "companyName": r["company_name"],
+        "address": r.get("address"),
+        "website": r.get("website"),
+        "phoneNo": r.get("phone_no")
     } for r in rows]
 
 
