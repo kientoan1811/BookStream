@@ -57,21 +57,10 @@ def get_dashboard_overview(db: Session) -> AdminDashboardOverview:
     ]
 
     # Top sellers
+    amount = 5 # Top N
     top_rows = fetch_all(
         db,
-        """
-        SELECT
-            p.product_id,
-            p.name,
-            COALESCE(SUM(op.quantity), 0) AS quantity
-        FROM order_product op
-        JOIN product p ON p.product_id = op.product_id
-        JOIN customer_order co ON co.order_id = op.order_id
-        WHERE co.order_status = 'Completed'
-        GROUP BY p.product_id
-        ORDER BY quantity DESC
-        LIMIT 5
-        """,
+        f"CALL sp_get_top_n_best_selling_products({amount})"
     )
     top_sellers = [
         TopSeller(
