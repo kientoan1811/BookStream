@@ -94,11 +94,11 @@ CREATE TABLE product (
                          description TEXT,
                          price DECIMAL(12,2) NOT NULL CHECK (price >= 0),
                          stock_quantity INT NOT NULL CHECK (stock_quantity >= 0),
-                         tax_id_number VARCHAR(20),
+                         tax_id_number VARCHAR(20) NOT NULL,
                          CONSTRAINT fk_product_manufacturer FOREIGN KEY (tax_id_number)
                              REFERENCES manufacturer (tax_id_number)
                              ON UPDATE CASCADE
-                             ON DELETE SET NULL
+                             ON DELETE CASCADE
 );
 
 CREATE TABLE product_category (
@@ -112,7 +112,7 @@ CREATE TABLE product_category (
 
 CREATE TABLE book (
                       product_id BIGINT PRIMARY KEY,
-                      isbn VARCHAR(20) UNIQUE,
+                      isbn VARCHAR(20) UNIQUE NOT NULL,
                       publication_date DATE NOT NULL,
                       edition VARCHAR(50),
                       publisher_id INT NOT NULL,
@@ -160,10 +160,10 @@ CREATE TABLE authors (
 );
 
 CREATE TABLE book_author (
-                             book_id BIGINT NOT NULL,
+                             product_id BIGINT NOT NULL,
                              author_id INT NOT NULL,
-                             PRIMARY KEY (book_id, author_id),
-                             CONSTRAINT fk_book_author_book FOREIGN KEY (book_id)
+                             PRIMARY KEY (product_id, author_id),
+                             CONSTRAINT fk_book_author_book FOREIGN KEY (product_id)
                                  REFERENCES book (product_id)
                                  ON DELETE CASCADE,
                              CONSTRAINT fk_book_author_author FOREIGN KEY (author_id)
@@ -175,7 +175,7 @@ CREATE TABLE customer_order (
                                 order_id BIGINT AUTO_INCREMENT PRIMARY KEY,
                                 customer_id BIGINT NOT NULL,
                                 staff_id CHAR(7) NOT NULL,
-                                voucher_id INT NULL,
+                                voucher_id INT,
                                 order_status ENUM('Pending','Processing','Completed','Cancelled') NOT NULL DEFAULT 'Pending',
                                 order_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                 CONSTRAINT fk_order_customer FOREIGN KEY (customer_id)
@@ -236,7 +236,7 @@ CREATE TABLE online_payment (
 
 CREATE TABLE in_person_payment (
                                    payment_id BIGINT PRIMARY KEY,
-                                   invoice_id VARCHAR(50) UNIQUE,
+                                   invoice_id VARCHAR(50) UNIQUE NOT NULL,
                                    physical_address VARCHAR(255),
                                    CONSTRAINT fk_in_person_payment FOREIGN KEY (payment_id)
                                        REFERENCES payment (payment_id)
@@ -244,13 +244,14 @@ CREATE TABLE in_person_payment (
 );
 
 CREATE TABLE review (
-                        review_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                        review_id BIGINT AUTO_INCREMENT NOT NULL UNIQUE,
                         customer_id BIGINT NOT NULL,
                         order_id BIGINT NOT NULL,
                         product_id BIGINT NOT NULL,
                         rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
                         content TEXT,
                         review_date DATE NOT NULL DEFAULT (CURRENT_DATE),
+                        PRIMARY KEY (review_id, customer_id, product_id),
                         CONSTRAINT fk_review_customer FOREIGN KEY (customer_id)
                             REFERENCES customer (customer_id)
                             ON DELETE CASCADE,
@@ -259,11 +260,9 @@ CREATE TABLE review (
                             ON DELETE CASCADE,
                         CONSTRAINT fk_review_order FOREIGN KEY (order_id)
                             REFERENCES customer_order (order_id)
-                            ON DELETE CASCADE,
-                        CONSTRAINT uq_review_customer_product UNIQUE (customer_id, product_id)
+                            ON DELETE CASCADE
 );
 
-# Indexing for performance optimization
 CREATE INDEX idx_product_name ON product (name);
 CREATE INDEX idx_product_price ON product (price);
 CREATE INDEX idx_order_customer ON customer_order (customer_id, order_status);

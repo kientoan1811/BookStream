@@ -62,7 +62,7 @@ INSERT INTO authors (author_id, full_name, biography, genre) VALUES
                                                                  (4, 'Nguyễn Văn D', 'Đầu bếp và blogger ẩm thực ở Cần Thơ', 'Ẩm thực'),
                                                                  (5, 'Nguyễn Văn E', 'Nhà sử học tại Huế', 'Lịch sử');
 
-INSERT INTO book_author (book_id, author_id) VALUES
+INSERT INTO book_author (product_id, author_id) VALUES
                                                  (1, 1),
                                                  (3, 1),
                                                  (2, 2),
@@ -306,7 +306,7 @@ INSERT INTO authors (author_id, full_name, biography, genre) VALUES
                                                                  (30, 'Đỗ Hoài Lam',         'Họa sĩ tranh ký ức Đà Lạt', 'Artbook');
 
 
-INSERT INTO book_author (book_id, author_id) VALUES
+INSERT INTO book_author (product_id, author_id) VALUES
                                                  (12, 6),
                                                  (13, 7),
                                                  (14, 8),
