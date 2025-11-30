@@ -22,10 +22,10 @@ End-to-end MySQL-powered bookstore with a FastAPI backend and Vite/React fronten
 Execute the following SQL files in **this exact order** using your SQL client:
 
 1. `schema.sql` - Creates database and tables
-2. `data.sql` - Seeds sample data  
-3. `functions.sql` - Creates SQL functions
-4. `stored_procedures.sql` - Creates stored procedures
-5. `triggers.sql` - Creates triggers
+2. `functions.sql` - Creates SQL functions
+3. `stored_procedures.sql` - Creates stored procedures
+4. `triggers.sql` - Creates triggers
+5. `data.sql` - Seeds sample data  
 
 ## 2. Backend (FastAPI)
 
