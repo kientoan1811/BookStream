@@ -879,21 +879,33 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
             <div className="form-card">
               <h3 className="form-card-title">Book Details</h3>
               <div className="form-row">
-                <SearchableDropdown
-                  label="ISBN"
-                  value={formData.isbn}
-                  onChange={(value) => setFormData({ ...formData, isbn: value })}
-                  items={[]}
-                  placeholder="Enter ISBN"
-                  icon={
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                      <line x1="16" y1="2" x2="16" y2="6" />
-                      <line x1="8" y1="2" x2="8" y2="6" />
-                      <line x1="3" y1="10" x2="21" y2="10" />
-                    </svg>
-                  }
-                />
+                <div className="form-field">
+                  <label>ISBN</label>
+                  <div style={{ position: 'relative' }}>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: 12,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        color: '#94a3b8',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                      </svg>
+                    </span>
+                    <input
+                      type="text"
+                      value={formData.isbn}
+                      onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
+                      placeholder="Enter ISBN (e.g., 978-3-16-148410-0)"
+                      style={{ paddingLeft: 36 }}
+                    />
+                  </div>
+                </div>
                 <div className="form-field">
                   <label>Publication Date</label>
                   <div style={{ position: 'relative' }}>

@@ -1427,10 +1427,10 @@ const AdminDashboardPage = () => {
                       <tr key={publisher.publisherId} style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td>{publisher.publisherId}</td>
                         <td>{publisher.name}</td>
-                        <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <td style={{ maxWidth: 200, wordWrap: 'break-word', whiteSpace: 'normal' }}>
                           {publisher.address ?? 'N/A'}
                         </td>
-                        <td style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <td style={{ maxWidth: 180, wordWrap: 'break-word', whiteSpace: 'normal' }}>
                           {publisher.website ?? 'N/A'}
                         </td>
                         <td>{publisher.specialization ?? 'N/A'}</td>
@@ -1527,10 +1527,10 @@ const AdminDashboardPage = () => {
                       <tr key={manufacturer.taxIdNumber} style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td>{manufacturer.taxIdNumber}</td>
                         <td>{manufacturer.companyName}</td>
-                        <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <td style={{ maxWidth: 200, wordWrap: 'break-word', whiteSpace: 'normal' }}>
                           {manufacturer.address ?? 'N/A'}
                         </td>
-                        <td style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <td style={{ maxWidth: 150, wordWrap: 'break-word', whiteSpace: 'normal' }}>
                           {manufacturer.website ?? 'N/A'}
                         </td>
                         <td>{manufacturer.phoneNo ?? 'N/A'}</td>
