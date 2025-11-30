@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
-import type { AdminDashboardSummary, AdminProduct, AdminOrderSummary, AuthorItem, PublisherItem, ManufacturerItem, HardcopyItem, SoftcopyItem } from '../types';
+import type { AdminDashboardSummary, AdminProduct, AuthorItem, PublisherItem, ManufacturerItem, HardcopyItem, SoftcopyItem } from '../types';
 import AddBookModal from '../components/admin/AddBookModal';
 import AddNonBookModal from '../components/admin/AddNonBookModal';
 import CreateOrderModal from '../components/admin/CreateOrderModal';
@@ -618,7 +618,7 @@ const AdminDashboardPage = () => {
   const handleUpdateOrderStatus = async (orderId: number, newStatus: string) => {
     if (!staffProfile) return;
     try {
-      await apiClient.updateAdminOrderStatus(orderId, newStatus, '');
+      await apiClient.updateAdminOrderStatus(orderId, newStatus);
       await ordersState.refresh();
       showToast(`Order #${orderId} updated to ${newStatus}`);
     } catch (error) {

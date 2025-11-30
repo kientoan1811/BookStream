@@ -436,24 +436,18 @@ class ApiClient {
     return this.request<any[]>(`/books/${productId}/reviews`).then((rows) => rows.map(this.mapReview));
   }
 
-  submitReview(productId: number, payload: { rating: number; content?: string }, token: string) {
+  submitReview(productId: number, payload: { rating: number; content?: string }) {
     return this.request<any>(
       `/books/${productId}/reviews`,
       {
         method: 'POST',
         body: JSON.stringify(payload),
       },
-      token,
     ).then(this.mapReview);
   }
 
   getRelatedBooks(productId: number) {
     return this.request<any[]>(`/books/${productId}/related`).then((rows) => rows.map(this.mapBookSummary));
-  }
-
-  // Profile
-  getProfile(token: string) {
-    return this.request<CustomerProfile>('/profile', {}, token);
   }
 
   getStaffProfile(staffId?: string) {
