@@ -144,9 +144,9 @@ CREATE TABLE softcopy (
 
 CREATE TABLE non_book (
                           product_id BIGINT PRIMARY KEY,
-                          item_type VARCHAR(100),
-                          material VARCHAR(100),
-                          brand VARCHAR(100),
+                          item_type VARCHAR(100) NOT NULL,
+                          material VARCHAR(100) NOT NULL,
+                          brand VARCHAR(100) NOT NULL,
                           CONSTRAINT fk_non_book_product FOREIGN KEY (product_id)
                               REFERENCES product (product_id)
                               ON DELETE CASCADE

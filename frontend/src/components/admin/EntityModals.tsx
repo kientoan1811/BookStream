@@ -561,6 +561,10 @@ export const SoftcopyModal = ({ isOpen, onClose, onSubmit, initialData, productN
   }, [isOpen, initialData]);
 
   const handleSubmit = async () => {
+    if (!formData.fileFormat.trim()) {
+      alert('File format is required');
+      return;
+    }
     setIsSubmitting(true);
     const success = await onSubmit(formData);
     setIsSubmitting(false);
@@ -573,7 +577,7 @@ export const SoftcopyModal = ({ isOpen, onClose, onSubmit, initialData, productN
     <ModalContainer isOpen={isOpen} onClose={onClose} title={`Edit Softcopy${productName ? `: ${productName}` : ''}`}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <label style={labelStyle}>File Format</label>
+          <label style={labelStyle}>File Format *</label>
           <select
             value={formData.fileFormat}
             onChange={(e) => setFormData({ ...formData, fileFormat: e.target.value })}

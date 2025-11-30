@@ -67,6 +67,12 @@ def admin_orders(db: Session = Depends(get_db)):
     return admin_order_service.list_orders(db)
 
 
+@router.get("/orders/recent", response_model=list[AdminOrderSummary])
+def recent_orders(limit: int = 5, db: Session = Depends(get_db)):
+    """Get the most recent orders for dashboard display."""
+    return admin_dashboard_service.get_recent_orders(db, limit)
+
+
 @router.post("/orders", response_model=AdminOrderSummary, status_code=status.HTTP_201_CREATED)
 def create_order(payload: CreateOrderRequest, db: Session = Depends(get_db)):
     """Create a new order on behalf of a customer (admin feature)."""

@@ -250,12 +250,50 @@ const AdminDashboardPage = () => {
     
     // Validate required fields
     if (!formData.manufacturerId) {
-      showToast('Manufacturer is required');
+      showToast('Manufacturer is required for books');
       return false;
     }
     if (!formData.isbn) {
       showToast('ISBN is required for books');
       return false;
+    }
+    if (!formData.authorIds || formData.authorIds.length === 0) {
+      showToast('At least one author is required for books');
+      return false;
+    }
+    if (!formData.isHardcopy && !formData.hasSoftcopy) {
+      showToast('At least one format (Hardcopy or Softcopy) is required for books');
+      return false;
+    }
+    if (!formData.categories || formData.categories.length === 0) {
+      showToast('At least one category is required for books');
+      return false;
+    }
+    // Validate hardcopy fields if enabled
+    if (formData.isHardcopy) {
+      if (!formData.hardcopyPrintEdition) {
+        showToast('Print Edition is required for Hardcopy format');
+        return false;
+      }
+      if (!formData.hardcopySize) {
+        showToast('Size is required for Hardcopy format');
+        return false;
+      }
+      if (!formData.hardcopyBinding) {
+        showToast('Binding Type is required for Hardcopy format');
+        return false;
+      }
+    }
+    // Validate softcopy fields if enabled
+    if (formData.hasSoftcopy) {
+      if (!formData.softcopyFileFormat) {
+        showToast('File Format is required for Softcopy format');
+        return false;
+      }
+      if (!formData.softcopyLicenseKey) {
+        showToast('License Key is required for Softcopy format');
+        return false;
+      }
     }
     
     try {
@@ -299,12 +337,50 @@ const AdminDashboardPage = () => {
     
     // Validate required fields
     if (!formData.manufacturerId) {
-      showToast('Manufacturer is required');
+      showToast('Manufacturer is required for books');
       return false;
     }
     if (!formData.isbn) {
       showToast('ISBN is required for books');
       return false;
+    }
+    if (!formData.authorIds || formData.authorIds.length === 0) {
+      showToast('At least one author is required for books');
+      return false;
+    }
+    if (!formData.isHardcopy && !formData.hasSoftcopy) {
+      showToast('At least one format (Hardcopy or Softcopy) is required for books');
+      return false;
+    }
+    if (!formData.categories || formData.categories.length === 0) {
+      showToast('At least one category is required for books');
+      return false;
+    }
+    // Validate hardcopy fields if enabled
+    if (formData.isHardcopy) {
+      if (!formData.hardcopyPrintEdition) {
+        showToast('Print Edition is required for Hardcopy format');
+        return false;
+      }
+      if (!formData.hardcopySize) {
+        showToast('Size is required for Hardcopy format');
+        return false;
+      }
+      if (!formData.hardcopyBinding) {
+        showToast('Binding Type is required for Hardcopy format');
+        return false;
+      }
+    }
+    // Validate softcopy fields if enabled
+    if (formData.hasSoftcopy) {
+      if (!formData.softcopyFileFormat) {
+        showToast('File Format is required for Softcopy format');
+        return false;
+      }
+      if (!formData.softcopyLicenseKey) {
+        showToast('License Key is required for Softcopy format');
+        return false;
+      }
     }
     
     try {
@@ -378,7 +454,19 @@ const AdminDashboardPage = () => {
     
     // Validate required fields
     if (!formData.manufacturerId) {
-      showToast('Manufacturer is required');
+      showToast('Manufacturer is required for non-books');
+      return false;
+    }
+    if (!formData.nonBookBrand) {
+      showToast('Brand is required for non-books');
+      return false;
+    }
+    if (!formData.nonBookMaterial) {
+      showToast('Material is required for non-books');
+      return false;
+    }
+    if (!formData.categories || formData.categories.length === 0) {
+      showToast('At least one category is required for non-books');
       return false;
     }
     
@@ -423,7 +511,19 @@ const AdminDashboardPage = () => {
     
     // Validate required fields
     if (!formData.manufacturerId) {
-      showToast('Manufacturer is required');
+      showToast('Manufacturer is required for non-books');
+      return false;
+    }
+    if (!formData.nonBookBrand) {
+      showToast('Brand is required for non-books');
+      return false;
+    }
+    if (!formData.nonBookMaterial) {
+      showToast('Material is required for non-books');
+      return false;
+    }
+    if (!formData.categories || formData.categories.length === 0) {
+      showToast('At least one category is required for non-books');
       return false;
     }
     

@@ -533,6 +533,10 @@ class ApiClient {
     return this.request<any[]>('/admin/orders', {}).then((rows) => rows.map(this.mapAdminOrderSummary));
   }
 
+  getRecentOrders(limit: number = 5) {
+    return this.request<any[]>(`/admin/orders/recent?limit=${limit}`, {}).then((rows) => rows.map(this.mapAdminOrderSummary));
+  }
+
   createAdminOrder(payload: CreateOrderPayload) {
     return this.request<any>('/admin/orders', {
       method: 'POST',

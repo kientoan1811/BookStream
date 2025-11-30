@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
-from ..db.sql_utils import fetch_one, fetch_all
+from ..db.sql_utils import fetch_one, fetch_all, fetch_value
 from ..views.admin_dashboard import (
     AdminDashboardOverview,
     AdminKpiSummary,
@@ -14,6 +14,7 @@ from ..views.admin_dashboard import (
     TopSeller,
     InventoryBuckets,
 )
+from ..views.admin import AdminOrderItem, AdminOrderSummary
 
 
 # =============================================================================
@@ -101,6 +102,124 @@ def get_top_sellers(db: Session, limit: int = 5) -> List[TopSeller]:
         )
         for row in rows
     ]
+
+
+def get_recent_orders(db: Session, limit: int = 5) -> List[AdminOrderSummary]:
+    """Get the most recent orders for dashboard display.
+    
+    Args:
+        db: Database session
+        limit: Maximum number of orders to return (default: 5)
+    
+    Returns:
+        List of AdminOrderSummary for the most recent orders
+    """
+    orders = fetch_all(
+        db,
+        """
+        SELECT
+            co.order_id,
+            co.order_status,
+            co.order_date,
+            co.customer_id,
+            c.full_name AS customer_name,
+            c.email AS customer_email,
+            c.default_address AS customer_address
+        FROM customer_order co
+        LEFT JOIN customer c ON c.customer_id = co.customer_id
+        ORDER BY co.order_date DESC
+        LIMIT :limit
+        """,
+        {"limit": limit},
+    )
+
+    summaries: List[AdminOrderSummary] = []
+    for order in orders:
+        items = fetch_all(
+            db,
+            """
+            SELECT
+                op.product_id,
+                op.quantity,
+                p.name,
+                p.price
+            FROM order_product op
+            LEFT JOIN product p ON p.product_id = op.product_id
+            WHERE op.order_id = :order_id
+            """,
+            {"order_id": order["order_id"]},
+        )
+        # Use SQL function to calculate order total (includes voucher discount)
+        total = float(fetch_value(db, "SELECT func_calculate_order_total(:order_id)", {"order_id": order["order_id"]}) or 0)
+        payment = fetch_one(
+            db,
+            """
+            SELECT
+                p.payment_id,
+                p.status,
+                p.transaction_reference,
+                op.provider AS online_provider,
+                ip.invoice_id
+            FROM payment p
+            LEFT JOIN online_payment op ON op.payment_id = p.payment_id
+            LEFT JOIN in_person_payment ip ON ip.payment_id = p.payment_id
+            WHERE p.order_id = :order_id
+            """,
+            {"order_id": order["order_id"]},
+        )
+        shipping = fetch_one(
+            db,
+            """
+            SELECT address, method
+            FROM shipping_record
+            WHERE order_id = :order_id
+            """,
+            {"order_id": order["order_id"]},
+        )
+        payment_provider = None
+        payment_bank = None
+        payment_status = None
+        payment_reference = None
+        if payment:
+            payment_status = payment["status"]
+            payment_reference = payment["transaction_reference"]
+            if payment["online_provider"]:
+                payment_provider = "VNPAY"
+                payment_bank = payment["online_provider"]
+            elif payment["invoice_id"]:
+                payment_provider = "In Person"
+        order_date = order["order_date"]
+        if hasattr(order_date, "date"):
+            order_date = order_date.date()
+        summaries.append(
+            AdminOrderSummary(
+                order_id=order["order_id"],
+                order_status=payment_status or order["order_status"],
+                order_date=order_date,
+                customer_name=order["customer_name"] or "Customer",
+                customer_email=order["customer_email"],
+                customer_address=order["customer_address"],
+                total=round(total, 2),
+                payment_status=payment_status,
+                payment_provider=payment_provider,
+                payment_reference=payment_reference,
+                payment_bank=payment_bank,
+                shipping_address=shipping["address"] if shipping else order["customer_address"],
+                shipping_method=shipping["method"] if shipping else None,
+                item_count=sum(item["quantity"] for item in items),
+                items_total=round(total, 2),
+                items=[
+                    AdminOrderItem(
+                        product_id=item["product_id"],
+                        name=item["name"] or f"Product #{item['product_id']}",
+                        quantity=item["quantity"],
+                        price=float(item["price"] or 0),
+                    )
+                    for item in items
+                ],
+            )
+        )
+    return summaries
 
 
 # =============================================================================

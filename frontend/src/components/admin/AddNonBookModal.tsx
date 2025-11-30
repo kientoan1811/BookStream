@@ -335,7 +335,7 @@ interface CategoryTagsProps {
 const CategoryTags = ({ selectedCategories, onChange, categories }: CategoryTagsProps) => {
   return (
     <div className="form-field">
-      <label>Categories</label>
+      <label>Categories <span style={{ color: '#ef4444' }}>*</span></label>
       <div className="category-tags">
         {categories.map((cat) => (
           <button
@@ -550,6 +550,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                 }}
                 items={manufacturers.map((m) => ({ id: m.id, title: m.name, subtitle: m.address }))}
                 placeholder="Search manufacturers..."
+                required
                 entityType="Manufacturer"
                 onCreateClick={(name) => {
                   setNewManufacturer(prev => ({ ...prev, companyName: name }));
@@ -584,7 +585,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Brand</label>
+                  <label>Brand <span style={{ color: '#ef4444' }}>*</span></label>
                   <input
                     type="text"
                     value={formData.nonBookBrand}
@@ -594,7 +595,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                 </div>
               </div>
               <div className="form-field">
-                <label>Material</label>
+                <label>Material <span style={{ color: '#ef4444' }}>*</span></label>
                 <input
                   type="text"
                   value={formData.nonBookMaterial}

@@ -21,12 +21,50 @@ const AdminProductsPage = () => {
     
     // Validate required fields
     if (!formData.manufacturerId) {
-      alert('Manufacturer is required');
+      alert('Manufacturer is required for books');
       return false;
     }
     if (!formData.isbn) {
       alert('ISBN is required for books');
       return false;
+    }
+    if (!formData.authorIds || formData.authorIds.length === 0) {
+      alert('At least one author is required for books');
+      return false;
+    }
+    if (!formData.isHardcopy && !formData.hasSoftcopy) {
+      alert('At least one format (Hardcopy or Softcopy) is required for books');
+      return false;
+    }
+    if (!formData.categories || formData.categories.length === 0) {
+      alert('At least one category is required for books');
+      return false;
+    }
+    // Validate hardcopy fields if enabled
+    if (formData.isHardcopy) {
+      if (!formData.hardcopyPrintEdition) {
+        alert('Print Edition is required for Hardcopy format');
+        return false;
+      }
+      if (!formData.hardcopySize) {
+        alert('Size is required for Hardcopy format');
+        return false;
+      }
+      if (!formData.hardcopyBinding) {
+        alert('Binding Type is required for Hardcopy format');
+        return false;
+      }
+    }
+    // Validate softcopy fields if enabled
+    if (formData.hasSoftcopy) {
+      if (!formData.softcopyFileFormat) {
+        alert('File Format is required for Softcopy format');
+        return false;
+      }
+      if (!formData.softcopyLicenseKey) {
+        alert('License Key is required for Softcopy format');
+        return false;
+      }
     }
     
     try {
@@ -41,7 +79,7 @@ const AdminProductsPage = () => {
         isbn: formData.isbn,
         publicationDate: formData.publicationDate || undefined,
         edition: formData.edition || undefined,
-        authorIds: formData.authorIds?.length ? formData.authorIds : [1],
+        authorIds: formData.authorIds,
         categories: formData.categories?.length ? formData.categories : ['Admin'],
         isHardcopy: formData.isHardcopy,
         hasSoftcopy: formData.hasSoftcopy,

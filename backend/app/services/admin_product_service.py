@@ -144,9 +144,37 @@ def _apply_authors(db: Session, product_id: int, author_ids: Sequence[int]) -> N
 def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
     # Validate required fields per schema
     if not payload.tax_id_number:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer (tax_id_number) is required")
-    if payload.product_type == "book" and not payload.isbn:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
+    if payload.product_type == "book":
+        if not payload.isbn:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
+        if not payload.author_ids or len(payload.author_ids) == 0:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one author is required for books")
+        if not payload.is_hardcopy and not payload.has_softcopy:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one format (Hardcopy or Softcopy) is required for books")
+        # Validate hardcopy fields if enabled
+        if payload.is_hardcopy:
+            if not payload.hardcopy_print_edition:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Print Edition is required for Hardcopy format")
+            if not payload.hardcopy_size:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Size is required for Hardcopy format")
+            if not payload.hardcopy_binding:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Binding Type is required for Hardcopy format")
+        # Validate softcopy fields if enabled
+        if payload.has_softcopy:
+            if not payload.softcopy_file_format:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File Format is required for Softcopy format")
+            if not payload.softcopy_license_key:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="License Key is required for Softcopy format")
+    else:
+        # Non-book validations
+        if not payload.non_book_brand:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Brand is required for non-books")
+        if not payload.non_book_material:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Material is required for non-books")
+    # Validate categories
+    if not payload.categories or len(payload.categories) == 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one category is required")
     
     result = execute(
         db,
@@ -233,9 +261,37 @@ def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
 def update_product(db: Session, product_id: int, payload: UpsertProductRequest) -> AdminProduct:
     # Validate required fields per schema
     if not payload.tax_id_number:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer (tax_id_number) is required")
-    if payload.product_type == "book" and not payload.isbn:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
+    if payload.product_type == "book":
+        if not payload.isbn:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
+        if not payload.author_ids or len(payload.author_ids) == 0:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one author is required for books")
+        if not payload.is_hardcopy and not payload.has_softcopy:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one format (Hardcopy or Softcopy) is required for books")
+        # Validate hardcopy fields if enabled
+        if payload.is_hardcopy:
+            if not payload.hardcopy_print_edition:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Print Edition is required for Hardcopy format")
+            if not payload.hardcopy_size:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Size is required for Hardcopy format")
+            if not payload.hardcopy_binding:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Binding Type is required for Hardcopy format")
+        # Validate softcopy fields if enabled
+        if payload.has_softcopy:
+            if not payload.softcopy_file_format:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File Format is required for Softcopy format")
+            if not payload.softcopy_license_key:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="License Key is required for Softcopy format")
+    else:
+        # Non-book validations
+        if not payload.non_book_brand:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Brand is required for non-books")
+        if not payload.non_book_material:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Material is required for non-books")
+    # Validate categories
+    if not payload.categories or len(payload.categories) == 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one category is required")
     
     product = fetch_one(
         db,

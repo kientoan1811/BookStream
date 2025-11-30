@@ -556,7 +556,7 @@ interface CategoryTagsProps {
 const CategoryTags = ({ selectedCategories, onChange, categories }: CategoryTagsProps) => {
   return (
     <div className="form-field">
-      <label>Categories</label>
+      <label>Categories <span style={{ color: '#ef4444' }}>*</span></label>
       <div className="category-tags">
         {categories.map((cat) => (
           <button
@@ -865,6 +865,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                 }}
                 items={manufacturers.map((m) => ({ id: m.id, title: m.name, subtitle: m.address }))}
                 placeholder="Search manufacturers..."
+                required
                 entityType="Manufacturer"
                 onCreateClick={(name) => {
                   setNewManufacturer(prev => ({ ...prev, companyName: name }));
@@ -880,7 +881,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
               <h3 className="form-card-title">Book Details</h3>
               <div className="form-row">
                 <div className="form-field">
-                  <label>ISBN</label>
+                  <label>ISBN <span style={{ color: '#ef4444' }}>*</span></label>
                   <div style={{ position: 'relative' }}>
                     <span
                       style={{
@@ -903,11 +904,12 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                       onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
                       placeholder="Enter ISBN (e.g., 978-3-16-148410-0)"
                       style={{ paddingLeft: 36 }}
+                      required
                     />
                   </div>
                 </div>
                 <div className="form-field">
-                  <label>Publication Date</label>
+                  <label>Publication Date <span style={{ color: '#ef4444' }}>*</span></label>
                   <div style={{ position: 'relative' }}>
                     <span
                       style={{
@@ -931,6 +933,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                       value={formData.publicationDate}
                       onChange={(e) => setFormData({ ...formData, publicationDate: e.target.value })}
                       style={{ paddingLeft: 36 }}
+                      required
                     />
                   </div>
                 </div>
@@ -964,6 +967,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                 onChange={setSelectedAuthors}
                 items={authors.map((a) => ({ id: a.id, title: a.name, subtitle: a.bio }))}
                 placeholder="Search or add authors..."
+                required
                 entityType="Author"
                 onCreateClick={(name) => setCreateAuthorDialog({ isOpen: true, name })}
                 pendingCreates={authorPendingCreates}
@@ -988,21 +992,22 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
 
             {/* FORMAT SPECIFICATIONS */}
             <div className="form-card">
-              <h3 className="form-card-title">Format Specifications</h3>
+              <h3 className="form-card-title">Format Specifications <span style={{ color: '#ef4444' }}>*</span></h3>
+              <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 12px 0' }}>At least one format must be selected</p>
               <div className="format-tabs">
                 <button
                   type="button"
                   className={`format-tab ${formatTab === 'hardcopy' ? 'active' : ''}`}
                   onClick={() => setFormatTab('hardcopy')}
                 >
-                  Hardcopy
+                  Hardcopy {formData.isHardcopy && <span style={{ color: '#22c55e' }}>✓</span>}
                 </button>
                 <button
                   type="button"
                   className={`format-tab ${formatTab === 'softcopy' ? 'active' : ''}`}
                   onClick={() => setFormatTab('softcopy')}
                 >
-                  Softcopy
+                  Softcopy {formData.hasSoftcopy && <span style={{ color: '#22c55e' }}>✓</span>}
                 </button>
               </div>
 
@@ -1021,29 +1026,32 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                   {formData.isHardcopy && (
                     <>
                       <div className="form-field">
-                        <label>Print Edition</label>
+                        <label>Print Edition <span style={{ color: '#ef4444' }}>*</span></label>
                         <input
                           type="text"
                           value={formData.hardcopyPrintEdition}
                           onChange={(e) => setFormData({ ...formData, hardcopyPrintEdition: e.target.value })}
                           placeholder="e.g., Paperback, Hardcover"
+                          required
                         />
                       </div>
                       <div className="form-row">
                         <div className="form-field">
-                          <label>Size</label>
+                          <label>Size <span style={{ color: '#ef4444' }}>*</span></label>
                           <input
                             type="text"
                             value={formData.hardcopySize}
                             onChange={(e) => setFormData({ ...formData, hardcopySize: e.target.value })}
                             placeholder="e.g., 6x9 inches"
+                            required
                           />
                         </div>
                         <div className="form-field">
-                          <label>Binding Type</label>
+                          <label>Binding Type <span style={{ color: '#ef4444' }}>*</span></label>
                           <select
                             value={formData.hardcopyBinding}
                             onChange={(e) => setFormData({ ...formData, hardcopyBinding: e.target.value })}
+                            required
                           >
                             <option value="">Select binding type</option>
                             <option value="Perfect">Perfect Binding</option>
@@ -1073,22 +1081,24 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                   {formData.hasSoftcopy && (
                     <>
                       <div className="form-field">
-                        <label>File Format</label>
+                        <label>File Format <span style={{ color: '#ef4444' }}>*</span></label>
                         <select
                           value={formData.softcopyFileFormat}
                           onChange={(e) => setFormData({ ...formData, softcopyFileFormat: e.target.value })}
+                          required
                         >
                           <option value="PDF">PDF</option>
                           <option value="EPUB">EPUB</option>
                         </select>
                       </div>
                       <div className="form-field">
-                        <label>License Key / DRM</label>
+                        <label>License Key / DRM <span style={{ color: '#ef4444' }}>*</span></label>
                         <input
                           type="text"
                           value={formData.softcopyLicenseKey}
                           onChange={(e) => setFormData({ ...formData, softcopyLicenseKey: e.target.value })}
                           placeholder="Enter license key or DRM info"
+                          required
                         />
                       </div>
                     </>
