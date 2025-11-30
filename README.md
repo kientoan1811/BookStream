@@ -69,3 +69,15 @@ The following SQL functions from `database/functions.sql` are integrated into th
 | `get_monthly_revenue(year, month)` | `admin_dashboard_service.py` - `get_monthly_revenue()` | Monthly revenue calculation |
 | `func_calculate_order_total(order_id)` | `admin_order_service.py` - `query_orders()`, `admin_dashboard_service.py` - `get_total_revenue()` | Calculate order total with voucher discount |
 
+## 6. SQL Stored Procedures Integration
+
+The following stored procedures from `database/stored_procedures.sql` are integrated into the backend services:
+
+| Stored Procedure | Integrated Location | Purpose |
+|-----------------|---------------------|---------|
+| `sp_get_young_customers(min_age)` | `admin_customer_service.py` - `get_young_customers()` | Find customers younger than specified age |
+| `sp_complete_order(order_id)` | `admin_order_service.py` - `complete_order()` | Complete order with stock deduction (transactional) |
+| `sp_manager_sales_summary(start, end, min_rev)` | `admin_dashboard_service.py` - `get_sales_summary()` | Sales summary by product in date range |
+| `sp_manager_customer_segmentation(start, end, min_total, min_orders)` | `admin_customer_service.py` - `get_customer_segmentation()` | Customer segmentation (Gold/Silver/Bronze) |
+| `sp_get_top_n_best_selling_products(limit)` | `admin_dashboard_service.py` - `get_top_sellers()` | Get top N best selling products |
+

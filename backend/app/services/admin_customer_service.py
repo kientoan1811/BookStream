@@ -1,7 +1,8 @@
 """Customer management service."""
 from __future__ import annotations
 
-from typing import List
+from datetime import date
+from typing import List, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -65,3 +66,61 @@ def delete_customer(db: Session, customer_id: int) -> None:
     execute(db, "DELETE FROM cart WHERE customer_id = :customer_id", {"customer_id": customer_id})
     execute(db, "DELETE FROM customer WHERE customer_id = :customer_id", {"customer_id": customer_id})
     db.commit()
+
+
+# =============================================================================
+# STORED PROCEDURE INTEGRATIONS
+# =============================================================================
+
+def get_young_customers(db: Session, max_age: int) -> List[dict]:
+    """
+    Get customers younger than specified age.
+    Uses stored procedure: sp_get_young_customers
+    """
+    if max_age < 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Age cannot be negative")
+    
+    rows = fetch_all(db, "CALL sp_get_young_customers(:max_age)", {"max_age": max_age})
+    return [
+        {
+            "customerId": row["customer_id"],
+            "fullName": row["full_name"],
+            "email": row["email"],
+            "currentAge": row["current_age"],
+        }
+        for row in rows
+    ]
+
+
+def get_customer_segmentation(
+    db: Session,
+    start_date: date,
+    end_date: date,
+    min_total: float = 0,
+    min_orders: int = 1
+) -> List[dict]:
+    """
+    Get customer segmentation (Gold/Silver/Bronze) based on spending.
+    Uses stored procedure: sp_manager_customer_segmentation
+    """
+    rows = fetch_all(
+        db,
+        "CALL sp_manager_customer_segmentation(:start_date, :end_date, :min_total, :min_orders)",
+        {
+            "start_date": start_date,
+            "end_date": end_date,
+            "min_total": min_total,
+            "min_orders": min_orders,
+        },
+    )
+    return [
+        {
+            "customerId": row["customer_id"],
+            "fullName": row["full_name"],
+            "email": row["email"],
+            "orderCount": row["order_count"],
+            "totalSpent": float(row["total_spent"] or 0),
+            "segment": row["segment"],
+        }
+        for row in rows
+    ]

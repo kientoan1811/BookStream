@@ -455,6 +455,34 @@ def update_order_status(db: Session, order_id: int, status_value: str) -> AdminO
     )
 
 
+def complete_order(db: Session, order_id: int) -> dict:
+    """
+    Complete an order using stored procedure.
+    Uses stored procedure: sp_complete_order
+    - Validates order status
+    - Deducts stock quantities
+    - Updates order status to Completed
+    - All in a transaction (all or nothing)
+    """
+    # Check order exists
+    exists = fetch_one(db, "SELECT order_id FROM customer_order WHERE order_id = :order_id", {"order_id": order_id})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    
+    try:
+        execute(db, "CALL sp_complete_order(:order_id)", {"order_id": order_id})
+        db.commit()
+        return {"status": "success", "message": f"Order {order_id} completed successfully"}
+    except Exception as e:
+        db.rollback()
+        error_msg = str(e)
+        if "already completed" in error_msg.lower():
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order is already completed")
+        elif "cancelled" in error_msg.lower():
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot complete a cancelled order")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to complete order: {error_msg}")
+
+
 # =============================================================================
 # ORDER QUERY FUNCTIONS (filtering/sorting/searching)
 # =============================================================================

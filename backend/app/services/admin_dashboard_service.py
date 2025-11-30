@@ -1,7 +1,8 @@
 """Dashboard overview service - provides KPIs and analytics for admin dashboard."""
 from __future__ import annotations
 
-from typing import List
+from datetime import date
+from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -87,24 +88,11 @@ def get_monthly_revenue(db: Session) -> List[MonthlyRevenuePoint]:
 
 
 def get_top_sellers(db: Session, limit: int = 5) -> List[TopSeller]:
-    """Get top selling products."""
-    rows = fetch_all(
-        db,
-        """
-        SELECT
-            p.product_id,
-            p.name,
-            COALESCE(SUM(op.quantity), 0) AS quantity
-        FROM order_product op
-        JOIN product p ON p.product_id = op.product_id
-        JOIN customer_order co ON co.order_id = op.order_id
-        WHERE co.order_status = 'Completed'
-        GROUP BY p.product_id, p.name
-        ORDER BY quantity DESC
-        LIMIT :limit
-        """,
-        {"limit": limit},
-    )
+    """
+    Get top selling products.
+    Uses stored procedure: sp_get_top_n_best_selling_products
+    """
+    rows = fetch_all(db, "CALL sp_get_top_n_best_selling_products(:limit)", {"limit": limit})
     return [
         TopSeller(
             product_id=row["product_id"],
@@ -158,3 +146,38 @@ def get_dashboard_overview(db: Session) -> AdminDashboardOverview:
         top_sellers=get_top_sellers(db),
         inventory=get_inventory_buckets(db),
     )
+
+
+# =============================================================================
+# STORED PROCEDURE INTEGRATIONS
+# =============================================================================
+
+def get_sales_summary(
+    db: Session,
+    start_date: date,
+    end_date: date,
+    min_revenue: float = 0
+) -> List[dict]:
+    """
+    Get sales summary by product within a date range.
+    Uses stored procedure: sp_manager_sales_summary
+    """
+    rows = fetch_all(
+        db,
+        "CALL sp_manager_sales_summary(:start_date, :end_date, :min_revenue)",
+        {
+            "start_date": start_date,
+            "end_date": end_date,
+            "min_revenue": min_revenue,
+        },
+    )
+    return [
+        {
+            "productId": row["product_id"],
+            "productName": row["product_name"],
+            "totalOrders": row["total_orders"],
+            "totalQuantity": int(row["total_quantity"] or 0),
+            "grossRevenue": float(row["gross_revenue"] or 0),
+        }
+        for row in rows
+    ]
