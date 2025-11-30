@@ -155,7 +155,7 @@ class BookAuthor(Base):
     author_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("authors.author_id", ondelete="CASCADE"), primary_key=True
     )
-    book_id: Mapped[int] = mapped_column(
+    product_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("book.product_id", ondelete="CASCADE"), primary_key=True
     )
 

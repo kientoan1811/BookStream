@@ -18,16 +18,27 @@ const AdminProductsPage = () => {
 
   const handleAddBook = async (formData: any): Promise<boolean> => {
     if (!staffProfile) return false;
+    
+    // Validate required fields
+    if (!formData.manufacturerId) {
+      alert('Manufacturer is required');
+      return false;
+    }
+    if (!formData.isbn) {
+      alert('ISBN is required for books');
+      return false;
+    }
+    
     try {
       await apiClient.createAdminProduct({
         name: formData.name,
         description: formData.description || 'Created via admin panel',
         price: formData.price,
         stockQuantity: formData.stockQuantity,
-        taxIdNumber: formData.manufacturerId || 'MFRVN01',
+        taxIdNumber: formData.manufacturerId,
         productType: 'book',
         publisherId: formData.publisherId || 1,
-        isbn: formData.isbn || undefined,
+        isbn: formData.isbn,
         publicationDate: formData.publicationDate || undefined,
         edition: formData.edition || undefined,
         authorIds: formData.authorIds?.length ? formData.authorIds : [1],

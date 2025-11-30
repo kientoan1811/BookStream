@@ -33,7 +33,7 @@ FROM product p
 LEFT JOIN book b ON b.product_id = p.product_id
 LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
 LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
-LEFT JOIN book_author ba ON ba.book_id = p.product_id
+LEFT JOIN book_author ba ON ba.product_id = p.product_id
 LEFT JOIN authors a ON a.author_id = ba.author_id
 LEFT JOIN product_category pc ON pc.product_id = p.product_id
 LEFT JOIN (
@@ -208,7 +208,7 @@ def get_book_detail(db: Session, product_id: int) -> BookDetail:
         LEFT JOIN non_book nb ON nb.product_id = p.product_id
         LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
         LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
-        LEFT JOIN book_author ba ON ba.book_id = p.product_id
+        LEFT JOIN book_author ba ON ba.product_id = p.product_id
         LEFT JOIN authors a ON a.author_id = ba.author_id
         LEFT JOIN product_category pc ON pc.product_id = p.product_id
         LEFT JOIN (

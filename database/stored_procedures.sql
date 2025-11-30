@@ -17,7 +17,7 @@ BEGIN
             c.customer_id, 
             c.full_name, 
             c.email,
-            func_calculate_age(c.birthdate) AS current_age -- Calling your function here
+            func_calculate_age(c.customer_id) AS current_age -- Calling your function here
         FROM customer c
         HAVING current_age < min_age -- Using derived value in HAVING
         ORDER BY current_age ASC;

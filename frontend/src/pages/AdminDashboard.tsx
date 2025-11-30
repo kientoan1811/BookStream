@@ -247,16 +247,27 @@ const AdminDashboardPage = () => {
 
   const handleAddBookFromModal = async (formData: any): Promise<boolean> => {
     if (!staffProfile) return false;
+    
+    // Validate required fields
+    if (!formData.manufacturerId) {
+      showToast('Manufacturer is required');
+      return false;
+    }
+    if (!formData.isbn) {
+      showToast('ISBN is required for books');
+      return false;
+    }
+    
     try {
       await apiClient.createAdminProduct({
         name: formData.name,
         description: formData.description || 'Created via admin panel',
         price: formData.price,
         stockQuantity: formData.stockQuantity,
-        taxIdNumber: formData.manufacturerId || 'MFRVN01',
+        taxIdNumber: formData.manufacturerId,
         productType: 'book',
         publisherId: formData.publisherId || 1,
-        isbn: formData.isbn || undefined,
+        isbn: formData.isbn,
         publicationDate: formData.publicationDate || undefined,
         edition: formData.edition || undefined,
         authorIds: formData.authorIds?.length ? formData.authorIds : [1],
@@ -285,16 +296,27 @@ const AdminDashboardPage = () => {
 
   const handleEditBookFromModal = async (formData: any): Promise<boolean> => {
     if (!staffProfile || !editBookModalData) return false;
+    
+    // Validate required fields
+    if (!formData.manufacturerId) {
+      showToast('Manufacturer is required');
+      return false;
+    }
+    if (!formData.isbn) {
+      showToast('ISBN is required for books');
+      return false;
+    }
+    
     try {
       await apiClient.updateAdminProduct(editBookModalData.productId, {
         name: formData.name,
         description: formData.description || 'Updated via admin panel',
         price: formData.price,
         stockQuantity: formData.stockQuantity,
-        taxIdNumber: formData.manufacturerId || 'MFRVN01',
+        taxIdNumber: formData.manufacturerId,
         productType: 'book',
         publisherId: formData.publisherId || 1,
-        isbn: formData.isbn || undefined,
+        isbn: formData.isbn,
         publicationDate: formData.publicationDate || undefined,
         edition: formData.edition || undefined,
         authorIds: formData.authorIds?.length ? formData.authorIds : [1],
@@ -353,13 +375,20 @@ const AdminDashboardPage = () => {
 
   const handleAddNonBookFromModal = async (formData: any): Promise<boolean> => {
     if (!staffProfile) return false;
+    
+    // Validate required fields
+    if (!formData.manufacturerId) {
+      showToast('Manufacturer is required');
+      return false;
+    }
+    
     try {
       await apiClient.createAdminProduct({
         name: formData.name,
         description: formData.description || 'Created via admin panel',
         price: formData.price,
         stockQuantity: formData.stockQuantity,
-        taxIdNumber: formData.manufacturerId || 'MFRVN01',
+        taxIdNumber: formData.manufacturerId,
         productType: 'non_book',
         publisherId: undefined,
         isbn: undefined,
@@ -391,13 +420,20 @@ const AdminDashboardPage = () => {
 
   const handleEditNonBookFromModal = async (formData: any): Promise<boolean> => {
     if (!staffProfile || !editNonBookModalData) return false;
+    
+    // Validate required fields
+    if (!formData.manufacturerId) {
+      showToast('Manufacturer is required');
+      return false;
+    }
+    
     try {
       await apiClient.updateAdminProduct(editNonBookModalData.productId, {
         name: formData.name,
         description: formData.description || 'Updated via admin panel',
         price: formData.price,
         stockQuantity: formData.stockQuantity,
-        taxIdNumber: formData.manufacturerId || 'MFRVN01',
+        taxIdNumber: formData.manufacturerId,
         productType: 'non_book',
         publisherId: undefined,
         isbn: undefined,

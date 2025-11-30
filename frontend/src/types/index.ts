@@ -170,10 +170,10 @@ export interface UpsertProductPayload {
   description?: string;
   price: number;
   stockQuantity: number;
-  taxIdNumber?: string;
+  taxIdNumber: string;  // Required - manufacturer must be specified
   productType: 'book' | 'non_book';
   publisherId?: number;
-  isbn?: string;
+  isbn?: string;  // Required for books, validated in backend
   publicationDate?: string;
   edition?: string;
   authorIds: number[];

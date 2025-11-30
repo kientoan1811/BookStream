@@ -38,7 +38,7 @@ LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
 LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
 LEFT JOIN non_book nb ON nb.product_id = p.product_id
 LEFT JOIN product_category pc ON pc.product_id = p.product_id
-LEFT JOIN book_author ba ON ba.book_id = p.product_id
+LEFT JOIN book_author ba ON ba.product_id = p.product_id
 LEFT JOIN authors a ON a.author_id = ba.author_id
 """
 
@@ -132,16 +132,22 @@ def _apply_categories(db: Session, product_id: int, categories: Sequence[str]) -
 
 
 def _apply_authors(db: Session, product_id: int, author_ids: Sequence[int]) -> None:
-    execute(db, "DELETE FROM book_author WHERE book_id = :product_id", {"product_id": product_id})
+    execute(db, "DELETE FROM book_author WHERE product_id = :product_id", {"product_id": product_id})
     for author_id in author_ids:
         execute(
             db,
-            "INSERT INTO book_author (book_id, author_id) VALUES (:product_id, :author_id)",
+            "INSERT INTO book_author (product_id, author_id) VALUES (:product_id, :author_id)",
             {"product_id": product_id, "author_id": author_id},
         )
 
 
 def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
+    # Validate required fields per schema
+    if not payload.tax_id_number:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer (tax_id_number) is required")
+    if payload.product_type == "book" and not payload.isbn:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
+    
     result = execute(
         db,
         """
@@ -225,6 +231,12 @@ def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
 
 
 def update_product(db: Session, product_id: int, payload: UpsertProductRequest) -> AdminProduct:
+    # Validate required fields per schema
+    if not payload.tax_id_number:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer (tax_id_number) is required")
+    if payload.product_type == "book" and not payload.isbn:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
+    
     product = fetch_one(
         db,
         "SELECT product_id FROM product WHERE product_id = :product_id",
@@ -477,7 +489,7 @@ def query_books(db: Session, params: ProductQueryParams) -> List[dict]:
         LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
         LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
         LEFT JOIN product_category pc ON pc.product_id = p.product_id
-        LEFT JOIN book_author ba ON ba.book_id = p.product_id
+        LEFT JOIN book_author ba ON ba.product_id = p.product_id
         LEFT JOIN authors a ON a.author_id = ba.author_id
         WHERE {' AND '.join(where_clauses)}
         GROUP BY p.product_id, p.name, p.price, p.stock_quantity, p.tax_id_number,
