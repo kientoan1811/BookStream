@@ -151,7 +151,27 @@ END$$
 
 DELIMITER ;
 
+DROP PROCEDURE IF EXISTS sp_get_top_n_best_selling_products;
 
+DELIMITER $$
+
+CREATE PROCEDURE sp_get_top_n_best_selling_products(IN in_limit INT)
+BEGIN
+    SELECT 
+        p.product_id, 
+        p.name, 
+        COALESCE(SUM(op.quantity), 0) AS quantity
+    FROM order_product op
+    JOIN product p ON p.product_id = op.product_id
+    JOIN customer_order co ON co.order_id = op.order_id
+    WHERE co.order_status = 'Completed'
+    GROUP BY p.product_id
+    ORDER BY quantity DESC
+    -- Use the input parameter here
+    LIMIT in_limit;
+END $$
+
+DELIMITER ;
 
 
 
