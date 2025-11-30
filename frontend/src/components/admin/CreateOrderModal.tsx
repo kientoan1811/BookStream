@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import type { AdminProduct, CreateOrderPayload, CustomerOption, OrderItemInput } from '../../types';
+import type { AdminProduct, CreateOrderPayload, CustomerOption, OrderItemInput, OrderCalculation } from '../../types';
 import { apiClient } from '../../services/ApiClient';
 
 interface Props {
@@ -36,6 +36,9 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
   const [selectedQuantity, setSelectedQuantity] = useState(1);
 
+  // Order calculation - ALL calculation done in backend
+  const [orderCalc, setOrderCalc] = useState<OrderCalculation | null>(null);
+
   useEffect(() => {
     if (isOpen) {
       loadData();
@@ -50,6 +53,18 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
       }
     }
   }, [customerId, customers]);
+
+  // Recalculate totals when items or voucher changes - calls backend API
+  useEffect(() => {
+    if (selectedItems.length > 0) {
+      apiClient.calculateOrderTotals({
+        items: selectedItems,
+        voucherId: voucherId,
+      }).then(setOrderCalc).catch(() => setOrderCalc(null));
+    } else {
+      setOrderCalc(null);
+    }
+  }, [selectedItems, voucherId]);
 
   const loadData = async () => {
     try {
@@ -88,28 +103,6 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
 
   const handleRemoveProduct = (productId: number) => {
     setSelectedItems(selectedItems.filter((item) => item.productId !== productId));
-  };
-
-  const calculateSubtotal = () => {
-    let total = 0;
-    for (const item of selectedItems) {
-      const product = products.find((p) => p.productId === item.productId);
-      if (product) {
-        total += product.price * item.quantity;
-      }
-    }
-    return total;
-  };
-
-  const calculateTotal = () => {
-    let total = calculateSubtotal();
-    if (voucherId) {
-      const voucher = vouchers.find((v) => v.voucherId === voucherId);
-      if (voucher) {
-        total = total * (1 - voucher.discountPercentage / 100);
-      }
-    }
-    return total;
   };
 
   const handleSubmit = async () => {
@@ -166,7 +159,6 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
   if (!isOpen) return null;
 
   const selectedCustomer = customers.find((c) => c.customerId === customerId);
-  const selectedVoucher = vouchers.find((v) => v.voucherId === voucherId);
 
   return (
     <div 
@@ -655,8 +647,8 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
             </label>
           </div>
 
-          {/* Order Total */}
-          {selectedItems.length > 0 && (
+          {/* Order Total - Values from backend calculation */}
+          {selectedItems.length > 0 && orderCalc && (
             <div style={{
               background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
               borderRadius: '16px',
@@ -667,19 +659,19 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
                 <div>
                   <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '4px' }}>Order Total</div>
                   <div style={{ fontSize: '32px', fontWeight: 700 }}>
-                    {calculateTotal().toLocaleString('vi-VN')} ₫
+                    {orderCalc.total_formatted}
                   </div>
-                  {selectedVoucher && (
+                  {orderCalc.voucher_code && (
                     <div style={{ marginTop: '8px', fontSize: '14px', opacity: 0.9 }}>
-                      🎉 Voucher applied: -{selectedVoucher.discountPercentage}% 
-                      (Saved {(calculateSubtotal() - calculateTotal()).toLocaleString('vi-VN')} ₫)
+                      🎉 Voucher applied: -{orderCalc.discount_percentage}% 
+                      (Saved {orderCalc.discount_amount_formatted})
                     </div>
                   )}
                 </div>
                 <div style={{ textAlign: 'right', opacity: 0.9 }}>
-                  <div style={{ fontSize: '14px' }}>{selectedItems.length} item(s)</div>
+                  <div style={{ fontSize: '14px' }}>{orderCalc.item_count} item(s)</div>
                   <div style={{ fontSize: '13px' }}>
-                    {selectedItems.reduce((sum, item) => sum + item.quantity, 0)} unit(s)
+                    {orderCalc.unit_count} unit(s)
                   </div>
                 </div>
               </div>

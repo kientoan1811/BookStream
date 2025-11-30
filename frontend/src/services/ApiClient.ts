@@ -13,6 +13,7 @@ import type {
   HomeResponse,
   ManufacturerItem,
   HardcopyItem,
+  OrderCalculation,
   SoftcopyItem,
   PublisherItem,
   Review,
@@ -762,6 +763,166 @@ class ApiClient {
       red: Number(raw.inventory?.red ?? raw.red ?? 0),
     },
   });
+
+  // =============================================================================
+  // QUERY ENDPOINTS - All filtering/sorting/calculations done in backend
+  // Frontend ONLY displays the results, no logic here
+  // =============================================================================
+
+  /**
+   * Get books with filtering, sorting, searching - ALL done in backend
+   */
+  queryBooks(params: {
+    search?: string;
+    category?: string;
+    stockFilter?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      category: params.category,
+      stock_filter: params.stockFilter,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<AdminProduct[]>(`/query/books${query}`);
+  }
+
+  /**
+   * Get non-books with filtering, sorting, searching - ALL done in backend
+   */
+  queryNonBooks(params: {
+    search?: string;
+    category?: string;
+    stockFilter?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      category: params.category,
+      stock_filter: params.stockFilter,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<AdminProduct[]>(`/query/non-books${query}`);
+  }
+
+  /**
+   * Get authors with filtering and sorting - ALL done in backend
+   */
+  queryAuthors(params: {
+    search?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<AuthorItem[]>(`/query/authors${query}`);
+  }
+
+  /**
+   * Get publishers with filtering and sorting - ALL done in backend
+   */
+  queryPublishers(params: {
+    search?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<PublisherItem[]>(`/query/publishers${query}`);
+  }
+
+  /**
+   * Get manufacturers with filtering and sorting - ALL done in backend
+   */
+  queryManufacturers(params: {
+    search?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<ManufacturerItem[]>(`/query/manufacturers${query}`);
+  }
+
+  /**
+   * Get hardcopies with filtering and sorting - ALL done in backend
+   */
+  queryHardcopies(params: {
+    search?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<HardcopyItem[]>(`/query/hardcopies${query}`);
+  }
+
+  /**
+   * Get softcopies with filtering and sorting - ALL done in backend
+   */
+  querySoftcopies(params: {
+    search?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<SoftcopyItem[]>(`/query/softcopies${query}`);
+  }
+
+  /**
+   * Get orders with filtering and sorting - ALL done in backend
+   */
+  queryOrders(params: {
+    search?: string;
+    statusFilter?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      status_filter: params.statusFilter,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<AdminOrderSummary[]>(`/query/orders${query}`);
+  }
+
+  /**
+   * Calculate order totals - ALL calculation done in backend
+   * Frontend just displays the formatted results
+   */
+  calculateOrderTotals(payload: {
+    items: Array<{ productId: number; quantity: number }>;
+    voucherId?: number | null;
+  }): Promise<OrderCalculation> {
+    return this.request<OrderCalculation>('/query/calculate-order', {
+      method: 'POST',
+      body: JSON.stringify({
+        items: payload.items,
+        voucher_id: payload.voucherId,
+      }),
+    });
+  }
 }
 
 export const apiClient = new ApiClient();

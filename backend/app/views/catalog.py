@@ -167,3 +167,42 @@ class UpdateHardcopyRequest(BaseModel):
 class UpdateSoftcopyRequest(BaseModel):
     file_format: Optional[str] = None
     license_key: Optional[str] = None
+
+
+# =============================================================================
+# QUERY PARAMETERS - for filtering/sorting endpoints
+# =============================================================================
+
+class AuthorQueryParams(BaseModel):
+    """Parameters for querying authors"""
+    search: Optional[str] = None
+    sort_by: Optional[str] = 'none'  # 'none', 'authorId', 'fullName', 'genre'
+    sort_dir: Optional[str] = 'asc'
+
+
+class PublisherQueryParams(BaseModel):
+    """Parameters for querying publishers"""
+    search: Optional[str] = None
+    sort_by: Optional[str] = 'none'  # 'none', 'publisherId', 'name', 'specialization'
+    sort_dir: Optional[str] = 'asc'
+
+
+class ManufacturerQueryParams(BaseModel):
+    """Parameters for querying manufacturers"""
+    search: Optional[str] = None
+    sort_by: Optional[str] = 'none'  # 'none', 'taxIdNumber', 'companyName'
+    sort_dir: Optional[str] = 'asc'
+
+
+class HardcopyQueryParams(BaseModel):
+    """Parameters for querying hardcopies"""
+    search: Optional[str] = None
+    sort_by: Optional[str] = 'none'  # 'none', 'productId', 'productName', 'printEdition', 'bindingType'
+    sort_dir: Optional[str] = 'asc'
+
+
+class SoftcopyQueryParams(BaseModel):
+    """Parameters for querying softcopies"""
+    search: Optional[str] = None
+    sort_by: Optional[str] = 'none'  # 'none', 'productId', 'productName', 'fileFormat'
+    sort_dir: Optional[str] = 'asc'

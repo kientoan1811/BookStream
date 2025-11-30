@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import List
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..db.sql_utils import execute, fetch_all, fetch_one, fetch_value
-from ..views.admin import AdminOrderItem, AdminOrderSummary
+from ..utils.formatting import format_currency_vnd, format_date_vn
+from ..views.admin import AdminOrderItem, AdminOrderSummary, OrderQueryParams, OrderCalculationRequest, OrderCalculationResponse
 
 
 # ---------- Pydantic models for order creation ----------
@@ -450,4 +452,168 @@ def update_order_status(db: Session, order_id: int, status_value: str) -> AdminO
             )
             for item in items
         ],
+    )
+
+
+# =============================================================================
+# ORDER QUERY FUNCTIONS (filtering/sorting/searching)
+# =============================================================================
+
+def query_orders(db: Session, params: OrderQueryParams) -> List[dict]:
+    """Query orders with filtering and sorting - ALL in SQL"""
+    where_clauses = ["1=1"]
+    query_params = {}
+    
+    if params.search:
+        where_clauses.append("""
+            (LOWER(c.full_name) LIKE LOWER(:search)
+             OR CAST(co.order_id AS CHAR) LIKE :search
+             OR LOWER(c.email) LIKE LOWER(:search))
+        """)
+        query_params["search"] = f"%{params.search}%"
+    
+    if params.status_filter and params.status_filter != 'all':
+        where_clauses.append("co.order_status = :status")
+        query_params["status"] = params.status_filter
+    
+    order_clause = "co.order_id DESC"
+    if params.sort_by == 'orderId':
+        order_clause = f"co.order_id {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
+    elif params.sort_by == 'orderDate':
+        order_clause = f"co.order_date {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
+    elif params.sort_by == 'total':
+        order_clause = f"order_total {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
+    elif params.sort_by == 'customerName':
+        order_clause = f"c.full_name {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
+    
+    sql = f"""
+        SELECT 
+            co.order_id,
+            co.order_status,
+            co.order_date,
+            c.full_name AS customer_name,
+            c.email AS customer_email,
+            c.default_address AS customer_address,
+            COALESCE(func_calculate_order_total(co.order_id), 0) AS order_total,
+            py.status AS payment_status,
+            op_pay.provider AS payment_provider,
+            py.transaction_reference AS payment_reference,
+            ip_pay.physical_address AS payment_address,
+            sr.address AS shipping_address,
+            sr.method AS shipping_method,
+            sr.status AS shipping_status,
+            (SELECT COUNT(*) FROM order_product op WHERE op.order_id = co.order_id) AS item_count,
+            COALESCE(func_calculate_order_total(co.order_id), 0) AS items_total
+        FROM customer_order co
+        JOIN customer c ON c.customer_id = co.customer_id
+        LEFT JOIN payment py ON py.order_id = co.order_id
+        LEFT JOIN online_payment op_pay ON op_pay.payment_id = py.payment_id
+        LEFT JOIN in_person_payment ip_pay ON ip_pay.payment_id = py.payment_id
+        LEFT JOIN shipping_record sr ON sr.order_id = co.order_id
+        WHERE {' AND '.join(where_clauses)}
+        ORDER BY {order_clause}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    result = []
+    
+    for row in rows:
+        items = fetch_all(
+            db,
+            """SELECT op.quantity, p.name, p.price
+               FROM order_product op
+               JOIN product p ON p.product_id = op.product_id
+               WHERE op.order_id = :oid""",
+            {"oid": row["order_id"]}
+        )
+        
+        order_date = row["order_date"]
+        if hasattr(order_date, 'date'):
+            order_date = order_date.date()
+        
+        result.append({
+            "orderId": row["order_id"],
+            "orderStatus": row["order_status"],
+            "orderDate": str(order_date),
+            "orderDateFormatted": format_date_vn(row["order_date"]) if row["order_date"] else "",
+            "customerName": row["customer_name"] or "Customer",
+            "customerEmail": row.get("customer_email"),
+            "customerAddress": row.get("customer_address"),
+            "total": float(row["order_total"]),
+            "totalFormatted": format_currency_vnd(float(row["order_total"])),
+            "paymentStatus": row.get("payment_status"),
+            "paymentProvider": row.get("payment_provider"),
+            "paymentReference": row.get("payment_reference"),
+            "paymentAddress": row.get("payment_address"),
+            "shippingAddress": row.get("shipping_address"),
+            "shippingMethod": row.get("shipping_method"),
+            "shippingStatus": row.get("shipping_status"),
+            "itemCount": row.get("item_count", 0),
+            "itemsTotal": float(row.get("items_total", 0)),
+            "itemsTotalFormatted": format_currency_vnd(float(row.get("items_total", 0))),
+            "items": [{
+                "productId": 0,
+                "name": item["name"],
+                "quantity": item["quantity"],
+                "price": float(item["price"]),
+                "priceFormatted": format_currency_vnd(float(item["price"]))
+            } for item in items]
+        })
+    
+    return result
+
+
+def calculate_order_totals(db: Session, request: OrderCalculationRequest) -> OrderCalculationResponse:
+    """
+    Calculate order subtotal, discount, and total.
+    ALL calculation logic is here in backend - frontend just displays results.
+    """
+    subtotal = Decimal('0')
+    item_count = len(request.items)
+    unit_count = 0
+    
+    for item in request.items:
+        product_id = item.get('productId') or item.get('product_id')
+        quantity = item.get('quantity', 0)
+        unit_count += quantity
+        
+        product = fetch_one(
+            db,
+            "SELECT price FROM product WHERE product_id = :pid",
+            {"pid": product_id}
+        )
+        if product:
+            price = Decimal(str(product['price']))
+            subtotal += price * quantity
+    
+    discount_percentage = Decimal('0')
+    discount_amount = Decimal('0')
+    voucher_code = None
+    
+    if request.voucher_id:
+        voucher = fetch_one(
+            db,
+            """SELECT code, discount_percentage 
+               FROM voucher 
+               WHERE voucher_id = :vid AND expiration_date >= CURDATE()""",
+            {"vid": request.voucher_id}
+        )
+        if voucher:
+            voucher_code = voucher['code']
+            discount_percentage = Decimal(str(voucher['discount_percentage']))
+            discount_amount = subtotal * (discount_percentage / 100)
+    
+    total = subtotal - discount_amount
+    
+    return OrderCalculationResponse(
+        subtotal=float(subtotal),
+        subtotal_formatted=format_currency_vnd(float(subtotal)),
+        discount_amount=float(discount_amount),
+        discount_amount_formatted=format_currency_vnd(float(discount_amount)),
+        discount_percentage=float(discount_percentage),
+        total=float(total),
+        total_formatted=format_currency_vnd(float(total)),
+        item_count=item_count,
+        unit_count=unit_count,
+        voucher_code=voucher_code
     )

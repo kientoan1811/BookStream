@@ -1,11 +1,11 @@
-﻿import { useMemo, useRef, useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
-import type { AdminDashboardSummary, AdminProduct, AuthorItem, PublisherItem, ManufacturerItem, HardcopyItem, SoftcopyItem } from '../types';
+import type { AdminDashboardSummary, AdminProduct } from '../types';
 import AddBookModal from '../components/admin/AddBookModal';
 import AddNonBookModal from '../components/admin/AddNonBookModal';
 import CreateOrderModal from '../components/admin/CreateOrderModal';
@@ -129,208 +129,113 @@ const AdminDashboardPage = () => {
   const [orderSortDir, setOrderSortDir] = useState<'asc' | 'desc'>('desc');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'Pending' | 'Processing' | 'Completed' | 'Cancelled'>('all');
 
-  const bookProductsState = useAsyncData(() => apiClient.getAdminBooks(), []);
-  const nonBookProductsState = useAsyncData(() => apiClient.getAdminNonBooks(), []);
-  const ordersState = useAsyncData(() => apiClient.getAdminOrders(), []);
+  // =============================================================================
+  // DATA FETCHING - All filtering/sorting done in BACKEND via query API
+  // Frontend just displays data, NO logic here
+  // =============================================================================
+  
+  // Books - filtered and sorted by backend
+  const bookProductsState = useAsyncData(
+    () => apiClient.queryBooks({
+      search: bookSearch || undefined,
+      category: bookCategoryFilter || undefined,
+      stockFilter: bookStockFilter,
+      sortBy: bookSort,
+      sortDir: bookSortDir,
+    }),
+    [bookSearch, bookCategoryFilter, bookStockFilter, bookSort, bookSortDir]
+  );
+
+  // Non-books - filtered and sorted by backend
+  const nonBookProductsState = useAsyncData(
+    () => apiClient.queryNonBooks({
+      search: nonBookSearch || undefined,
+      category: nonBookCategoryFilter || undefined,
+      stockFilter: nonBookStockFilter,
+      sortBy: nonBookSort,
+      sortDir: nonBookSortDir,
+    }),
+    [nonBookSearch, nonBookCategoryFilter, nonBookStockFilter, nonBookSort, nonBookSortDir]
+  );
+
+  // Orders - filtered and sorted by backend
+  const ordersState = useAsyncData(
+    () => apiClient.queryOrders({
+      search: orderSearch || undefined,
+      statusFilter: orderStatusFilter,
+      sortBy: orderSort,
+      sortDir: orderSortDir,
+    }),
+    [orderSearch, orderStatusFilter, orderSort, orderSortDir]
+  );
+
+  // Dashboard summary
   const dashboardState = useAsyncData<AdminDashboardSummary | null>(
     () => apiClient.getAdminDashboardSummary(),
     [],
   );
 
-  // New entity data fetching
-  const authorsState = useAsyncData<AuthorItem[]>(() => apiClient.getAuthors(), []);
-  const publishersState = useAsyncData<PublisherItem[]>(() => apiClient.getPublishers(), []);
-  const manufacturersState = useAsyncData<ManufacturerItem[]>(() => apiClient.getManufacturers(), []);
-  const hardcopiesState = useAsyncData<HardcopyItem[]>(() => apiClient.getHardcopies(), []);
-  const softcopiesState = useAsyncData<SoftcopyItem[]>(() => apiClient.getSoftcopies(), []);
-
-  const bookProducts = useMemo(() => bookProductsState.data ?? [], [bookProductsState.data]);
-  const nonBookProducts = useMemo(() => nonBookProductsState.data ?? [], [nonBookProductsState.data]);
-  const authors = useMemo(() => authorsState.data ?? [], [authorsState.data]);
-  const publishers = useMemo(() => publishersState.data ?? [], [publishersState.data]);
-  const manufacturers = useMemo(() => manufacturersState.data ?? [], [manufacturersState.data]);
-  const hardcopies = useMemo(() => hardcopiesState.data ?? [], [hardcopiesState.data]);
-  const softcopies = useMemo(() => softcopiesState.data ?? [], [softcopiesState.data]);
-  const orders = useMemo(() => ordersState.data ?? [], [ordersState.data]);
-
-  const filteredBooks = useMemo(
-    () =>
-      bookProducts.filter((item) => {
-        const matchesName = item.name.toLowerCase().includes(bookSearch.toLowerCase());
-        const matchesCategory =
-          !bookCategoryFilter ||
-          (item.categories ?? []).some((c) => c.toLowerCase().includes(bookCategoryFilter.toLowerCase()));
-        return matchesName && matchesCategory;
-      }),
-    [bookProducts, bookSearch, bookCategoryFilter],
-  );
-  const sortedBooks = useMemo(() => {
-    const next = [...filteredBooks];
-    if (bookStockFilter !== 'all') {
-      next.splice(
-        0,
-        next.length,
-        ...next.filter((item) => {
-          const s = (item.stockStatus ?? '').toLowerCase();
-          if (bookStockFilter === 'in') return s !== 'out_of_stock' && s !== 'low_stock';
-          if (bookStockFilter === 'low') return s === 'low_stock';
-          return s === 'out_of_stock';
-        }),
-      );
-    }
-    next.sort((a, b) => {
-      const dir = bookSortDir === 'asc' ? 1 : -1;
-      if (bookSort === 'name') return dir * a.name.localeCompare(b.name);
-      if (bookSort === 'price') return dir * (a.price - b.price);
-      if (bookSort === 'stock') return dir * (a.stockQuantity - b.stockQuantity);
-      return dir * ((a.sold ?? 0) - (b.sold ?? 0));
-    });
-    return next;
-  }, [filteredBooks, bookSort, bookSortDir, bookStockFilter]);
-  const filteredNonBooks = useMemo(
-    () =>
-      nonBookProducts.filter((item) => {
-        const matchesName = item.name.toLowerCase().includes(nonBookSearch.toLowerCase());
-        const matchesCategory =
-          !nonBookCategoryFilter ||
-          (item.categories ?? []).some((c) => c.toLowerCase().includes(nonBookCategoryFilter.toLowerCase()));
-        return matchesName && matchesCategory;
-      }),
-    [nonBookProducts, nonBookSearch, nonBookCategoryFilter],
-  );
-  const sortedNonBooks = useMemo(() => {
-    const next = [...filteredNonBooks];
-    if (nonBookStockFilter !== 'all') {
-      next.splice(
-        0,
-        next.length,
-        ...next.filter((item) => {
-          const s = (item.stockStatus ?? '').toLowerCase();
-          if (nonBookStockFilter === 'in') return s !== 'out_of_stock' && s !== 'low_stock';
-          if (nonBookStockFilter === 'low') return s === 'low_stock';
-          return s === 'out_of_stock';
-        }),
-      );
-    }
-    next.sort((a, b) => {
-      const dir = nonBookSortDir === 'asc' ? 1 : -1;
-      if (nonBookSort === 'name') return dir * a.name.localeCompare(b.name);
-      if (nonBookSort === 'price') return dir * (a.price - b.price);
-      if (nonBookSort === 'stock') return dir * (a.stockQuantity - b.stockQuantity);
-      return dir * ((a.sold ?? 0) - (b.sold ?? 0));
-    });
-    return next;
-  }, [filteredNonBooks, nonBookSort, nonBookSortDir, nonBookStockFilter]);
-
-  // Authors filtering and sorting
-  const filteredAuthors = useMemo(
-    () => authors.filter((item) => item.fullName.toLowerCase().includes(authorSearch.toLowerCase())),
-    [authors, authorSearch],
-  );
-  const sortedAuthors = useMemo(() => {
-    if (authorSort === 'none') return filteredAuthors;
-    const next = [...filteredAuthors];
-    next.sort((a, b) => {
-      const dir = authorSortDir === 'asc' ? 1 : -1;
-      if (authorSort === 'authorId') return dir * (a.authorId - b.authorId);
-      if (authorSort === 'fullName') return dir * a.fullName.localeCompare(b.fullName);
-      return dir * (a.genre ?? '').localeCompare(b.genre ?? '');
-    });
-    return next;
-  }, [filteredAuthors, authorSort, authorSortDir]);
-
-  // Publishers filtering and sorting
-  const filteredPublishers = useMemo(
-    () => publishers.filter((item) => item.name.toLowerCase().includes(publisherSearch.toLowerCase())),
-    [publishers, publisherSearch],
-  );
-  const sortedPublishers = useMemo(() => {
-    if (publisherSort === 'none') return filteredPublishers;
-    const next = [...filteredPublishers];
-    next.sort((a, b) => {
-      const dir = publisherSortDir === 'asc' ? 1 : -1;
-      if (publisherSort === 'publisherId') return dir * (a.publisherId - b.publisherId);
-      if (publisherSort === 'name') return dir * a.name.localeCompare(b.name);
-      return dir * (a.specialization ?? '').localeCompare(b.specialization ?? '');
-    });
-    return next;
-  }, [filteredPublishers, publisherSort, publisherSortDir]);
-
-  // Manufacturers filtering and sorting
-  const filteredManufacturers = useMemo(
-    () => manufacturers.filter((item) => item.companyName.toLowerCase().includes(manufacturerSearch.toLowerCase())),
-    [manufacturers, manufacturerSearch],
-  );
-  const sortedManufacturers = useMemo(() => {
-    if (manufacturerSort === 'none') return filteredManufacturers;
-    const next = [...filteredManufacturers];
-    next.sort((a, b) => {
-      const dir = manufacturerSortDir === 'asc' ? 1 : -1;
-      if (manufacturerSort === 'taxIdNumber') return dir * a.taxIdNumber.localeCompare(b.taxIdNumber);
-      return dir * a.companyName.localeCompare(b.companyName);
-    });
-    return next;
-  }, [filteredManufacturers, manufacturerSort, manufacturerSortDir]);
-
-  // Hardcopies filtering and sorting
-  const filteredHardcopies = useMemo(
-    () => hardcopies.filter((item) => item.productName.toLowerCase().includes(hardcopySearch.toLowerCase())),
-    [hardcopies, hardcopySearch],
-  );
-  const sortedHardcopies = useMemo(() => {
-    if (hardcopySort === 'none') return filteredHardcopies;
-    const next = [...filteredHardcopies];
-    next.sort((a, b) => {
-      const dir = hardcopySortDir === 'asc' ? 1 : -1;
-      if (hardcopySort === 'productId') return dir * (a.productId - b.productId);
-      if (hardcopySort === 'productName') return dir * a.productName.localeCompare(b.productName);
-      if (hardcopySort === 'printEdition') return dir * (a.printEdition ?? '').localeCompare(b.printEdition ?? '');
-      return dir * (a.bindingType ?? '').localeCompare(b.bindingType ?? '');
-    });
-    return next;
-  }, [filteredHardcopies, hardcopySort, hardcopySortDir]);
-
-  // Softcopies filtering and sorting
-  const filteredSoftcopies = useMemo(
-    () => softcopies.filter((item) => item.productName.toLowerCase().includes(softcopySearch.toLowerCase())),
-    [softcopies, softcopySearch],
-  );
-  const sortedSoftcopies = useMemo(() => {
-    if (softcopySort === 'none') return filteredSoftcopies;
-    const next = [...filteredSoftcopies];
-    next.sort((a, b) => {
-      const dir = softcopySortDir === 'asc' ? 1 : -1;
-      if (softcopySort === 'productId') return dir * (a.productId - b.productId);
-      if (softcopySort === 'productName') return dir * a.productName.localeCompare(b.productName);
-      return dir * a.fileFormat.localeCompare(b.fileFormat);
-    });
-    return next;
-  }, [filteredSoftcopies, softcopySort, softcopySortDir]);
-
-  // Orders filtering and sorting
-  const filteredOrders = useMemo(
-    () => orders.filter((order) => {
-      const matchesSearch =
-        order.customerName.toLowerCase().includes(orderSearch.toLowerCase()) ||
-        order.orderId.toString().includes(orderSearch) ||
-        (order.customerEmail ?? '').toLowerCase().includes(orderSearch.toLowerCase());
-      const matchesStatus = orderStatusFilter === 'all' || order.orderStatus === orderStatusFilter;
-      return matchesSearch && matchesStatus;
+  // Authors - filtered and sorted by backend
+  const authorsState = useAsyncData(
+    () => apiClient.queryAuthors({
+      search: authorSearch || undefined,
+      sortBy: authorSort,
+      sortDir: authorSortDir,
     }),
-    [orders, orderSearch, orderStatusFilter],
+    [authorSearch, authorSort, authorSortDir]
   );
-  const sortedOrders = useMemo(() => {
-    if (orderSort === 'none') return filteredOrders;
-    const next = [...filteredOrders];
-    next.sort((a, b) => {
-      const dir = orderSortDir === 'asc' ? 1 : -1;
-      if (orderSort === 'orderId') return dir * (a.orderId - b.orderId);
-      if (orderSort === 'orderDate') return dir * (new Date(a.orderDate).getTime() - new Date(b.orderDate).getTime());
-      if (orderSort === 'total') return dir * (a.total - b.total);
-      return dir * a.customerName.localeCompare(b.customerName);
-    });
-    return next;
-  }, [filteredOrders, orderSort, orderSortDir]);
+
+  // Publishers - filtered and sorted by backend
+  const publishersState = useAsyncData(
+    () => apiClient.queryPublishers({
+      search: publisherSearch || undefined,
+      sortBy: publisherSort,
+      sortDir: publisherSortDir,
+    }),
+    [publisherSearch, publisherSort, publisherSortDir]
+  );
+
+  // Manufacturers - filtered and sorted by backend
+  const manufacturersState = useAsyncData(
+    () => apiClient.queryManufacturers({
+      search: manufacturerSearch || undefined,
+      sortBy: manufacturerSort,
+      sortDir: manufacturerSortDir,
+    }),
+    [manufacturerSearch, manufacturerSort, manufacturerSortDir]
+  );
+
+  // Hardcopies - filtered and sorted by backend
+  const hardcopiesState = useAsyncData(
+    () => apiClient.queryHardcopies({
+      search: hardcopySearch || undefined,
+      sortBy: hardcopySort,
+      sortDir: hardcopySortDir,
+    }),
+    [hardcopySearch, hardcopySort, hardcopySortDir]
+  );
+
+  // Softcopies - filtered and sorted by backend
+  const softcopiesState = useAsyncData(
+    () => apiClient.querySoftcopies({
+      search: softcopySearch || undefined,
+      sortBy: softcopySort,
+      sortDir: softcopySortDir,
+    }),
+    [softcopySearch, softcopySort, softcopySortDir]
+  );
+
+  // =============================================================================
+  // DATA - Already filtered/sorted from backend, just use directly
+  // =============================================================================
+  const sortedBooks = bookProductsState.data ?? [];
+  const sortedNonBooks = nonBookProductsState.data ?? [];
+  const sortedAuthors = authorsState.data ?? [];
+  const sortedPublishers = publishersState.data ?? [];
+  const sortedManufacturers = manufacturersState.data ?? [];
+  const sortedHardcopies = hardcopiesState.data ?? [];
+  const sortedSoftcopies = softcopiesState.data ?? [];
+  const sortedOrders = ordersState.data ?? [];
 
   const dashboardLoading = dashboardState.loading && !dashboardState.data;
   const kpis = dashboardState.data?.kpis ?? { revenue: 0, uniqueCustomers: 0, totalBooks: 0, totalOrders: 0 };

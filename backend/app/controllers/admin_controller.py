@@ -10,25 +10,33 @@ from ..views.voucher import VoucherCreateRequest, VoucherResponse, VoucherUpdate
 from ..views.staff import StaffCreateRequest, StaffResponse, StaffUpdateRequest
 from ..views.review import ReviewModerationResponse
 from ..views.customer_admin import AdminCustomerResponse
-from ..services import product_service, order_service, voucher_service, staff_service, review_service, customer_service, dashboard_service
-from ..services.order_service import CreateOrderRequest
+from ..services import (
+    admin_product_service,
+    admin_order_service,
+    admin_voucher_service,
+    admin_staff_service,
+    admin_review_service,
+    admin_customer_service,
+    admin_dashboard_service,
+)
+from ..services.admin_order_service import CreateOrderRequest
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 @router.get("/products", response_model=list[AdminProduct])
 def admin_products(db: Session = Depends(get_db)):
-    return product_service.list_products(db)
+    return admin_product_service.list_products(db)
 
 
 @router.get("/products/books", response_model=list[AdminProduct])
 def admin_books(db: Session = Depends(get_db)):
-    return product_service.list_books(db)
+    return admin_product_service.list_books(db)
 
 
 @router.get("/products/non-books", response_model=list[AdminProduct])
 def admin_non_books(db: Session = Depends(get_db)):
-    return product_service.list_non_books(db)
+    return admin_product_service.list_non_books(db)
 
 
 @router.post("/products", response_model=AdminProduct)
@@ -36,7 +44,7 @@ def create_product(
     payload: UpsertProductRequest,
     db: Session = Depends(get_db),
 ):
-    return product_service.create_product(db, payload)
+    return admin_product_service.create_product(db, payload)
 
 
 @router.put("/products/{product_id}", response_model=AdminProduct)
@@ -45,24 +53,24 @@ def update_product(
     payload: UpsertProductRequest,
     db: Session = Depends(get_db),
 ):
-    return product_service.update_product(db, product_id, payload)
+    return admin_product_service.update_product(db, product_id, payload)
 
 
 @router.delete("/products/{product_id}")
 def delete_product(product_id: int, db: Session = Depends(get_db)):
-    product_service.delete_product(db, product_id)
+    admin_product_service.delete_product(db, product_id)
     return {"status": "deleted"}
 
 
 @router.get("/orders", response_model=list[AdminOrderSummary])
 def admin_orders(db: Session = Depends(get_db)):
-    return order_service.list_orders(db)
+    return admin_order_service.list_orders(db)
 
 
 @router.post("/orders", response_model=AdminOrderSummary, status_code=status.HTTP_201_CREATED)
 def create_order(payload: CreateOrderRequest, db: Session = Depends(get_db)):
     """Create a new order on behalf of a customer (admin feature)."""
-    return order_service.create_order_for_customer(db, payload)
+    return admin_order_service.create_order_for_customer(db, payload)
 
 
 @router.post("/orders/{order_id}/status", response_model=AdminOrderSummary)
@@ -74,17 +82,17 @@ def update_order_status(
     status_value = payload.get("status")
     if not status_value:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Status is required")
-    return order_service.update_order_status(db, order_id, status_value)
+    return admin_order_service.update_order_status(db, order_id, status_value)
 
 
 @router.get("/vouchers", response_model=list[VoucherResponse])
 def list_vouchers(db: Session = Depends(get_db)):
-    return voucher_service.list_vouchers(db)
+    return admin_voucher_service.list_vouchers(db)
 
 
 @router.post("/vouchers", response_model=VoucherResponse, status_code=status.HTTP_201_CREATED)
 def create_voucher(payload: VoucherCreateRequest, db: Session = Depends(get_db)):
-    return voucher_service.create_voucher(db, payload)
+    return admin_voucher_service.create_voucher(db, payload)
 
 
 @router.put("/vouchers/{voucher_id}", response_model=VoucherResponse)
@@ -93,23 +101,23 @@ def update_voucher(
     payload: VoucherUpdateRequest,
     db: Session = Depends(get_db),
 ):
-    return voucher_service.update_voucher(db, voucher_id, payload)
+    return admin_voucher_service.update_voucher(db, voucher_id, payload)
 
 
 @router.delete("/vouchers/{voucher_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_voucher(voucher_id: int, db: Session = Depends(get_db)):
-    voucher_service.delete_voucher(db, voucher_id)
+    admin_voucher_service.delete_voucher(db, voucher_id)
     return None
 
 
 @router.get("/staff", response_model=list[StaffResponse])
 def list_staff(db: Session = Depends(get_db)):
-    return staff_service.list_staff(db)
+    return admin_staff_service.list_staff(db)
 
 
 @router.post("/staff", response_model=StaffResponse, status_code=status.HTTP_201_CREATED)
 def create_staff(payload: StaffCreateRequest, db: Session = Depends(get_db)):
-    return staff_service.create_staff(db, payload)
+    return admin_staff_service.create_staff(db, payload)
 
 
 @router.put("/staff/{staff_id}", response_model=StaffResponse)
@@ -118,37 +126,37 @@ def update_staff(
     payload: StaffUpdateRequest,
     db: Session = Depends(get_db),
 ):
-    return staff_service.update_staff(db, staff_id, payload)
+    return admin_staff_service.update_staff(db, staff_id, payload)
 
 
 @router.delete("/staff/{staff_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_staff_member(staff_id: str, db: Session = Depends(get_db)):
-    staff_service.delete_staff(db, staff_id)
+    admin_staff_service.delete_staff(db, staff_id)
     return None
 
 
 @router.get("/reviews", response_model=list[ReviewModerationResponse])
 def list_reviews(db: Session = Depends(get_db)):
-    return review_service.list_reviews(db)
+    return admin_review_service.list_reviews(db)
 
 
 @router.delete("/reviews/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_review(review_id: int, db: Session = Depends(get_db)):
-    review_service.delete_review(db, review_id)
+    admin_review_service.delete_review(db, review_id)
     return None
 
 
 @router.get("/customers", response_model=list[AdminCustomerResponse])
 def list_customers(db: Session = Depends(get_db)):
-    return customer_service.list_customers(db)
+    return admin_customer_service.list_customers(db)
 
 
 @router.delete("/customers/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_customer(customer_id: int, db: Session = Depends(get_db)):
-    customer_service.delete_customer(db, customer_id)
+    admin_customer_service.delete_customer(db, customer_id)
     return None
 
 
 @router.get("/dashboard/summary", response_model=AdminDashboardOverview)
 def dashboard_overview(db: Session = Depends(get_db)):
-    return dashboard_service.get_dashboard_overview(db)
+    return admin_dashboard_service.get_dashboard_overview(db)

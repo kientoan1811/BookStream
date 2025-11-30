@@ -248,3 +248,20 @@ export interface CustomerOption {
   email: string;
   defaultAddress: string | null;
 }
+
+/**
+ * Order calculation response from backend.
+ * ALL calculation is done in backend - frontend just displays these values.
+ */
+export interface OrderCalculation {
+  subtotal: number;
+  subtotal_formatted: string;
+  discount_amount: number;
+  discount_amount_formatted: string;
+  discount_percentage: number;
+  total: number;
+  total_formatted: string;
+  item_count: number;
+  unit_count: number;
+  voucher_code: string | null;
+}

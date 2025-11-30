@@ -8,7 +8,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..db.sql_utils import execute, fetch_all, fetch_one
-from ..views.admin import AdminProduct, UpsertProductRequest
+from ..utils.formatting import format_currency_vnd
+from ..views.admin import AdminProduct, UpsertProductRequest, ProductQueryParams
 
 # Using get_sold_a_product_type SQL function for accurate sold quantity calculation
 _ADMIN_PRODUCT_SELECT = """
@@ -407,3 +408,182 @@ def delete_product(db: Session, product_id: int) -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
     execute(db, "DELETE FROM product WHERE product_id = :product_id", {"product_id": product_id})
     db.commit()
+
+
+# =============================================================================
+# PRODUCT QUERY FUNCTIONS (filtering/sorting/searching)
+# =============================================================================
+
+def query_books(db: Session, params: ProductQueryParams) -> List[dict]:
+    """
+    Query books with filtering, searching, and sorting.
+    ALL logic handled in SQL/backend.
+    """
+    where_clauses = ["b.product_id IS NOT NULL"]
+    query_params = {}
+    
+    if params.search:
+        where_clauses.append("LOWER(p.name) LIKE LOWER(:search)")
+        query_params["search"] = f"%{params.search}%"
+    
+    if params.category:
+        where_clauses.append("""
+            EXISTS (
+                SELECT 1 FROM product_category pc2 
+                WHERE pc2.product_id = p.product_id 
+                AND LOWER(pc2.category) LIKE LOWER(:category)
+            )
+        """)
+        query_params["category"] = f"%{params.category}%"
+    
+    stock_filter_sql = ""
+    if params.stock_filter == 'in':
+        stock_filter_sql = "HAVING stock_status NOT IN ('out_of_stock', 'low_stock')"
+    elif params.stock_filter == 'low':
+        stock_filter_sql = "HAVING stock_status = 'low_stock'"
+    elif params.stock_filter == 'out':
+        stock_filter_sql = "HAVING stock_status = 'out_of_stock'"
+    
+    sort_column = {
+        'name': 'p.name',
+        'price': 'p.price',
+        'stock': 'p.stock_quantity',
+        'sold': 'sold_quantity'
+    }.get(params.sort_by, 'p.name')
+    
+    sort_direction = 'DESC' if params.sort_dir == 'desc' else 'ASC'
+    
+    sql = f"""
+        SELECT
+            p.product_id,
+            p.name,
+            p.price,
+            p.stock_quantity,
+            p.tax_id_number,
+            'book' AS product_type,
+            pub.name AS publisher,
+            m.company_name AS manufacturer,
+            GROUP_CONCAT(DISTINCT pc.category) AS category_names,
+            GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
+            COALESCE(get_sold_a_product_type(p.product_id), 0) AS sold_quantity,
+            CASE
+                WHEN p.stock_quantity = 0 THEN 'out_of_stock'
+                WHEN p.stock_quantity < 10 THEN 'low_stock'
+                ELSE 'ok'
+            END AS stock_status,
+            CONCAT(FORMAT(p.price, 0), ' ₫') AS price_formatted
+        FROM product p
+        JOIN book b ON b.product_id = p.product_id
+        LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
+        LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
+        LEFT JOIN product_category pc ON pc.product_id = p.product_id
+        LEFT JOIN book_author ba ON ba.book_id = p.product_id
+        LEFT JOIN authors a ON a.author_id = ba.author_id
+        WHERE {' AND '.join(where_clauses)}
+        GROUP BY p.product_id, p.name, p.price, p.stock_quantity, p.tax_id_number,
+                 pub.name, m.company_name
+        {stock_filter_sql}
+        ORDER BY {sort_column} {sort_direction}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [_build_query_product_dict(row) for row in rows]
+
+
+def query_non_books(db: Session, params: ProductQueryParams) -> List[dict]:
+    """
+    Query non-books with filtering, searching, and sorting.
+    ALL logic handled in SQL/backend.
+    """
+    where_clauses = ["nb.product_id IS NOT NULL"]
+    query_params = {}
+    
+    if params.search:
+        where_clauses.append("LOWER(p.name) LIKE LOWER(:search)")
+        query_params["search"] = f"%{params.search}%"
+    
+    if params.category:
+        where_clauses.append("""
+            EXISTS (
+                SELECT 1 FROM product_category pc2 
+                WHERE pc2.product_id = p.product_id 
+                AND LOWER(pc2.category) LIKE LOWER(:category)
+            )
+        """)
+        query_params["category"] = f"%{params.category}%"
+    
+    stock_filter_sql = ""
+    if params.stock_filter == 'in':
+        stock_filter_sql = "HAVING stock_status NOT IN ('out_of_stock', 'low_stock')"
+    elif params.stock_filter == 'low':
+        stock_filter_sql = "HAVING stock_status = 'low_stock'"
+    elif params.stock_filter == 'out':
+        stock_filter_sql = "HAVING stock_status = 'out_of_stock'"
+    
+    sort_column = {
+        'name': 'p.name',
+        'price': 'p.price',
+        'stock': 'p.stock_quantity',
+        'sold': 'sold_quantity'
+    }.get(params.sort_by, 'p.name')
+    
+    sort_direction = 'DESC' if params.sort_dir == 'desc' else 'ASC'
+    
+    sql = f"""
+        SELECT
+            p.product_id,
+            p.name,
+            p.price,
+            p.stock_quantity,
+            p.tax_id_number,
+            'non_book' AS product_type,
+            m.company_name AS manufacturer,
+            nb.item_type AS non_book_type,
+            nb.material AS non_book_material,
+            nb.brand AS non_book_brand,
+            GROUP_CONCAT(DISTINCT pc.category) AS category_names,
+            COALESCE(get_sold_a_product_type(p.product_id), 0) AS sold_quantity,
+            CASE
+                WHEN p.stock_quantity = 0 THEN 'out_of_stock'
+                WHEN p.stock_quantity < 10 THEN 'low_stock'
+                ELSE 'ok'
+            END AS stock_status,
+            CONCAT(FORMAT(p.price, 0), ' ₫') AS price_formatted
+        FROM product p
+        JOIN non_book nb ON nb.product_id = p.product_id
+        LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
+        LEFT JOIN product_category pc ON pc.product_id = p.product_id
+        WHERE {' AND '.join(where_clauses)}
+        GROUP BY p.product_id, p.name, p.price, p.stock_quantity, p.tax_id_number,
+                 m.company_name, nb.item_type, nb.material, nb.brand
+        {stock_filter_sql}
+        ORDER BY {sort_column} {sort_direction}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [_build_query_product_dict(row) for row in rows]
+
+
+def _build_query_product_dict(row: dict) -> dict:
+    """Build a product dictionary with all necessary fields for query results"""
+    categories = str(row.get("category_names") or "").split(",") if row.get("category_names") else []
+    authors = str(row.get("author_names") or "").split(",") if row.get("author_names") else []
+    
+    return {
+        "productId": row["product_id"],
+        "name": row["name"],
+        "price": float(row["price"]),
+        "priceFormatted": format_currency_vnd(float(row["price"])),
+        "stockQuantity": row["stock_quantity"],
+        "productType": row.get("product_type"),
+        "publisher": row.get("publisher"),
+        "manufacturer": row.get("manufacturer"),
+        "taxIdNumber": row.get("tax_id_number"),
+        "nonBookType": row.get("non_book_type"),
+        "nonBookBrand": row.get("non_book_brand"),
+        "nonBookMaterial": row.get("non_book_material"),
+        "categories": [c for c in categories if c and c != "None"],
+        "authors": [a for a in authors if a and a != "None"],
+        "stockStatus": row.get("stock_status", "ok"),
+        "sold": int(row.get("sold_quantity") or 0),
+    }

@@ -10,7 +10,9 @@ from ..views.catalog import (
     ReviewOut, PublisherItem, AuthorItem, ManufacturerItem, HardcopyItem, SoftcopyItem,
     CreateAuthorRequest, CreatePublisherRequest, CreateManufacturerRequest,
     UpdateAuthorRequest, UpdatePublisherRequest, UpdateManufacturerRequest,
-    UpdateHardcopyRequest, UpdateSoftcopyRequest
+    UpdateHardcopyRequest, UpdateSoftcopyRequest,
+    AuthorQueryParams, PublisherQueryParams, ManufacturerQueryParams,
+    HardcopyQueryParams, SoftcopyQueryParams
 )
 
 # Using get_avg_rating SQL function for average rating calculation
@@ -904,3 +906,184 @@ def delete_manufacturer(db: Session, tax_id_number: str) -> None:
     """Delete a manufacturer."""
     execute(db, "DELETE FROM manufacturer WHERE tax_id_number = :tax_id_number", {"tax_id_number": tax_id_number})
     db.commit()
+
+
+# =============================================================================
+# ENTITY QUERY FUNCTIONS (filtering/sorting/searching)
+# =============================================================================
+
+def query_authors(db: Session, params: AuthorQueryParams) -> List[dict]:
+    """Query authors with filtering and sorting - ALL in SQL"""
+    where_clause = "1=1"
+    query_params = {}
+    
+    if params.search:
+        where_clause = "LOWER(full_name) LIKE LOWER(:search)"
+        query_params["search"] = f"%{params.search}%"
+    
+    order_clause = "author_id"
+    if params.sort_by == 'fullName':
+        order_clause = "full_name"
+    elif params.sort_by == 'genre':
+        order_clause = "genre"
+    elif params.sort_by == 'authorId':
+        order_clause = "author_id"
+    
+    sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
+    
+    sql = f"""
+        SELECT author_id, full_name, biography, genre
+        FROM authors
+        WHERE {where_clause}
+        ORDER BY {order_clause} {sort_dir}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [{
+        "authorId": r["author_id"],
+        "fullName": r["full_name"],
+        "biography": r.get("biography"),
+        "genre": r.get("genre")
+    } for r in rows]
+
+
+def query_publishers(db: Session, params: PublisherQueryParams) -> List[dict]:
+    """Query publishers with filtering and sorting - ALL in SQL"""
+    where_clause = "1=1"
+    query_params = {}
+    
+    if params.search:
+        where_clause = "LOWER(name) LIKE LOWER(:search)"
+        query_params["search"] = f"%{params.search}%"
+    
+    order_clause = "publisher_id"
+    if params.sort_by == 'name':
+        order_clause = "name"
+    elif params.sort_by == 'specialization':
+        order_clause = "specialization"
+    elif params.sort_by == 'publisherId':
+        order_clause = "publisher_id"
+    
+    sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
+    
+    sql = f"""
+        SELECT publisher_id, name, specialization
+        FROM publisher
+        WHERE {where_clause}
+        ORDER BY {order_clause} {sort_dir}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [{
+        "publisherId": r["publisher_id"],
+        "name": r["name"],
+        "specialization": r.get("specialization")
+    } for r in rows]
+
+
+def query_manufacturers(db: Session, params: ManufacturerQueryParams) -> List[dict]:
+    """Query manufacturers with filtering and sorting - ALL in SQL"""
+    where_clause = "1=1"
+    query_params = {}
+    
+    if params.search:
+        where_clause = "LOWER(company_name) LIKE LOWER(:search)"
+        query_params["search"] = f"%{params.search}%"
+    
+    order_clause = "tax_id_number"
+    if params.sort_by == 'companyName':
+        order_clause = "company_name"
+    elif params.sort_by == 'taxIdNumber':
+        order_clause = "tax_id_number"
+    
+    sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
+    
+    sql = f"""
+        SELECT tax_id_number, company_name
+        FROM manufacturer
+        WHERE {where_clause}
+        ORDER BY {order_clause} {sort_dir}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [{
+        "taxIdNumber": r["tax_id_number"],
+        "companyName": r["company_name"]
+    } for r in rows]
+
+
+def query_hardcopies(db: Session, params: HardcopyQueryParams) -> List[dict]:
+    """Query hardcopies with filtering and sorting - ALL in SQL"""
+    where_clause = "1=1"
+    query_params = {}
+    
+    if params.search:
+        where_clause = "LOWER(p.name) LIKE LOWER(:search)"
+        query_params["search"] = f"%{params.search}%"
+    
+    order_clause = "h.product_id"
+    if params.sort_by == 'productName':
+        order_clause = "p.name"
+    elif params.sort_by == 'printEdition':
+        order_clause = "h.print_edition"
+    elif params.sort_by == 'bindingType':
+        order_clause = "h.binding_type"
+    elif params.sort_by == 'productId':
+        order_clause = "h.product_id"
+    
+    sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
+    
+    sql = f"""
+        SELECT h.product_id, p.name AS product_name, 
+               h.print_edition, h.binding_type, h.size
+        FROM hardcopy h
+        JOIN product p ON p.product_id = h.product_id
+        WHERE {where_clause}
+        ORDER BY {order_clause} {sort_dir}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [{
+        "productId": r["product_id"],
+        "productName": r["product_name"],
+        "printEdition": r.get("print_edition"),
+        "bindingType": r.get("binding_type"),
+        "size": r.get("size")
+    } for r in rows]
+
+
+def query_softcopies(db: Session, params: SoftcopyQueryParams) -> List[dict]:
+    """Query softcopies with filtering and sorting - ALL in SQL"""
+    where_clause = "1=1"
+    query_params = {}
+    
+    if params.search:
+        where_clause = "LOWER(p.name) LIKE LOWER(:search)"
+        query_params["search"] = f"%{params.search}%"
+    
+    order_clause = "s.product_id"
+    if params.sort_by == 'productName':
+        order_clause = "p.name"
+    elif params.sort_by == 'fileFormat':
+        order_clause = "s.file_format"
+    elif params.sort_by == 'productId':
+        order_clause = "s.product_id"
+    
+    sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
+    
+    sql = f"""
+        SELECT s.product_id, p.name AS product_name, 
+               s.file_format, s.license_key
+        FROM softcopy s
+        JOIN product p ON p.product_id = s.product_id
+        WHERE {where_clause}
+        ORDER BY {order_clause} {sort_dir}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [{
+        "productId": r["product_id"],
+        "productName": r["product_name"],
+        "fileFormat": r["file_format"],
+        "licenseKey": r.get("license_key")
+    } for r in rows]

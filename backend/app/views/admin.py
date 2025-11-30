@@ -75,3 +75,44 @@ class UpsertProductRequest(BaseModel):
     non_book_type: Optional[str] = None
     non_book_material: Optional[str] = None
     non_book_brand: Optional[str] = None
+
+
+# =============================================================================
+# QUERY PARAMETERS - for filtering/sorting endpoints
+# =============================================================================
+
+class ProductQueryParams(BaseModel):
+    """Parameters for querying products (books/non-books)"""
+    search: Optional[str] = None
+    category: Optional[str] = None
+    stock_filter: Optional[str] = None  # 'all', 'in', 'low', 'out'
+    sort_by: Optional[str] = 'name'  # 'name', 'price', 'stock', 'sold'
+    sort_dir: Optional[str] = 'asc'  # 'asc', 'desc'
+
+
+class OrderQueryParams(BaseModel):
+    """Parameters for querying orders"""
+    search: Optional[str] = None
+    status_filter: Optional[str] = 'all'  # 'all', 'Pending', 'Processing', 'Completed', 'Cancelled'
+    sort_by: Optional[str] = 'none'  # 'none', 'orderId', 'orderDate', 'total', 'customerName'
+    sort_dir: Optional[str] = 'desc'
+
+
+class OrderCalculationRequest(BaseModel):
+    """Request to calculate order totals"""
+    items: List[dict]  # [{ productId: int, quantity: int }]
+    voucher_id: Optional[int] = None
+
+
+class OrderCalculationResponse(BaseModel):
+    """Response with calculated order totals"""
+    subtotal: float
+    subtotal_formatted: str
+    discount_amount: float
+    discount_amount_formatted: str
+    discount_percentage: float
+    total: float
+    total_formatted: str
+    item_count: int
+    unit_count: int
+    voucher_code: Optional[str] = None
