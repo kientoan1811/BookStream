@@ -7,9 +7,9 @@ from pydantic import BaseModel, Field
 
 class VoucherResponse(BaseModel):
     voucher_id: int
-    code: str
+    code: str = Field(..., max_length=20)
     expiration_date: date | None = None
-    discount_percentage: float | None = None
+    discount_percentage: float | None = Field(default=None, ge=0, le=100)
     date_issued: date | None = None
 
     class Config:
@@ -17,14 +17,14 @@ class VoucherResponse(BaseModel):
 
 
 class VoucherCreateRequest(BaseModel):
-    code: str
+    code: str = Field(..., max_length=20)
     expiration_date: date | None = None
-    discount_percentage: float = Field(..., ge=0)
+    discount_percentage: float = Field(..., ge=0, le=100)
     date_issued: date | None = None
 
 
 class VoucherUpdateRequest(BaseModel):
-    code: str | None = None
+    code: str | None = Field(default=None, max_length=20)
     expiration_date: date | None = None
-    discount_percentage: float | None = Field(None, ge=0)
+    discount_percentage: float | None = Field(default=None, ge=0, le=100)
     date_issued: date | None = None

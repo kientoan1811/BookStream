@@ -37,7 +37,7 @@ class Publisher(Base):
     __tablename__ = "publisher"
 
     publisher_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     website: Mapped[Optional[str]] = mapped_column(String(255))
     address: Mapped[str] = mapped_column(String(255), nullable=False)
     specialization: Mapped[Optional[str]] = mapped_column(String(150))

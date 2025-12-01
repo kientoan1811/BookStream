@@ -3,23 +3,23 @@ from __future__ import annotations
 from datetime import date
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .base import ORMModel
 
 
 class AdminProduct(ORMModel):
     product_id: int
-    name: str
+    name: str = Field(..., max_length=255)
     price: float
     stock_quantity: int
     product_type: Optional[str] = None
-    publisher: Optional[str]
-    manufacturer: Optional[str]
-    tax_id_number: Optional[str] = None
-    non_book_type: Optional[str] = None
-    non_book_brand: Optional[str] = None
-    non_book_material: Optional[str] = None
+    publisher: Optional[str] = Field(default=None, max_length=150)
+    manufacturer: Optional[str] = Field(default=None, max_length=150)
+    tax_id_number: Optional[str] = Field(default=None, max_length=20)
+    non_book_type: Optional[str] = Field(default=None, max_length=100)
+    non_book_brand: Optional[str] = Field(default=None, max_length=100)
+    non_book_material: Optional[str] = Field(default=None, max_length=100)
     categories: List[str]
     authors: List[str]
     stock_status: Optional[str] = None
@@ -53,28 +53,28 @@ class AdminOrderSummary(ORMModel):
 
 
 class UpsertProductRequest(BaseModel):
-    name: str
+    name: str = Field(..., max_length=255)
     description: Optional[str] = None
-    price: float
-    stock_quantity: int
-    tax_id_number: Optional[str] = None
+    price: float = Field(..., ge=0)
+    stock_quantity: int = Field(..., ge=0)
+    tax_id_number: Optional[str] = Field(default=None, max_length=20)
     product_type: str = "book"  # book | non_book
     publisher_id: Optional[int] = None
-    isbn: Optional[str] = None
+    isbn: Optional[str] = Field(default=None, max_length=20)
     publication_date: Optional[str] = None
-    edition: Optional[str] = None
+    edition: Optional[str] = Field(default=None, max_length=50)
     author_ids: List[int] = []
-    categories: List[str] = []
+    categories: List[str] = Field(default=[], max_length=20)  # max 20 categories
     is_hardcopy: bool = False
-    hardcopy_binding: Optional[str] = None
-    hardcopy_size: Optional[str] = None
-    hardcopy_print_edition: Optional[str] = None
+    hardcopy_binding: Optional[str] = Field(default=None, max_length=50)
+    hardcopy_size: Optional[str] = Field(default=None, max_length=50)
+    hardcopy_print_edition: Optional[str] = Field(default=None, max_length=100)
     has_softcopy: bool = False
-    softcopy_license_key: Optional[str] = None
-    softcopy_file_format: Optional[str] = None
-    non_book_type: Optional[str] = None
-    non_book_material: Optional[str] = None
-    non_book_brand: Optional[str] = None
+    softcopy_license_key: Optional[str] = Field(default=None, max_length=100)
+    softcopy_file_format: Optional[str] = Field(default=None, max_length=50)
+    non_book_type: Optional[str] = Field(default=None, max_length=100)
+    non_book_material: Optional[str] = Field(default=None, max_length=100)
+    non_book_brand: Optional[str] = Field(default=None, max_length=100)
 
 
 # =============================================================================
