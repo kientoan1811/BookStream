@@ -42,94 +42,102 @@ const FilterPanel = ({
   };
 
   return (
-    <aside className="panel" style={{ minWidth: 260 }}>
-      <h3>Filters</h3>
+    <aside className="filter-panel">
+      <h3 className="filter-panel-title">Filters</h3>
 
       <form
         onSubmit={(event) => {
           event.preventDefault();
           onSubmitSearch();
         }}
-        style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}
+        className="filter-search-form"
       >
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          Search
+        <label>
+          <span className="filter-search-label">Search</span>
           <input
+            className="filter-search-input"
             value={searchDraft}
             onChange={(event) => onSearchDraftChange(event.target.value)}
             placeholder="Type then press Enter"
           />
         </label>
-        <button type="submit" className="btn btn-secondary" style={{ alignSelf: 'flex-start' }}>
+        <button type="submit" className="filter-search-btn">
           Search
         </button>
       </form>
 
-      <div style={{ marginTop: 20 }}>
-        <h4>Categories</h4>
-        {availableCategories.map((category) => (
-          <label key={category} style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
-            <input
-              type="checkbox"
-              checked={filters.categories.includes(category)}
-              onChange={() => toggleCategory(category)}
-            />
-            {category}
-          </label>
-        ))}
+      <div className="filter-section">
+        <h4 className="filter-section-title">Categories</h4>
+        <div className="filter-options">
+          {availableCategories.map((category) => (
+            <label key={category} className="filter-option">
+              <input
+                type="checkbox"
+                checked={filters.categories.includes(category)}
+                onChange={() => toggleCategory(category)}
+              />
+              {category}
+            </label>
+          ))}
+        </div>
       </div>
 
-      <div style={{ marginTop: 20 }}>
-        <h4>Price Range</h4>
-        <div style={{ display: 'flex', gap: 10 }}>
+      <div className="filter-section">
+        <h4 className="filter-section-title">Price Range</h4>
+        <div className="filter-price-inputs">
           <input
             type="number"
+            className="filter-price-input"
             value={filters.priceRange[0]}
             min={priceRangeLimit[0]}
             max={priceRangeLimit[1]}
             onChange={(event) => onChange({ ...filters, priceRange: [Number(event.target.value), filters.priceRange[1]] })}
-            style={{ width: '50%' }}
           />
+          <span style={{ color: '#94a3b8' }}>–</span>
           <input
             type="number"
+            className="filter-price-input"
             value={filters.priceRange[1]}
             min={priceRangeLimit[0]}
             max={priceRangeLimit[1]}
             onChange={(event) => onChange({ ...filters, priceRange: [filters.priceRange[0], Number(event.target.value)] })}
-            style={{ width: '50%' }}
           />
         </div>
-        <small style={{ color: '#94a3b8' }}>
-          Min: {priceRangeLimit[0]} – Max: {priceRangeLimit[1]}
-        </small>
+        <p className="filter-price-hint">
+          Min: {priceRangeLimit[0].toLocaleString()} – Max: {priceRangeLimit[1].toLocaleString()}
+        </p>
       </div>
 
-      <div style={{ marginTop: 20 }}>
-        <h4>Publishers</h4>
-        {availablePublishers.map((publisher) => (
-          <label key={publisher} style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
-            <input
-              type="checkbox"
-              checked={filters.publishers.includes(publisher)}
-              onChange={() => togglePublisher(publisher)}
-            />
-            {publisher}
-          </label>
-        ))}
+      <div className="filter-section">
+        <h4 className="filter-section-title">Publishers</h4>
+        <div className="filter-options">
+          {availablePublishers.map((publisher) => (
+            <label key={publisher} className="filter-option">
+              <input
+                type="checkbox"
+                checked={filters.publishers.includes(publisher)}
+                onChange={() => togglePublisher(publisher)}
+              />
+              {publisher}
+            </label>
+          ))}
+        </div>
       </div>
 
-      <div style={{ marginTop: 20 }}>
-        <h4>Customer Rating</h4>
-        {ratingOptions.map((rating) => (
-          <label key={rating} style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
-            <input
-              type="radio"
-              checked={filters.minRating === rating}
-              onChange={() => onChange({ ...filters, minRating: rating })}
-            />
-            {rating ? `${rating}+ stars` : 'All ratings'}
-          </label>
-        ))}
+      <div className="filter-section">
+        <h4 className="filter-section-title">Customer Rating</h4>
+        <div className="filter-options">
+          {ratingOptions.map((rating) => (
+            <label key={rating} className="filter-option">
+              <input
+                type="radio"
+                checked={filters.minRating === rating}
+                onChange={() => onChange({ ...filters, minRating: rating })}
+              />
+              {rating ? `${rating}+ stars` : 'All ratings'}
+            </label>
+          ))}
+        </div>
       </div>
     </aside>
   );

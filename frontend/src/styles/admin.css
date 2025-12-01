@@ -37,7 +37,7 @@
 .admin-layout {
   display: grid;
   grid-template-columns: 220px 1fr;
-  min-height: 100vh;
+  min-height: calc(100vh - 80px);
   background: var(--admin-bg);
 }
 
@@ -47,8 +47,8 @@
   border-right: 1px solid var(--admin-border);
   padding: 20px 12px;
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: 80px;
+  height: calc(100vh - 80px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;

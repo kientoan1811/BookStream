@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { apiClient } from '../../services/ApiClient';
 import type { ManufacturerItem } from '../../types';
 
@@ -469,7 +470,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-container" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -680,7 +681,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
           display: flex;
           align-items: center;
           justify-content: center;
-          z-index: 1000;
+          z-index: 2000;
           padding: 20px;
         }
 
@@ -689,8 +690,8 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
           border-radius: 16px;
           width: 100%;
           max-width: 700px;
-          max-height: 90vh;
-          height: 90vh;
+          max-height: calc(100vh - 40px);
+          height: calc(100vh - 40px);
           display: flex;
           flex-direction: column;
           box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
@@ -919,7 +920,8 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
           flex-shrink: 0;
         }
       `}</style>
-    </div>
+    </div>,
+    document.body
   );
 };
 

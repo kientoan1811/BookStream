@@ -72,7 +72,7 @@ const CategoriesPage = () => {
   const maxPrice = filtersState.data?.maxPrice ?? defaultFilters.priceRange[1];
 
   return (
-    <div style={{ display: 'flex', gap: 40 }}>
+    <div className="category-layout">
       <FilterPanel
         filters={filters}
         searchDraft={searchDraft}
@@ -96,13 +96,13 @@ const CategoriesPage = () => {
           navigate(`/categories${params.toString() ? `?${params.toString()}` : ''}`, { replace: true });
         }}
       />
-      <section style={{ flex: 1 }}>
-        <div className="section-header">
-          <div>
+      <section className="category-main">
+        <div className="category-header">
+          <div className="category-header-info">
             <h2>All Books ({booksState.data.total})</h2>
-            <p style={{ color: '#94a3b8', margin: 0 }}>Filter and sort the full catalog in real time.</p>
+            <p>Filter and sort the full catalog in real time.</p>
           </div>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} style={{ padding: '10px 16px', borderRadius: 999, border: '1px solid var(--border-color)' }}>
+          <select className="category-sort-select" value={sort} onChange={(event) => setSort(event.target.value)}>
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -115,14 +115,14 @@ const CategoriesPage = () => {
             <BookCard key={book.productId} book={book} />
           ))}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 24 }}>
-          <button className="btn btn-secondary" disabled={page === 1} onClick={() => setPage((prev) => Math.max(1, prev - 1))}>
+        <div className="pagination">
+          <button className="pagination-btn" disabled={page === 1} onClick={() => setPage((prev) => Math.max(1, prev - 1))}>
             Previous
           </button>
-          <span>
-            Page {page} / {totalPages}
+          <span className="pagination-info">
+            Page {page} of {totalPages}
           </span>
-          <button className="btn btn-secondary" disabled={page === totalPages} onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}>
+          <button className="pagination-btn" disabled={page === totalPages} onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}>
             Next
           </button>
         </div>
