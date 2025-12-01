@@ -1,11 +1,12 @@
 ﻿import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { apiClient } from '../services/ApiClient';
 import { formatCurrency } from '../utils/format';
-import type { AdminDashboardSummary, AdminProduct } from '../types';
+import type { AdminDashboardSummary, AdminProduct, AdminOrderSummary } from '../types';
 import AddBookModal from '../components/admin/AddBookModal';
 import AddNonBookModal from '../components/admin/AddNonBookModal';
 import CreateOrderModal from '../components/admin/CreateOrderModal';
@@ -104,6 +105,9 @@ const AdminDashboardPage = () => {
   const [editHardcopyData, setEditHardcopyData] = useState<{ productId: number; productName: string; data: HardcopyFormData } | null>(null);
   const [editSoftcopyData, setEditSoftcopyData] = useState<{ productId: number; productName: string; data: SoftcopyFormData } | null>(null);
   const [isCreateOrderModalOpen, setIsCreateOrderModalOpen] = useState(false);
+  
+  // Order detail modal state
+  const [selectedOrderDetail, setSelectedOrderDetail] = useState<AdminOrderSummary | null>(null);
 
   // Delete confirmation modal state
   const [deleteConfirm, setDeleteConfirm] = useState<{
@@ -1081,7 +1085,36 @@ const AdminDashboardPage = () => {
                     <tbody>
                       {(ordersState.data ?? []).slice(0, 10).map((order) => (
                         <tr key={order.orderId}>
-                          <td><strong>#{order.orderId}</strong></td>
+                          <td>
+                            <span 
+                              className="order-id-link" 
+                              onClick={() => setSelectedOrderDetail(order)}
+                              style={{
+                                display: 'inline-block',
+                                background: '#3b82f6',
+                                color: '#fff',
+                                padding: '6px 14px',
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '13px',
+                                transition: 'all 0.2s ease',
+                                boxShadow: '0 2px 4px rgba(59, 130, 246, 0.3)'
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.background = '#2563eb';
+                                e.currentTarget.style.transform = 'translateY(-1px)';
+                                e.currentTarget.style.boxShadow = '0 4px 8px rgba(59, 130, 246, 0.4)';
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.background = '#3b82f6';
+                                e.currentTarget.style.transform = 'translateY(0)';
+                                e.currentTarget.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.3)';
+                              }}
+                            >
+                              #{order.orderId}
+                            </span>
+                          </td>
                           <td>
                             <div className="admin-order-info">
                               <div className="admin-order-avatar">{order.customerName?.charAt(0) || '?'}</div>
@@ -1397,7 +1430,36 @@ const AdminDashboardPage = () => {
                   <tbody>
                     {sortedOrders.map((order) => (
                       <tr key={order.orderId}>
-                        <td><strong>#{order.orderId}</strong></td>
+                        <td>
+                          <span 
+                            className="order-id-link" 
+                            onClick={() => setSelectedOrderDetail(order)}
+                            style={{
+                              display: 'inline-block',
+                              background: '#3b82f6',
+                              color: '#fff',
+                              padding: '6px 14px',
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              fontWeight: '600',
+                              fontSize: '13px',
+                              transition: 'all 0.2s ease',
+                              boxShadow: '0 2px 4px rgba(59, 130, 246, 0.3)'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = '#2563eb';
+                              e.currentTarget.style.transform = 'translateY(-1px)';
+                              e.currentTarget.style.boxShadow = '0 4px 8px rgba(59, 130, 246, 0.4)';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background = '#3b82f6';
+                              e.currentTarget.style.transform = 'translateY(0)';
+                              e.currentTarget.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.3)';
+                            }}
+                          >
+                            #{order.orderId}
+                          </span>
+                        </td>
                         <td>{new Date(order.orderDate).toLocaleDateString()}</td>
                         <td>
                           <div className="admin-order-info">
@@ -2095,6 +2157,305 @@ const AdminDashboardPage = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Order Detail Modal */}
+      {selectedOrderDetail && createPortal(
+        <div className="order-detail-overlay" onClick={() => setSelectedOrderDetail(null)}>
+          <div className="order-detail-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="order-detail-header">
+              <h2>Order #{selectedOrderDetail.orderId}</h2>
+              <button className="order-detail-close" onClick={() => setSelectedOrderDetail(null)}>×</button>
+            </div>
+            <div className="order-detail-body">
+              {/* Order Status Section */}
+              <div className="order-detail-section">
+                <h3>Order Information</h3>
+                <div className="order-detail-grid">
+                  <div className="order-detail-item">
+                    <label>Order Date</label>
+                    <span>{new Date(selectedOrderDetail.orderDate).toLocaleString()}</span>
+                  </div>
+                  <div className="order-detail-item">
+                    <label>Order Status</label>
+                    <span className={`admin-badge admin-badge-${
+                      selectedOrderDetail.orderStatus === 'Completed' ? 'success' :
+                      selectedOrderDetail.orderStatus === 'Pending' ? 'warning' :
+                      selectedOrderDetail.orderStatus === 'Cancelled' ? 'danger' : 'info'
+                    }`}>
+                      {selectedOrderDetail.orderStatus}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Customer Section */}
+              <div className="order-detail-section">
+                <h3>Customer Details</h3>
+                <div className="order-detail-grid">
+                  <div className="order-detail-item">
+                    <label>Name</label>
+                    <span>{selectedOrderDetail.customerName}</span>
+                  </div>
+                  <div className="order-detail-item">
+                    <label>Email</label>
+                    <span>{selectedOrderDetail.customerEmail || 'N/A'}</span>
+                  </div>
+                  <div className="order-detail-item full-width">
+                    <label>Address</label>
+                    <span>{selectedOrderDetail.customerAddress || 'N/A'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Payment Section */}
+              <div className="order-detail-section">
+                <h3>Payment Information</h3>
+                <div className="order-detail-grid">
+                  <div className="order-detail-item">
+                    <label>Payment Status</label>
+                    <span className={`admin-badge admin-badge-${
+                      selectedOrderDetail.paymentStatus === 'Completed' ? 'success' :
+                      selectedOrderDetail.paymentStatus === 'Failed' ? 'danger' : 'warning'
+                    }`}>
+                      {selectedOrderDetail.paymentStatus || 'Pending'}
+                    </span>
+                  </div>
+                  <div className="order-detail-item">
+                    <label>Payment Method</label>
+                    <span>{selectedOrderDetail.paymentProvider || 'N/A'}</span>
+                  </div>
+                  {selectedOrderDetail.paymentBank && (
+                    <div className="order-detail-item">
+                      <label>Provider</label>
+                      <span>{selectedOrderDetail.paymentBank}</span>
+                    </div>
+                  )}
+                  {selectedOrderDetail.transactionReference && (
+                    <div className="order-detail-item">
+                      <label>Transaction Ref</label>
+                      <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{selectedOrderDetail.transactionReference}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Shipping Section */}
+              <div className="order-detail-section">
+                <h3>Shipping Information</h3>
+                <div className="order-detail-grid">
+                  <div className="order-detail-item">
+                    <label>Shipping Method</label>
+                    <span>{selectedOrderDetail.shippingMethod || 'Standard'}</span>
+                  </div>
+                  <div className="order-detail-item full-width">
+                    <label>Shipping Address</label>
+                    <span>{selectedOrderDetail.shippingAddress || selectedOrderDetail.customerAddress || 'N/A'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Products Section */}
+              <div className="order-detail-section">
+                <h3>Products ({selectedOrderDetail.items?.length || 0} items)</h3>
+                <div className="order-detail-products">
+                  <table className="order-detail-table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th style={{ textAlign: 'center' }}>Qty</th>
+                        <th style={{ textAlign: 'right' }}>Unit Price</th>
+                        <th style={{ textAlign: 'right' }}>Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(selectedOrderDetail.items || []).map((item, idx) => (
+                        <tr key={idx}>
+                          <td>
+                            <div style={{ fontWeight: 500 }}>{item.name}</div>
+                          </td>
+                          <td style={{ textAlign: 'center' }}>{item.quantity}</td>
+                          <td style={{ textAlign: 'right' }}>{formatCurrency(item.price)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatCurrency(item.price * item.quantity)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={3} style={{ textAlign: 'right', fontWeight: 600 }}>Total:</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700, fontSize: 16, color: 'var(--admin-primary)' }}>
+                          {formatCurrency(selectedOrderDetail.total)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div className="order-detail-footer">
+              <button className="admin-btn admin-btn-secondary" onClick={() => setSelectedOrderDetail(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+          <style>{`
+            .order-detail-overlay {
+              position: fixed;
+              inset: 0;
+              background: rgba(15, 23, 42, 0.6);
+              backdrop-filter: blur(4px);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              z-index: 2000;
+              padding: 20px;
+            }
+            .order-detail-modal {
+              background: #fff;
+              border-radius: 16px;
+              width: 100%;
+              max-width: 700px;
+              max-height: calc(100vh - 40px);
+              display: flex;
+              flex-direction: column;
+              box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            }
+            .order-detail-header {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              padding: 20px 24px;
+              border-bottom: 1px solid var(--admin-border);
+            }
+            .order-detail-header h2 {
+              margin: 0;
+              font-size: 20px;
+              font-weight: 600;
+              color: var(--admin-text-primary);
+            }
+            .order-detail-close {
+              background: none;
+              border: none;
+              font-size: 28px;
+              color: #64748b;
+              cursor: pointer;
+              line-height: 1;
+              padding: 0;
+              width: 32px;
+              height: 32px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border-radius: 8px;
+              transition: background 0.2s;
+            }
+            .order-detail-close:hover {
+              background: #f1f5f9;
+              color: #0f172a;
+            }
+            .order-detail-body {
+              flex: 1;
+              overflow-y: auto;
+              padding: 24px;
+            }
+            .order-detail-section {
+              margin-bottom: 24px;
+            }
+            .order-detail-section:last-child {
+              margin-bottom: 0;
+            }
+            .order-detail-section h3 {
+              margin: 0 0 12px 0;
+              font-size: 14px;
+              font-weight: 600;
+              color: var(--admin-text-primary);
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              padding-bottom: 8px;
+              border-bottom: 1px solid var(--admin-border);
+            }
+            .order-detail-grid {
+              display: grid;
+              grid-template-columns: repeat(2, 1fr);
+              gap: 16px;
+            }
+            .order-detail-item {
+              display: flex;
+              flex-direction: column;
+              gap: 4px;
+            }
+            .order-detail-item.full-width {
+              grid-column: 1 / -1;
+            }
+            .order-detail-item label {
+              font-size: 12px;
+              font-weight: 500;
+              color: var(--admin-text-secondary);
+              text-transform: uppercase;
+              letter-spacing: 0.3px;
+            }
+            .order-detail-item span {
+              font-size: 14px;
+              color: var(--admin-text-primary);
+            }
+            .order-detail-products {
+              background: #f8fafc;
+              border-radius: 8px;
+              overflow: hidden;
+            }
+            .order-detail-table {
+              width: 100%;
+              border-collapse: collapse;
+            }
+            .order-detail-table th {
+              background: #f1f5f9;
+              padding: 10px 12px;
+              font-size: 11px;
+              font-weight: 600;
+              text-transform: uppercase;
+              letter-spacing: 0.3px;
+              color: var(--admin-text-secondary);
+              text-align: left;
+            }
+            .order-detail-table td {
+              padding: 12px;
+              border-bottom: 1px solid #e2e8f0;
+            }
+            .order-detail-table tbody tr:last-child td {
+              border-bottom: none;
+            }
+            .order-detail-table tfoot td {
+              padding: 12px;
+              background: #f1f5f9;
+              border-top: 2px solid #e2e8f0;
+            }
+            .order-detail-footer {
+              display: flex;
+              justify-content: flex-end;
+              gap: 12px;
+              padding: 16px 24px;
+              border-top: 1px solid var(--admin-border);
+              background: #f8fafc;
+              border-radius: 0 0 16px 16px;
+            }
+            .order-id-link {
+              display: inline-block;
+              color: var(--admin-primary);
+              background: #e0f2fe;
+              padding: 4px 10px;
+              border-radius: 6px;
+              cursor: pointer;
+              text-decoration: none;
+              font-weight: 600;
+              transition: all 0.15s ease;
+            }
+            .order-id-link:hover {
+              background: var(--admin-primary);
+              color: #fff;
+            }
+          `}</style>
+        </div>,
+        document.body
       )}
     </div>
   );
