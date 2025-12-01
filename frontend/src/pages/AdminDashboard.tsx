@@ -21,19 +21,22 @@ import {
   type HardcopyFormData,
   type SoftcopyFormData,
 } from '../components/admin/EntityModals';
+import '../styles/admin.css';
 
 type Section = 'overview' | 'books' | 'nonbooks' | 'orders' | 'authors' | 'publishers' | 'manufacturers' | 'hardcopies' | 'softcopies';
 
-const statusColor = (status: string) => {
-  const palette: Record<string, string> = {
-    pending: '#eab308',
-    confirmed: '#2563eb',
-    shipping: '#06b6d4',
-    completed: '#16a34a',
-    cancelled: '#dc2626',
-  };
-  return palette[status.toLowerCase()] ?? '#475569';
-};
+// Navigation items
+const navItems: { key: Section; label: string }[] = [
+  { key: 'overview', label: 'Dashboard' },
+  { key: 'books', label: 'Books' },
+  { key: 'nonbooks', label: 'Non-Books' },
+  { key: 'orders', label: 'Orders' },
+  { key: 'authors', label: 'Authors' },
+  { key: 'publishers', label: 'Publishers' },
+  { key: 'manufacturers', label: 'Manufacturers' },
+  { key: 'hardcopies', label: 'Hardcopies' },
+  { key: 'softcopies', label: 'Softcopies' },
+];
 
 const AdminDashboardPage = () => {
   const { staffProfile } = useAuth();
@@ -101,6 +104,14 @@ const AdminDashboardPage = () => {
   const [editHardcopyData, setEditHardcopyData] = useState<{ productId: number; productName: string; data: HardcopyFormData } | null>(null);
   const [editSoftcopyData, setEditSoftcopyData] = useState<{ productId: number; productName: string; data: SoftcopyFormData } | null>(null);
   const [isCreateOrderModalOpen, setIsCreateOrderModalOpen] = useState(false);
+
+  // Delete confirmation modal state
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   // New section states
   const [authorSearch, setAuthorSearch] = useState('');
@@ -441,12 +452,19 @@ const AdminDashboardPage = () => {
     });
   };
 
-  const handleDeleteBook = async (productId: number) => {
+  const handleDeleteBook = async (productId: number, productName: string) => {
     if (!staffProfile) return;
-    const confirmed = window.confirm('Delete this book?');
-    if (!confirmed) return;
-    await apiClient.deleteAdminProduct(productId);
-    await bookProductsState.refresh();
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Book',
+      message: `Are you sure you want to delete "${productName}"? This action cannot be undone.`,
+      onConfirm: async () => {
+        await apiClient.deleteAdminProduct(productId);
+        await bookProductsState.refresh();
+        showToast('Book deleted successfully');
+        setDeleteConfirm(null);
+      },
+    });
   };
 
   const handleAddNonBookFromModal = async (formData: any): Promise<boolean> => {
@@ -582,78 +600,115 @@ const AdminDashboardPage = () => {
     });
   };
 
-  const handleDeleteNonBook = async (productId: number) => {
+  const handleDeleteNonBook = async (productId: number, productName: string) => {
     if (!staffProfile) return;
-    const confirmed = window.confirm('Delete this non-book?');
-    if (!confirmed) return;
-    await apiClient.deleteAdminProduct(productId);
-    await nonBookProductsState.refresh();
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Non-Book',
+      message: `Are you sure you want to delete "${productName}"? This action cannot be undone.`,
+      onConfirm: async () => {
+        await apiClient.deleteAdminProduct(productId);
+        await nonBookProductsState.refresh();
+        showToast('Non-book deleted successfully');
+        setDeleteConfirm(null);
+      },
+    });
   };
 
   // Delete handlers for new entities
-  const handleDeleteAuthor = async (authorId: number) => {
+  const handleDeleteAuthor = async (authorId: number, authorName: string) => {
     if (!staffProfile) return;
-    const confirmed = window.confirm('Delete this author? This may affect associated books.');
-    if (!confirmed) return;
-    try {
-      await apiClient.deleteAuthor(authorId);
-      await authorsState.refresh();
-      showToast('Author deleted successfully');
-    } catch (error) {
-      showToast('Failed to delete author');
-    }
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Author',
+      message: `Are you sure you want to delete "${authorName}"? This may affect associated books.`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteAuthor(authorId);
+          await authorsState.refresh();
+          showToast('Author deleted successfully');
+        } catch (error) {
+          showToast('Failed to delete author');
+        }
+        setDeleteConfirm(null);
+      },
+    });
   };
 
-  const handleDeletePublisher = async (publisherId: number) => {
+  const handleDeletePublisher = async (publisherId: number, publisherName: string) => {
     if (!staffProfile) return;
-    const confirmed = window.confirm('Delete this publisher? This may affect associated books.');
-    if (!confirmed) return;
-    try {
-      await apiClient.deletePublisher(publisherId);
-      await publishersState.refresh();
-      showToast('Publisher deleted successfully');
-    } catch (error) {
-      showToast('Failed to delete publisher');
-    }
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Publisher',
+      message: `Are you sure you want to delete "${publisherName}"? This may affect associated books.`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deletePublisher(publisherId);
+          await publishersState.refresh();
+          showToast('Publisher deleted successfully');
+        } catch (error) {
+          showToast('Failed to delete publisher');
+        }
+        setDeleteConfirm(null);
+      },
+    });
   };
 
-  const handleDeleteManufacturer = async (taxIdNumber: string) => {
+  const handleDeleteManufacturer = async (taxIdNumber: string, companyName: string) => {
     if (!staffProfile) return;
-    const confirmed = window.confirm('Delete this manufacturer? This may affect associated products.');
-    if (!confirmed) return;
-    try {
-      await apiClient.deleteManufacturer(taxIdNumber);
-      await manufacturersState.refresh();
-      showToast('Manufacturer deleted successfully');
-    } catch (error) {
-      showToast('Failed to delete manufacturer');
-    }
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Manufacturer',
+      message: `Are you sure you want to delete "${companyName}"? This may affect associated products.`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteManufacturer(taxIdNumber);
+          await manufacturersState.refresh();
+          showToast('Manufacturer deleted successfully');
+        } catch (error) {
+          showToast('Failed to delete manufacturer');
+        }
+        setDeleteConfirm(null);
+      },
+    });
   };
 
-  const handleDeleteHardcopy = async (productId: number) => {
+  const handleDeleteHardcopy = async (productId: number, productName: string) => {
     if (!staffProfile) return;
-    const confirmed = window.confirm('Delete this hardcopy entry?');
-    if (!confirmed) return;
-    try {
-      await apiClient.deleteHardcopy(productId);
-      await hardcopiesState.refresh();
-      showToast('Hardcopy deleted successfully');
-    } catch (error) {
-      showToast('Failed to delete hardcopy');
-    }
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Hardcopy',
+      message: `Are you sure you want to delete the hardcopy entry for "${productName}"?`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteHardcopy(productId);
+          await hardcopiesState.refresh();
+          showToast('Hardcopy deleted successfully');
+        } catch (error) {
+          showToast('Failed to delete hardcopy');
+        }
+        setDeleteConfirm(null);
+      },
+    });
   };
 
-  const handleDeleteSoftcopy = async (productId: number) => {
+  const handleDeleteSoftcopy = async (productId: number, productName: string) => {
     if (!staffProfile) return;
-    const confirmed = window.confirm('Delete this softcopy entry?');
-    if (!confirmed) return;
-    try {
-      await apiClient.deleteSoftcopy(productId);
-      await softcopiesState.refresh();
-      showToast('Softcopy deleted successfully');
-    } catch (error) {
-      showToast('Failed to delete softcopy');
-    }
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Softcopy',
+      message: `Are you sure you want to delete the softcopy entry for "${productName}"?`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteSoftcopy(productId);
+          await softcopiesState.refresh();
+          showToast('Softcopy deleted successfully');
+        } catch (error) {
+          showToast('Failed to delete softcopy');
+        }
+        setDeleteConfirm(null);
+      },
+    });
   };
 
   const handleUpdateOrderStatus = async (orderId: number, newStatus: string) => {
@@ -809,575 +864,574 @@ const AdminDashboardPage = () => {
     return <Navigate to="/" replace />;
   }
 
+  // Get section title
+  const getSectionTitle = () => {
+    const item = navItems.find(n => n.key === activeSection);
+    return item ? item.label : 'Dashboard';
+  };
+
   return (
-    <div
-      style={{
-        padding: '16px 12px',
-        maxWidth: '1800px',
-        margin: '0 auto',
-      }}
-    >
+    <div className="admin-layout">
+      {/* Toast Notification */}
       {toastMessage && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 20,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: '#ecfdf3',
-            color: '#15803d',
-            border: '1px solid #bbf7d0',
-            borderRadius: 12,
-            padding: '12px 18px',
-            boxShadow: '0 12px 30px rgba(0,0,0,0.15)',
-            fontWeight: 700,
-            zIndex: 1200,
-          }}
-        >
-          {toastMessage}
+        <div className="admin-toast">
+          <span style={{ fontSize: 18 }}>✓</span>
+          <span style={{ fontWeight: 600 }}>{toastMessage}</span>
         </div>
       )}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '170px minmax(0, 1fr)',
-          gap: 12,
-          alignItems: 'start',
-        }}
-      >
-        <aside
-          style={{
-            background: '#f8fafc',
-            color: '#0f172a',
-            borderRadius: 18,
-            padding: 14,
-            boxShadow: '0 12px 36px rgba(15,23,42,0.12)',
-            position: 'sticky',
-            top: 100,
-            height: 'fit-content',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <div>
-              <div style={{ fontSize: 13, color: '#94a3b8' }}>Admin Panel</div>
-              <div style={{ fontWeight: 700, fontSize: 18 }}>Bookstore</div>
+
+      {/* Sidebar */}
+      <aside className="admin-sidebar">
+        <div className="admin-sidebar-brand">
+          <div className="admin-sidebar-brand-text">
+            <h2>BookStream</h2>
+            <span>Admin Panel</span>
+          </div>
+        </div>
+
+        <nav className="admin-sidebar-nav">
+          <div className="admin-sidebar-section">Main Menu</div>
+          {navItems.slice(0, 4).map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => setActiveSection(key)}
+              className={`admin-nav-item ${activeSection === key ? 'active' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+
+          <div className="admin-sidebar-section">Catalog</div>
+          {navItems.slice(4).map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => setActiveSection(key)}
+              className={`admin-nav-item ${activeSection === key ? 'active' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div style={{ marginTop: 'auto', padding: '16px 12px', borderTop: '1px solid var(--admin-border)' }}>
+          <div>
+            <div style={{ color: 'var(--admin-text-primary)', fontWeight: 600, fontSize: 13 }}>{staffProfile?.fullName || 'Admin'}</div>
+            <div style={{ color: 'var(--admin-text-muted)', fontSize: 12 }}>{staffProfile?.role || 'Staff'}</div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="admin-main">
+        {/* Header */}
+        <header className="admin-header">
+          <div className="admin-header-title">
+            <div className="admin-header-breadcrumb">
+              Admin <span>›</span> <span>{getSectionTitle()}</span>
             </div>
+            <h1>{getSectionTitle()}</h1>
           </div>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {([
-              ['overview', 'Dashboard Overview'],
-              ['books', 'Books'],
-              ['nonbooks', 'Non-Books'],
-              ['orders', 'Orders'],
-              ['authors', 'Authors'],
-              ['publishers', 'Publishers'],
-              ['manufacturers', 'Manufacturers'],
-              ['hardcopies', 'Hardcopies'],
-              ['softcopies', 'Softcopies'],
-            ] as [Section, string][]).map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setActiveSection(key)}
-                style={{
-                  border: 'none',
-                  borderRadius: 12,
-                  padding: '12px 14px',
-                  textAlign: 'left',
-                  background: activeSection === key ? '#e0f2fe' : 'transparent',
-                  color: '#0f172a',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'background 0.2s ease',
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </aside>
+        </header>
 
-        <div style={{ display: 'grid', gap: 20 }}>
-          <div
-            style={{
-              background: '#fff',
-              padding: '18px 20px',
-              borderRadius: 18,
-              border: '1px solid var(--border-color)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              boxShadow: '0 16px 45px rgba(15,23,42,0.08)',
-              position: 'static',
-            }}
-          >
-            <div>
-              <div style={{ color: '#94a3b8', fontSize: 13 }}>Admin / {activeSection}</div>
-              <h1 style={{ margin: 0 }}>Book Store Management</h1>
-            </div>
-          </div>
-
-          {show(
-            'overview',
-            <section className="panel" style={{ display: 'grid', gap: 16 }}>
-              <div className="card-grid">
-                <div className="stat-card">
-                  <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Revenue</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>
-                    {dashboardLoading ? 'Loading...' : formatCurrency(kpis.revenue)}
-                  </div>
-                </div>
-                <div className="stat-card">
-                  <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Orders</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>{dashboardLoading ? 'Loading...' : kpis.totalOrders}</div>
-                </div>
-                <div className="stat-card">
-                  <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Customers</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>{dashboardLoading ? 'Loading...' : kpis.uniqueCustomers}</div>
-                </div>
-                <div className="stat-card">
-                  <div style={{ color: '#94a3b8', marginBottom: 6 }}>Total Books</div>
-                  <div style={{ fontSize: 26, fontWeight: 700 }}>{dashboardLoading ? 'Loading...' : kpis.totalBooks}</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16 }}>
-                <div className="panel" style={{ background: '#fff', color: '#0f172a' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <h3 style={{ margin: 0 }}>Monthly Revenue</h3>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(${monthlyRevenue.length || 1}, 1fr)`, gap: 10, alignItems: 'end', height: 220 }}>
-                    {monthlyRevenue.map((point) => (
-                      <div key={point.month} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <div style={{ fontSize: 12, fontWeight: 500, color: '#0f172a', marginBottom: 4, minHeight: 16 }}>
-                          {point.revenue.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                        </div>
-                        <div
-                          style={{
-                            margin: '0 auto',
-                            width: '70%',
-                            height: `${(point.revenue / (maxMonthlyRevenue || 1)) * 160}px`,
-                            background: 'linear-gradient(180deg, #38bdf8, #0ea5e9)',
-                            borderRadius: 10,
-                          }}
-                        />
-                        <div style={{ marginTop: 6, color: '#475569' }}>{point.month}</div>
-                      </div>
-                    ))}
-                    {monthlyRevenue.length === 0 && <div style={{ textAlign: 'center', color: '#94a3b8' }}>No revenue data yet.</div>}
-                  </div>
-                </div>
-
-                <div className="panel" style={{ display: 'grid', gap: 12 }}>
-                  <h3 style={{ margin: '12px 0 4px 0' }}>Top Selling</h3>
-                  <div style={{ maxHeight: 220, overflow: 'auto', border: '1px solid var(--border-color)', borderRadius: 12 }}>
-                    <table className="table-card" style={{ margin: 0 }}>
-                      <thead style={{ position: 'sticky', top: 0, background: '#fff' }}>
-                        <tr>
-                          <th style={{ textAlign: 'left' }}>Product</th>
-                          <th style={{ textAlign: 'right' }}>Sold</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {topSellers.map((item) => (
-                          <tr key={item.productId}>
-                            <td>{item.name}</td>
-                            <td style={{ textAlign: 'right', color: '#16a34a', fontWeight: 700 }}>{item.quantity}</td>
-                          </tr>
-                        ))}
-                        {topSellers.length === 0 && (
-                          <tr>
-                            <td colSpan={2} style={{ color: '#94a3b8', textAlign: 'center' }}>
-                              No sales yet.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              <div className="panel">
-                <div className="section-header">
+        {/* Dashboard Overview */}
+        {show(
+          'overview',
+          <div style={{ display: 'grid', gap: 24 }}>
+            {/* Stats Grid */}
+            <div className="admin-stats-grid">
+              <div className="admin-stat-card revenue">
+                <div className="admin-stat-header">
                   <div>
-                    <h3 style={{ margin: 0 }}>Recent Orders</h3>
+                    <div className="admin-stat-label">Total Revenue</div>
+                    <div className="admin-stat-value">
+                      {dashboardLoading ? '...' : formatCurrency(kpis.revenue)}
+                    </div>
                   </div>
-                  <button className="btn btn-secondary" onClick={() => ordersState.refresh()}>
-                    Refresh
-                  </button>
                 </div>
-                <div style={{ maxHeight: 320, overflow: 'auto', border: '1px solid var(--border-color)', borderRadius: 12 }}>
-                  <table className="table-card" style={{ margin: 0 }}>
-                    <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
+                <div className="admin-stat-trend up">All time earnings</div>
+              </div>
+
+              <div className="admin-stat-card orders">
+                <div className="admin-stat-header">
+                  <div>
+                    <div className="admin-stat-label">Total Orders</div>
+                    <div className="admin-stat-value">{dashboardLoading ? '...' : kpis.totalOrders}</div>
+                  </div>
+                </div>
+                <div className="admin-stat-trend up">Orders processed</div>
+              </div>
+
+              <div className="admin-stat-card customers">
+                <div className="admin-stat-header">
+                  <div>
+                    <div className="admin-stat-label">Customers</div>
+                    <div className="admin-stat-value">{dashboardLoading ? '...' : kpis.uniqueCustomers}</div>
+                  </div>
+                </div>
+                <div className="admin-stat-trend up">Registered users</div>
+              </div>
+
+              <div className="admin-stat-card products">
+                <div className="admin-stat-header">
+                  <div>
+                    <div className="admin-stat-label">Total Books</div>
+                    <div className="admin-stat-value">{dashboardLoading ? '...' : kpis.totalBooks}</div>
+                  </div>
+                </div>
+                <div className="admin-stat-trend up">In catalog</div>
+              </div>
+            </div>
+
+            {/* Charts Row */}
+            <div className="admin-dashboard-grid">
+              {/* Revenue Chart */}
+              <div className="admin-card">
+                <div className="admin-card-header">
+                  <h3>Monthly Revenue</h3>
+                </div>
+                <div className="admin-card-body">
+                  <div className="admin-bar-chart">
+                    {monthlyRevenue.map((point) => {
+                      const heightPct = maxMonthlyRevenue > 0 
+                        ? Math.max((point.revenue / maxMonthlyRevenue) * 100, 3) 
+                        : 3;
+                      return (
+                        <div key={point.month} className="admin-bar-item">
+                          <div className="admin-bar-value">
+                            {(point.revenue / 1000000).toFixed(1)}M
+                          </div>
+                          <div className="admin-bar-wrapper">
+                            <div
+                              className="admin-bar"
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+                          <div className="admin-bar-label">{point.month}</div>
+                        </div>
+                      );
+                    })}
+                    {monthlyRevenue.length === 0 && (
+                      <div className="admin-empty" style={{ width: '100%' }}>
+                        <h4>No revenue data</h4>
+                        <p>Revenue will appear here once orders are completed</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Top Sellers */}
+              <div className="admin-card">
+                <div className="admin-card-header">
+                  <h3>Top Selling Products</h3>
+                </div>
+                <div className="admin-card-body">
+                  <div className="admin-top-sellers">
+                    {topSellers.map((item, idx) => {
+                      const maxSold = topSellers[0]?.quantity || 1;
+                      const widthPct = Math.max((item.quantity / maxSold) * 100, 8);
+                      return (
+                        <div key={item.productId} className="admin-top-seller-item">
+                          <div className="admin-top-seller-rank">{idx + 1}</div>
+                          <div className="admin-top-seller-content">
+                            <div className="admin-top-seller-header">
+                              <span className="admin-top-seller-name">{item.name}</span>
+                              <span className="admin-top-seller-count">{item.quantity}</span>
+                            </div>
+                            <div className="admin-top-seller-bar-bg">
+                              <div 
+                                className="admin-top-seller-bar" 
+                                style={{ width: `${widthPct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {topSellers.length === 0 && (
+                      <div className="admin-empty">
+                        <p>No sales yet</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recent Orders */}
+            <div className="admin-card">
+              <div className="admin-card-header">
+                <h3>Recent Orders</h3>
+                <button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => ordersState.refresh()}>
+                  Refresh
+                </button>
+              </div>
+              <div className="admin-card-body" style={{ padding: 0 }}>
+                <div className="admin-table-container" style={{ maxHeight: 360 }}>
+                  <table className="admin-table">
+                    <thead>
                       <tr>
-                        <th>ID</th>
+                        <th>Order ID</th>
                         <th>Customer</th>
                         <th>Status</th>
                         <th>Payment</th>
-                        <th>Total</th>
+                        <th style={{ textAlign: 'right' }}>Total</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(ordersState.data ?? []).map((order) => (
+                      {(ordersState.data ?? []).slice(0, 10).map((order) => (
                         <tr key={order.orderId}>
-                          <td>#{order.orderId}</td>
-                          <td>{order.customerName}</td>
-                          <td style={{ color: statusColor(order.orderStatus), fontWeight: 600 }}>{order.orderStatus}</td>
-                          <td>{order.paymentStatus ?? 'Pending'}</td>
-                          <td>{formatCurrency(order.total)}</td>
+                          <td><strong>#{order.orderId}</strong></td>
+                          <td>
+                            <div className="admin-order-info">
+                              <div className="admin-order-avatar">{order.customerName?.charAt(0) || '?'}</div>
+                              <div className="admin-order-details">
+                                <h4>{order.customerName}</h4>
+                                <span>{order.customerEmail || 'No email'}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`admin-badge admin-badge-${
+                              order.orderStatus === 'Completed' ? 'success' :
+                              order.orderStatus === 'Pending' ? 'warning' :
+                              order.orderStatus === 'Cancelled' ? 'danger' : 'info'
+                            }`}>
+                              {order.orderStatus}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`admin-badge admin-badge-${
+                              order.paymentStatus === 'Completed' ? 'success' : 'secondary'
+                            }`}>
+                              {order.paymentStatus ?? 'Pending'}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <strong>{formatCurrency(order.total)}</strong>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               </div>
-            </section>,
-          )}
+            </div>
+          </div>,
+        )}
 
-          {show(
-            'books',
-            <section className="panel" style={{ display: 'grid', gap: 16 }}>
-              <div className="section-header">
-                <div>
-                  <h2 style={{ margin: 0 }}>Books Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Search, add, edit, delete books.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button className="btn btn-primary" onClick={() => setIsAddBookModalOpen(true)}>
-                    + Add Book
-                  </button>
-                  <input
-                    className="search-input"
-                    placeholder="Search books..."
-                    value={bookSearch}
-                    onChange={(event) => setBookSearch(event.target.value)}
-                  />
-                  <input
-                    className="search-input"
-                    placeholder="Filter category..."
-                    value={bookCategoryFilter}
-                    onChange={(event) => setBookCategoryFilter(event.target.value)}
-                    style={{ width: 170 }}
-                  />
-                  <select value={bookSort} onChange={(e) => setBookSort(e.target.value as any)} className="search-input" style={{ width: 160 }}>
-                    <option value="name">Sort: Name</option>
-                    <option value="price">Sort: Price</option>
-                    <option value="stock">Sort: Stock</option>
-                    <option value="sold">Sort: Sold</option>
-                  </select>
-                  <select
-                    value={bookSortDir}
-                    onChange={(e) => setBookSortDir(e.target.value as any)}
-                    className="search-input"
-                    style={{ width: 130 }}
-                  >
-                    <option value="asc">Asc</option>
-                    <option value="desc">Desc</option>
-                  </select>
-                  <select
-                    value={bookStockFilter}
-                    onChange={(e) => setBookStockFilter(e.target.value as any)}
-                    className="search-input"
-                    style={{ width: 160 }}
-                  >
-                    <option value="all">Stock: All</option>
-                    <option value="in">Stock: In</option>
-                    <option value="low">Stock: Low</option>
-                    <option value="out">Stock: Out</option>
-                  </select>
-                </div>
+        {/* Books Section */}
+        {show(
+          'books',
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Books Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsAddBookModalOpen(true)}>
+                + Add Book
+              </button>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search books..."
+                  value={bookSearch}
+                  onChange={(e) => setBookSearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <input
+                className="admin-input"
+                placeholder="Filter category..."
+                value={bookCategoryFilter}
+                onChange={(e) => setBookCategoryFilter(e.target.value)}
+                style={{ maxWidth: 180 }}
+              />
+              <select className="admin-select" value={bookSort} onChange={(e) => setBookSort(e.target.value as any)} style={{ maxWidth: 150 }}>
+                <option value="name">Sort: Name</option>
+                <option value="price">Sort: Price</option>
+                <option value="stock">Sort: Stock</option>
+                <option value="sold">Sort: Sold</option>
+              </select>
+              <select className="admin-select" value={bookSortDir} onChange={(e) => setBookSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+              <select className="admin-select" value={bookStockFilter} onChange={(e) => setBookStockFilter(e.target.value as any)} style={{ maxWidth: 140 }}>
+                <option value="all">All Stock</option>
+                <option value="in">In Stock</option>
+                <option value="low">Low Stock</option>
+                <option value="out">Out of Stock</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
-                      <th style={{ width: '25%' }}>Title</th>
-                      <th style={{ width: '18%' }}>Authors</th>
-                      <th style={{ width: '17%' }}>Categories</th>
+                      <th style={{ width: '25%' }}>Product</th>
+                      <th style={{ width: '15%' }}>Publisher</th>
                       <th style={{ width: '12%' }}>Price</th>
-                      <th style={{ width: '8%' }}>Stock</th>
-                      <th style={{ width: '7%' }}>Sold</th>
+                      <th style={{ width: '10%' }}>Stock</th>
+                      <th style={{ width: '10%' }}>Sold</th>
+                      <th style={{ width: '15%' }}>Categories</th>
                       <th style={{ width: '13%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedBooks.map((product) => (
-                      <tr key={product.productId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>{product.name}</td>
-                        <td>{(product.authors ?? []).join(', ') || 'N/A'}</td>
-                        <td>{(product.categories ?? []).join(', ') || 'N/A'}</td>
-                        <td>{formatCurrency(product.price)}</td>
-                        <td>{product.stockQuantity}</td>
+                      <tr key={product.productId}>
+                        <td>
+                          <div className="admin-product-cell">
+                            <div className="admin-product-info">
+                              <h4>{product.name}</h4>
+                              <span>{product.authors?.join(', ') || 'No author'}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{product.publisher || '—'}</td>
+                        <td><strong>{formatCurrency(product.price)}</strong></td>
+                        <td>
+                          <span className={`stock-${product.stockStatus === 'out_of_stock' ? 'out' : product.stockStatus === 'low_stock' ? 'low' : 'ok'}`} style={{ fontWeight: 600 }}>
+                            {product.stockQuantity}
+                          </span>
+                        </td>
                         <td>{product.sold ?? 0}</td>
                         <td>
-                          <button className="btn btn-ghost" onClick={() => handleUpdateBook(product)}>
-                            Edit
-                          </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteBook(product.productId)}>
-                            Delete
-                          </button>
+                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            {product.categories?.slice(0, 2).map((cat) => (
+                              <span key={cat} className="admin-badge admin-badge-secondary">{cat}</span>
+                            ))}
+                            {(product.categories?.length || 0) > 2 && (
+                              <span className="admin-badge admin-badge-secondary">+{product.categories!.length - 2}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="admin-actions">
+                            <button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => handleUpdateBook(product)}>
+                              Edit
+                            </button>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteBook(product.productId, product.name)}>
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {sortedBooks.length === 0 && (
+                      <tr>
+                        <td colSpan={7}>
+                          <div className="admin-empty">
+                            <h4>No books found</h4>
+                            <p>Add your first book to get started</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-            </section>,
-          )}
+            </div>
+          </div>,
+        )}
 
-          {show(
-            'nonbooks',
-            <section className="panel" style={{ display: 'grid', gap: 16 }}>
-              <div className="section-header">
-                <div>
-                  <h2 style={{ margin: 0 }}>Non-Books</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Manage accessories and merchandise.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button className="btn btn-primary" onClick={() => setIsAddNonBookModalOpen(true)}>
-                    + Add Non-Book
-                  </button>
-                  <input
-                    className="search-input"
-                    placeholder="Search non-books..."
-                    value={nonBookSearch}
-                    onChange={(event) => setNonBookSearch(event.target.value)}
-                  />
-                  <input
-                    className="search-input"
-                    placeholder="Filter category..."
-                    value={nonBookCategoryFilter}
-                    onChange={(event) => setNonBookCategoryFilter(event.target.value)}
-                    style={{ width: 170 }}
-                  />
-                  <select
-                    value={nonBookSort}
-                    onChange={(e) => setNonBookSort(e.target.value as any)}
-                    className="search-input"
-                    style={{ width: 160 }}
-                  >
-                    <option value="name">Sort: Name</option>
-                    <option value="price">Sort: Price</option>
-                    <option value="stock">Sort: Stock</option>
-                    <option value="sold">Sort: Sold</option>
-                  </select>
-                  <select
-                    value={nonBookSortDir}
-                    onChange={(e) => setNonBookSortDir(e.target.value as any)}
-                    className="search-input"
-                    style={{ width: 130 }}
-                  >
-                    <option value="asc">Asc</option>
-                    <option value="desc">Desc</option>
-                  </select>
-                  <select
-                    value={nonBookStockFilter}
-                    onChange={(e) => setNonBookStockFilter(e.target.value as any)}
-                    className="search-input"
-                    style={{ width: 160 }}
-                  >
-                    <option value="all">Stock: All</option>
-                    <option value="in">Stock: In</option>
-                    <option value="low">Stock: Low</option>
-                    <option value="out">Stock: Out</option>
-                  </select>
-                </div>
+        {/* Non-Books Section */}
+        {show(
+          'nonbooks',
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Non-Books Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsAddNonBookModalOpen(true)}>
+                + Add Non-Book
+              </button>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search non-books..."
+                  value={nonBookSearch}
+                  onChange={(e) => setNonBookSearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <input
+                className="admin-input"
+                placeholder="Filter category..."
+                value={nonBookCategoryFilter}
+                onChange={(e) => setNonBookCategoryFilter(e.target.value)}
+                style={{ maxWidth: 180 }}
+              />
+              <select className="admin-select" value={nonBookSort} onChange={(e) => setNonBookSort(e.target.value as any)} style={{ maxWidth: 150 }}>
+                <option value="name">Sort: Name</option>
+                <option value="price">Sort: Price</option>
+                <option value="stock">Sort: Stock</option>
+                <option value="sold">Sort: Sold</option>
+              </select>
+              <select className="admin-select" value={nonBookSortDir} onChange={(e) => setNonBookSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+              <select className="admin-select" value={nonBookStockFilter} onChange={(e) => setNonBookStockFilter(e.target.value as any)} style={{ maxWidth: 140 }}>
+                <option value="all">All Stock</option>
+                <option value="in">In Stock</option>
+                <option value="low">Low Stock</option>
+                <option value="out">Out of Stock</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
-                      <th style={{ width: '18%' }}>Name</th>
-                      <th style={{ width: '10%' }}>Type</th>
-                      <th style={{ width: '10%' }}>Brand</th>
+                      <th style={{ width: '20%' }}>Product</th>
+                      <th style={{ width: '12%' }}>Type</th>
+                      <th style={{ width: '12%' }}>Brand</th>
                       <th style={{ width: '10%' }}>Material</th>
-                      <th style={{ width: '14%' }}>Categories</th>
                       <th style={{ width: '10%' }}>Price</th>
-                      <th style={{ width: '7%' }}>Stock</th>
-                      <th style={{ width: '6%' }}>Sold</th>
-                      <th style={{ width: '15%' }}>Actions</th>
+                      <th style={{ width: '8%' }}>Stock</th>
+                      <th style={{ width: '8%' }}>Sold</th>
+                      <th style={{ width: '20%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedNonBooks.map((product) => (
-                      <tr key={product.productId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>{product.name}</td>
-                        <td>{product.nonBookType ?? 'N/A'}</td>
-                        <td>{product.nonBookBrand ?? 'N/A'}</td>
-                        <td>{product.nonBookMaterial ?? 'N/A'}</td>
-                        <td>{(product.categories ?? []).join(', ') || 'N/A'}</td>
-                        <td>{formatCurrency(product.price)}</td>
-                        <td>{product.stockQuantity}</td>
+                      <tr key={product.productId}>
+                        <td>
+                          <div className="admin-product-cell">
+                            <div className="admin-product-info">
+                              <h4>{product.name}</h4>
+                              <span>{product.categories?.join(', ') || 'No category'}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{product.nonBookType ?? '—'}</td>
+                        <td>{product.nonBookBrand ?? '—'}</td>
+                        <td>{product.nonBookMaterial ?? '—'}</td>
+                        <td><strong>{formatCurrency(product.price)}</strong></td>
+                        <td>
+                          <span className={`stock-${product.stockStatus === 'out_of_stock' ? 'out' : product.stockStatus === 'low_stock' ? 'low' : 'ok'}`} style={{ fontWeight: 600 }}>
+                            {product.stockQuantity}
+                          </span>
+                        </td>
                         <td>{product.sold ?? 0}</td>
                         <td>
-                          <button className="btn btn-ghost" onClick={() => handleUpdateNonBook(product)}>
-                            Edit
-                          </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteNonBook(product.productId)}>
-                            Delete
-                          </button>
+                          <div className="admin-actions">
+                            <button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => handleUpdateNonBook(product)}>
+                              Edit
+                            </button>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteNonBook(product.productId, product.name)}>
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {sortedNonBooks.length === 0 && (
+                      <tr>
+                        <td colSpan={8}>
+                          <div className="admin-empty">
+                            <h4>No non-book products found</h4>
+                            <p>Add your first non-book product to get started</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-            </section>,
-          )}
+            </div>
+          </div>,
+        )}
 
-          {/* Orders Section */}
-          {activeSection === 'orders' && (
-            <section>
-              <div className="section-header" style={{ marginBottom: 16 }}>
-                <div>
-                  <h2 style={{ margin: 0 }}>Orders Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>View and manage customer orders.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button
-                    onClick={() => setIsCreateOrderModalOpen(true)}
-                    className="btn btn-primary"
-                    style={{ marginRight: 8 }}
-                  >
-                    + New Order
-                  </button>
-                  <input
-                    type="text"
-                    placeholder="Search orders..."
-                    value={orderSearch}
-                    onChange={(e) => setOrderSearch(e.target.value)}
-                    className="search-input"
-                    style={{ minWidth: 200 }}
-                  />
-                  <select
-                    value={orderStatusFilter}
-                    onChange={(e) => setOrderStatusFilter(e.target.value as 'all' | 'Pending' | 'Processing' | 'Completed' | 'Cancelled')}
-                    className="search-input"
-                    style={{ width: 140 }}
-                  >
-                    <option value="all">All Status</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Processing">Processing</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Cancelled">Cancelled</option>
-                  </select>
-                  <select
-                    value={orderSort}
-                    onChange={(e) => setOrderSort(e.target.value as 'none' | 'orderId' | 'orderDate' | 'total' | 'customerName')}
-                    className="search-input"
-                    style={{ width: 140 }}
-                  >
-                    <option value="none">Sort by...</option>
-                    <option value="orderId">Order ID</option>
-                    <option value="orderDate">Date</option>
-                    <option value="total">Total</option>
-                    <option value="customerName">Customer</option>
-                  </select>
-                  <select
-                    value={orderSortDir}
-                    onChange={(e) => setOrderSortDir(e.target.value as 'asc' | 'desc')}
-                    className="search-input"
-                    style={{ width: 100 }}
-                  >
-                    <option value="asc">Asc</option>
-                    <option value="desc">Desc</option>
-                  </select>
-                </div>
+        {/* Orders Section */}
+        {activeSection === 'orders' && (
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Orders Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsCreateOrderModalOpen(true)}>
+                + New Order
+              </button>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search orders..."
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <select className="admin-select" value={orderStatusFilter} onChange={(e) => setOrderStatusFilter(e.target.value as any)} style={{ maxWidth: 150 }}>
+                <option value="all">All Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Processing">Processing</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+              <select className="admin-select" value={orderSort} onChange={(e) => setOrderSort(e.target.value as any)} style={{ maxWidth: 150 }}>
+                <option value="none">Sort by...</option>
+                <option value="orderId">Order ID</option>
+                <option value="orderDate">Date</option>
+                <option value="total">Total</option>
+                <option value="customerName">Customer</option>
+              </select>
+              <select className="admin-select" value={orderSortDir} onChange={(e) => setOrderSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
-                      <th style={{ width: '7%' }}>ID</th>
-                      <th style={{ width: '11%' }}>Date</th>
-                      <th style={{ width: '20%' }}>Customer</th>
+                      <th style={{ width: '8%' }}>ID</th>
+                      <th style={{ width: '10%' }}>Date</th>
+                      <th style={{ width: '22%' }}>Customer</th>
                       <th style={{ width: '12%' }}>Total</th>
-                      <th style={{ width: '8%' }}>Items</th>
                       <th style={{ width: '12%' }}>Status</th>
                       <th style={{ width: '12%' }}>Payment</th>
-                      <th style={{ width: '18%' }}>Update Status</th>
+                      <th style={{ width: '24%' }}>Update Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedOrders.map((order) => (
-                      <tr key={order.orderId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>#{order.orderId}</td>
+                      <tr key={order.orderId}>
+                        <td><strong>#{order.orderId}</strong></td>
                         <td>{new Date(order.orderDate).toLocaleDateString()}</td>
-                        <td style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <div>{order.customerName}</div>
-                          {order.customerEmail && (
-                            <div style={{ fontSize: 11, color: '#64748b' }}>{order.customerEmail}</div>
-                          )}
-                        </td>
-                        <td>{formatCurrency(order.total)}</td>
-                        <td>{order.itemCount ?? order.items?.length ?? 0}</td>
                         <td>
-                          <span
-                            style={{
-                              display: 'inline-block',
-                              padding: '4px 10px',
-                              borderRadius: 12,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              background: statusColor(order.orderStatus) + '20',
-                              color: statusColor(order.orderStatus),
-                            }}
-                          >
+                          <div className="admin-order-info">
+                            <div className="admin-order-avatar">{order.customerName?.charAt(0) || '?'}</div>
+                            <div className="admin-order-details">
+                              <h4>{order.customerName}</h4>
+                              <span>{order.customerEmail || 'No email'}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td><strong>{formatCurrency(order.total)}</strong></td>
+                        <td>
+                          <span className={`admin-badge admin-badge-${
+                            order.orderStatus === 'Completed' ? 'success' :
+                            order.orderStatus === 'Pending' ? 'warning' :
+                            order.orderStatus === 'Cancelled' ? 'danger' : 'info'
+                          }`}>
                             {order.orderStatus}
                           </span>
                         </td>
                         <td>
-                          <span
-                            style={{
-                              display: 'inline-block',
-                              padding: '4px 8px',
-                              borderRadius: 10,
-                              fontSize: 11,
-                              fontWeight: 500,
-                              background: order.paymentStatus === 'Completed' ? '#dcfce7' : order.paymentStatus === 'Failed' ? '#fee2e2' : '#fef3c7',
-                              color: order.paymentStatus === 'Completed' ? '#166534' : order.paymentStatus === 'Failed' ? '#b91c1c' : '#92400e',
-                            }}
-                          >
+                          <span className={`admin-badge admin-badge-${
+                            order.paymentStatus === 'Completed' ? 'success' : 
+                            order.paymentStatus === 'Failed' ? 'danger' : 'warning'
+                          }`}>
                             {order.paymentStatus ?? 'Pending'}
                           </span>
                         </td>
                         <td>
                           <select
+                            className="admin-select"
                             value={order.orderStatus}
                             onChange={(e) => handleUpdateOrderStatus(order.orderId, e.target.value)}
-                            style={{
-                              padding: '4px 6px',
-                              fontSize: 11,
-                              borderRadius: 6,
-                              border: '1px solid #e2e8f0',
-                              background: '#f8fafc',
-                              cursor: 'pointer',
-                              width: '100%',
-                            }}
+                            style={{ width: '100%' }}
                           >
                             <option value="Pending">Pending</option>
                             <option value="Processing">Processing</option>
@@ -1389,505 +1443,512 @@ const AdminDashboardPage = () => {
                     ))}
                     {sortedOrders.length === 0 && (
                       <tr>
-                        <td colSpan={8} style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
-                          No orders found.
+                        <td colSpan={7}>
+                          <div className="admin-empty">
+                            <h4>No orders found</h4>
+                            <p>Orders will appear here once customers make purchases</p>
+                          </div>
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
-            </section>
-          )}
+            </div>
+          </div>
+        )}
 
-          {/* Authors Section */}
-          {activeSection === 'authors' && (
-            <section>
-              <div className="section-header" style={{ marginBottom: 16 }}>
-                <div>
-                  <h2 style={{ margin: 0 }}>Authors Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Search, add, edit, delete authors.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button className="btn btn-primary" onClick={() => setIsAddAuthorModalOpen(true)}>
-                    + Add Author
-                  </button>
-                  <input
-                    type="text"
-                    placeholder="Search authors..."
-                    value={authorSearch}
-                    onChange={(e) => setAuthorSearch(e.target.value)}
-                    className="search-input"
-                    style={{ minWidth: 200 }}
-                  />
-                  <select
-                    value={authorSort}
-                    onChange={(e) => setAuthorSort(e.target.value as 'none' | 'authorId' | 'fullName' | 'genre')}
-                    className="search-input"
-                    style={{ width: 140 }}
-                  >
-                    <option value="none">Sort by...</option>
-                    <option value="authorId">ID</option>
-                    <option value="fullName">Name</option>
-                    <option value="genre">Genre</option>
-                  </select>
-                  <select
-                    value={authorSortDir}
-                    onChange={(e) => setAuthorSortDir(e.target.value as 'asc' | 'desc')}
-                    className="search-input"
-                    style={{ width: 100 }}
-                  >
-                    <option value="asc">Asc</option>
-                    <option value="desc">Desc</option>
-                  </select>
-                </div>
+        {/* Authors Section */}
+        {activeSection === 'authors' && (
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Authors Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsAddAuthorModalOpen(true)}>
+                + Add Author
+              </button>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search authors..."
+                  value={authorSearch}
+                  onChange={(e) => setAuthorSearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <select className="admin-select" value={authorSort} onChange={(e) => setAuthorSort(e.target.value as any)} style={{ maxWidth: 140 }}>
+                <option value="none">Sort by...</option>
+                <option value="authorId">ID</option>
+                <option value="fullName">Name</option>
+                <option value="genre">Genre</option>
+              </select>
+              <select className="admin-select" value={authorSortDir} onChange={(e) => setAuthorSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
                       <th style={{ width: '8%' }}>ID</th>
-                      <th style={{ width: '18%' }}>Full Name</th>
-                      <th style={{ width: '40%' }}>Biography</th>
+                      <th style={{ width: '20%' }}>Name</th>
+                      <th style={{ width: '38%' }}>Biography</th>
                       <th style={{ width: '14%' }}>Genre</th>
                       <th style={{ width: '20%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedAuthors.map((author) => (
-                      <tr key={author.authorId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>{author.authorId}</td>
-                        <td>{author.fullName}</td>
-                        <td style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {author.biography ?? 'N/A'}
-                        </td>
-                        <td>{author.genre ?? 'N/A'}</td>
+                      <tr key={author.authorId}>
+                        <td><strong>{author.authorId}</strong></td>
                         <td>
-                          <button
-                            className="btn btn-ghost"
-                            onClick={() => setEditAuthorData({
-                              authorId: author.authorId,
-                              data: {
-                                fullName: author.fullName,
-                                biography: author.biography ?? '',
-                                genre: author.genre ?? '',
-                              },
-                            })}
-                          >
-                            Edit
-                          </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteAuthor(author.authorId)}>
-                            Delete
-                          </button>
+                          <div className="admin-product-cell">
+                            <div className="admin-product-info">
+                              <h4>{author.fullName}</h4>
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {author.biography ?? '—'}
+                        </td>
+                        <td>
+                          <span className="admin-badge admin-badge-secondary">{author.genre ?? '—'}</span>
+                        </td>
+                        <td>
+                          <div className="admin-actions">
+                            <button
+                              className="admin-btn admin-btn-secondary admin-btn-sm"
+                              onClick={() => setEditAuthorData({
+                                authorId: author.authorId,
+                                data: {
+                                  fullName: author.fullName,
+                                  biography: author.biography ?? '',
+                                  genre: author.genre ?? '',
+                                },
+                              })}
+                            >
+                              Edit
+                            </button>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteAuthor(author.authorId, author.fullName)}>
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {sortedAuthors.length === 0 && (
+                      <tr>
+                        <td colSpan={5}>
+                          <div className="admin-empty">
+                            <h4>No authors found</h4>
+                            <p>Add your first author to get started</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-            </section>
-          )}
+            </div>
+          </div>
+        )}
 
-          {/* Publishers Section */}
-          {activeSection === 'publishers' && (
-            <section>
-              <div className="section-header" style={{ marginBottom: 16 }}>
-                <div>
-                  <h2 style={{ margin: 0 }}>Publishers Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Search, add, edit, delete publishers.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button className="btn btn-primary" onClick={() => setIsAddPublisherModalOpen(true)}>
-                    + Add Publisher
-                  </button>
-                  <input
-                    type="text"
-                    placeholder="Search publishers..."
-                    value={publisherSearch}
-                    onChange={(e) => setPublisherSearch(e.target.value)}
-                    className="search-input"
-                    style={{ minWidth: 200 }}
-                  />
-                  <select
-                    value={publisherSort}
-                    onChange={(e) => setPublisherSort(e.target.value as 'none' | 'publisherId' | 'name' | 'specialization')}
-                    className="search-input"
-                    style={{ width: 160 }}
-                  >
-                    <option value="none">Sort by...</option>
-                    <option value="publisherId">ID</option>
-                    <option value="name">Name</option>
-                    <option value="specialization">Specialization</option>
-                  </select>
-                  <select
-                    value={publisherSortDir}
-                    onChange={(e) => setPublisherSortDir(e.target.value as 'asc' | 'desc')}
-                    className="search-input"
-                    style={{ width: 100 }}
-                  >
-                    <option value="asc">Asc</option>
-                    <option value="desc">Desc</option>
-                  </select>
-                </div>
+        {/* Publishers Section */}
+        {activeSection === 'publishers' && (
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Publishers Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsAddPublisherModalOpen(true)}>
+                + Add Publisher
+              </button>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search publishers..."
+                  value={publisherSearch}
+                  onChange={(e) => setPublisherSearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <select className="admin-select" value={publisherSort} onChange={(e) => setPublisherSort(e.target.value as any)} style={{ maxWidth: 160 }}>
+                <option value="none">Sort by...</option>
+                <option value="publisherId">ID</option>
+                <option value="name">Name</option>
+                <option value="specialization">Specialization</option>
+              </select>
+              <select className="admin-select" value={publisherSortDir} onChange={(e) => setPublisherSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
                       <th style={{ width: '6%' }}>ID</th>
-                      <th style={{ width: '16%' }}>Name</th>
+                      <th style={{ width: '18%' }}>Name</th>
                       <th style={{ width: '22%' }}>Address</th>
-                      <th style={{ width: '18%' }}>Website</th>
+                      <th style={{ width: '16%' }}>Website</th>
                       <th style={{ width: '14%' }}>Specialization</th>
                       <th style={{ width: '24%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedPublishers.map((publisher) => (
-                      <tr key={publisher.publisherId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>{publisher.publisherId}</td>
-                        <td>{publisher.name}</td>
+                      <tr key={publisher.publisherId}>
+                        <td><strong>{publisher.publisherId}</strong></td>
+                        <td>
+                          <div className="admin-product-cell">
+                            <div className="admin-product-info">
+                              <h4>{publisher.name}</h4>
+                            </div>
+                          </div>
+                        </td>
                         <td style={{ maxWidth: 200, wordWrap: 'break-word', whiteSpace: 'normal' }}>
-                          {publisher.address ?? 'N/A'}
+                          {publisher.address ?? '—'}
                         </td>
                         <td style={{ maxWidth: 180, wordWrap: 'break-word', whiteSpace: 'normal' }}>
-                          {publisher.website ?? 'N/A'}
+                          {publisher.website ?? '—'}
                         </td>
-                        <td>{publisher.specialization ?? 'N/A'}</td>
                         <td>
-                          <button
-                            className="btn btn-ghost"
-                            onClick={() => setEditPublisherData({
-                              publisherId: publisher.publisherId,
-                              data: {
-                                name: publisher.name,
-                                address: publisher.address ?? '',
-                                website: publisher.website ?? '',
-                                specialization: publisher.specialization ?? '',
-                              },
-                            })}
-                          >
-                            Edit
-                          </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeletePublisher(publisher.publisherId)}>
-                            Delete
-                          </button>
+                          <span className="admin-badge admin-badge-secondary">{publisher.specialization ?? '—'}</span>
+                        </td>
+                        <td>
+                          <div className="admin-actions">
+                            <button
+                              className="admin-btn admin-btn-secondary admin-btn-sm"
+                              onClick={() => setEditPublisherData({
+                                publisherId: publisher.publisherId,
+                                data: {
+                                  name: publisher.name,
+                                  address: publisher.address ?? '',
+                                  website: publisher.website ?? '',
+                                  specialization: publisher.specialization ?? '',
+                                },
+                              })}
+                            >
+                              Edit
+                            </button>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeletePublisher(publisher.publisherId, publisher.name)}>
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {sortedPublishers.length === 0 && (
+                      <tr>
+                        <td colSpan={6}>
+                          <div className="admin-empty">
+                            <h4>No publishers found</h4>
+                            <p>Add your first publisher to get started</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-            </section>
-          )}
+            </div>
+          </div>
+        )}
 
-          {/* Manufacturers Section */}
-          {activeSection === 'manufacturers' && (
-            <section>
-              <div className="section-header" style={{ marginBottom: 16 }}>
-                <div>
-                  <h2 style={{ margin: 0 }}>Manufacturers Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>Search, add, edit, delete manufacturers.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button className="btn btn-primary" onClick={() => setIsAddManufacturerModalOpen(true)}>
-                    + Add Manufacturer
-                  </button>
-                  <input
-                    type="text"
-                    placeholder="Search manufacturers..."
-                    value={manufacturerSearch}
-                    onChange={(e) => setManufacturerSearch(e.target.value)}
-                    className="search-input"
-                    style={{ minWidth: 200 }}
-                  />
-                  <select
-                    value={manufacturerSort}
-                    onChange={(e) => setManufacturerSort(e.target.value as 'none' | 'taxIdNumber' | 'companyName')}
-                    className="search-input"
-                    style={{ width: 160 }}
-                  >
-                  <option value="none">Sort by...</option>
-                  <option value="taxIdNumber">Tax ID</option>
-                  <option value="companyName">Company Name</option>
-                </select>
-                <select
-                  value={manufacturerSortDir}
-                  onChange={(e) => setManufacturerSortDir(e.target.value as 'asc' | 'desc')}
-                  className="search-input"
-                  style={{ width: 100 }}
-                >
-                  <option value="asc">Asc</option>
-                  <option value="desc">Desc</option>
-                </select>
-                </div>
+        {/* Manufacturers Section */}
+        {activeSection === 'manufacturers' && (
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Manufacturers Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsAddManufacturerModalOpen(true)}>
+                + Add Manufacturer
+              </button>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search manufacturers..."
+                  value={manufacturerSearch}
+                  onChange={(e) => setManufacturerSearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <select className="admin-select" value={manufacturerSort} onChange={(e) => setManufacturerSort(e.target.value as any)} style={{ maxWidth: 160 }}>
+                <option value="none">Sort by...</option>
+                <option value="taxIdNumber">Tax ID</option>
+                <option value="companyName">Company Name</option>
+              </select>
+              <select className="admin-select" value={manufacturerSortDir} onChange={(e) => setManufacturerSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
                       <th style={{ width: '12%' }}>Tax ID</th>
-                      <th style={{ width: '18%' }}>Company Name</th>
+                      <th style={{ width: '20%' }}>Company</th>
                       <th style={{ width: '22%' }}>Address</th>
                       <th style={{ width: '14%' }}>Website</th>
                       <th style={{ width: '12%' }}>Phone</th>
-                      <th style={{ width: '22%' }}>Actions</th>
+                      <th style={{ width: '20%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedManufacturers.map((manufacturer) => (
-                      <tr key={manufacturer.taxIdNumber} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>{manufacturer.taxIdNumber}</td>
-                        <td>{manufacturer.companyName}</td>
+                      <tr key={manufacturer.taxIdNumber}>
+                        <td><strong>{manufacturer.taxIdNumber}</strong></td>
+                        <td>
+                          <div className="admin-product-cell">
+                            <div className="admin-product-info">
+                              <h4>{manufacturer.companyName}</h4>
+                            </div>
+                          </div>
+                        </td>
                         <td style={{ maxWidth: 200, wordWrap: 'break-word', whiteSpace: 'normal' }}>
-                          {manufacturer.address ?? 'N/A'}
+                          {manufacturer.address ?? '—'}
                         </td>
                         <td style={{ maxWidth: 150, wordWrap: 'break-word', whiteSpace: 'normal' }}>
-                          {manufacturer.website ?? 'N/A'}
+                          {manufacturer.website ?? '—'}
                         </td>
-                        <td>{manufacturer.phoneNo ?? 'N/A'}</td>
+                        <td>{manufacturer.phoneNo ?? '—'}</td>
                         <td>
-                          <button
-                            className="btn btn-ghost"
-                            onClick={() => setEditManufacturerData({
-                              taxIdNumber: manufacturer.taxIdNumber,
-                              data: {
+                          <div className="admin-actions">
+                            <button
+                              className="admin-btn admin-btn-secondary admin-btn-sm"
+                              onClick={() => setEditManufacturerData({
                                 taxIdNumber: manufacturer.taxIdNumber,
-                                companyName: manufacturer.companyName,
-                                address: manufacturer.address ?? '',
-                                website: manufacturer.website ?? '',
-                                phoneNo: manufacturer.phoneNo ?? '',
-                              },
-                            })}
-                          >
-                            Edit
-                          </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteManufacturer(manufacturer.taxIdNumber)}>
-                            Delete
-                          </button>
+                                data: {
+                                  taxIdNumber: manufacturer.taxIdNumber,
+                                  companyName: manufacturer.companyName,
+                                  address: manufacturer.address ?? '',
+                                  website: manufacturer.website ?? '',
+                                  phoneNo: manufacturer.phoneNo ?? '',
+                                },
+                              })}
+                            >
+                              Edit
+                            </button>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteManufacturer(manufacturer.taxIdNumber, manufacturer.companyName)}>
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {sortedManufacturers.length === 0 && (
+                      <tr>
+                        <td colSpan={6}>
+                          <div className="admin-empty">
+                            <h4>No manufacturers found</h4>
+                            <p>Add your first manufacturer to get started</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-            </section>
-          )}
+            </div>
+          </div>
+        )}
 
-          {/* Hardcopies Section */}
-          {activeSection === 'hardcopies' && (
-            <section>
-              <div className="section-header" style={{ marginBottom: 16 }}>
-                <div>
-                  <h2 style={{ margin: 0 }}>Hardcopies Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>View and edit hardcopy details.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    placeholder="Search hardcopies..."
-                    value={hardcopySearch}
-                    onChange={(e) => setHardcopySearch(e.target.value)}
-                    className="search-input"
-                    style={{ minWidth: 200 }}
-                  />
-                  <select
-                    value={hardcopySort}
-                    onChange={(e) => setHardcopySort(e.target.value as 'none' | 'productId' | 'productName' | 'printEdition' | 'bindingType')}
-                    className="search-input"
-                    style={{ width: 160 }}
-                  >
-                    <option value="none">Sort by...</option>
-                    <option value="productId">Product ID</option>
-                    <option value="productName">Product Name</option>
-                    <option value="printEdition">Print Edition</option>
-                    <option value="bindingType">Binding Type</option>
-                  </select>
-                  <select
-                    value={hardcopySortDir}
-                    onChange={(e) => setHardcopySortDir(e.target.value as 'asc' | 'desc')}
-                    className="search-input"
-                    style={{ width: 100 }}
-                  >
-                    <option value="asc">Asc</option>
-                    <option value="desc">Desc</option>
-                  </select>
-                </div>
+        {/* Hardcopies Section */}
+        {activeSection === 'hardcopies' && (
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Hardcopies Management</h3>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search hardcopies..."
+                  value={hardcopySearch}
+                  onChange={(e) => setHardcopySearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <select className="admin-select" value={hardcopySort} onChange={(e) => setHardcopySort(e.target.value as any)} style={{ maxWidth: 160 }}>
+                <option value="none">Sort by...</option>
+                <option value="productId">Product ID</option>
+                <option value="productName">Product Name</option>
+                <option value="printEdition">Print Edition</option>
+                <option value="bindingType">Binding Type</option>
+              </select>
+              <select className="admin-select" value={hardcopySortDir} onChange={(e) => setHardcopySortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
-                      <th style={{ width: '10%' }}>Product ID</th>
-                      <th style={{ width: '26%' }}>Product Name</th>
-                      <th style={{ width: '16%' }}>Print Edition</th>
+                      <th style={{ width: '10%' }}>ID</th>
+                      <th style={{ width: '28%' }}>Product</th>
+                      <th style={{ width: '14%' }}>Edition</th>
                       <th style={{ width: '14%' }}>Size</th>
-                      <th style={{ width: '14%' }}>Binding Type</th>
+                      <th style={{ width: '14%' }}>Binding</th>
                       <th style={{ width: '20%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedHardcopies.map((hardcopy) => (
-                      <tr key={hardcopy.productId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>{hardcopy.productId}</td>
-                        <td>{hardcopy.productName ?? 'N/A'}</td>
-                        <td>{hardcopy.printEdition ?? 'N/A'}</td>
-                        <td>{hardcopy.size ?? 'N/A'}</td>
-                        <td>{hardcopy.bindingType ?? 'N/A'}</td>
+                      <tr key={hardcopy.productId}>
+                        <td><strong>{hardcopy.productId}</strong></td>
                         <td>
-                          <button
-                            className="btn btn-ghost"
-                            onClick={() => setEditHardcopyData({
-                              productId: hardcopy.productId,
-                              productName: hardcopy.productName ?? '',
-                              data: {
-                                printEdition: hardcopy.printEdition ?? '',
-                                size: hardcopy.size ?? '',
-                                bindingType: hardcopy.bindingType ?? '',
-                              },
-                            })}
-                          >
-                            Edit
-                          </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteHardcopy(hardcopy.productId)}>
-                            Delete
-                          </button>
+                          <div className="admin-product-cell">
+                            <div className="admin-product-info">
+                              <h4>{hardcopy.productName ?? '—'}</h4>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{hardcopy.printEdition ?? '—'}</td>
+                        <td>{hardcopy.size ?? '—'}</td>
+                        <td>
+                          <span className="admin-badge admin-badge-secondary">{hardcopy.bindingType ?? '—'}</span>
+                        </td>
+                        <td>
+                          <div className="admin-actions">
+                            <button
+                              className="admin-btn admin-btn-secondary admin-btn-sm"
+                              onClick={() => setEditHardcopyData({
+                                productId: hardcopy.productId,
+                                productName: hardcopy.productName ?? '',
+                                data: {
+                                  printEdition: hardcopy.printEdition ?? '',
+                                  size: hardcopy.size ?? '',
+                                  bindingType: hardcopy.bindingType ?? '',
+                                },
+                              })}
+                            >
+                              Edit
+                            </button>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteHardcopy(hardcopy.productId, hardcopy.productName)}>
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {sortedHardcopies.length === 0 && (
+                      <tr>
+                        <td colSpan={6}>
+                          <div className="admin-empty">
+                            <h4>No hardcopies found</h4>
+                            <p>Hardcopy details will appear here</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-            </section>
-          )}
+            </div>
+          </div>
+        )}
 
-          {/* Softcopies Section */}
-          {activeSection === 'softcopies' && (
-            <section>
-              <div className="section-header" style={{ marginBottom: 16 }}>
-                <div>
-                  <h2 style={{ margin: 0 }}>Softcopies Management</h2>
-                  <p style={{ margin: 0, color: '#64748b' }}>View and edit softcopy details.</p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    placeholder="Search softcopies..."
-                    value={softcopySearch}
-                    onChange={(e) => setSoftcopySearch(e.target.value)}
-                    className="search-input"
-                    style={{ minWidth: 200 }}
-                  />
-                  <select
-                    value={softcopySort}
-                    onChange={(e) => setSoftcopySort(e.target.value as 'none' | 'productId' | 'productName' | 'fileFormat')}
-                    className="search-input"
-                    style={{ width: 160 }}
-                  >
-                    <option value="none">Sort by...</option>
-                    <option value="productId">Product ID</option>
-                    <option value="productName">Product Name</option>
-                    <option value="fileFormat">File Format</option>
-                  </select>
-                  <select
-                    value={softcopySortDir}
-                    onChange={(e) => setSoftcopySortDir(e.target.value as 'asc' | 'desc')}
-                    className="search-input"
-                    style={{ width: 100 }}
-                  >
-                    <option value="asc">Asc</option>
-                    <option value="desc">Desc</option>
-                  </select>
-                </div>
+        {/* Softcopies Section */}
+        {activeSection === 'softcopies' && (
+          <div className="admin-card">
+            <div className="admin-card-header">
+              <h3>Softcopies Management</h3>
+            </div>
+            <div className="admin-filters">
+              <div className="admin-search-box">
+                <input
+                  className="admin-input"
+                  placeholder="Search softcopies..."
+                  value={softcopySearch}
+                  onChange={(e) => setSoftcopySearch(e.target.value)}
+                />
               </div>
-
-              <div
-                style={{
-                  maxHeight: 520,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 14,
-                }}
-              >
-                <table className="table-card" style={{ margin: 0, width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                  <thead style={{ position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+              <select className="admin-select" value={softcopySort} onChange={(e) => setSoftcopySort(e.target.value as any)} style={{ maxWidth: 160 }}>
+                <option value="none">Sort by...</option>
+                <option value="productId">Product ID</option>
+                <option value="productName">Product Name</option>
+                <option value="fileFormat">File Format</option>
+              </select>
+              <select className="admin-select" value={softcopySortDir} onChange={(e) => setSoftcopySortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+                <option value="asc">Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+            </div>
+            <div className="admin-card-body" style={{ padding: 0 }}>
+              <div className="admin-table-container" style={{ maxHeight: 520 }}>
+                <table className="admin-table">
+                  <thead>
                     <tr>
-                      <th style={{ width: '10%' }}>Product ID</th>
-                      <th style={{ width: '32%' }}>Product Name</th>
-                      <th style={{ width: '16%' }}>File Format</th>
-                      <th style={{ width: '22%' }}>License Key</th>
+                      <th style={{ width: '10%' }}>ID</th>
+                      <th style={{ width: '32%' }}>Product</th>
+                      <th style={{ width: '14%' }}>Format</th>
+                      <th style={{ width: '24%' }}>License Key</th>
                       <th style={{ width: '20%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedSoftcopies.map((softcopy) => (
-                      <tr key={softcopy.productId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td>{softcopy.productId}</td>
-                        <td>{softcopy.productName ?? 'N/A'}</td>
-                        <td>{softcopy.fileFormat ?? 'N/A'}</td>
-                        <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {softcopy.licenseKey ?? 'N/A'}
+                      <tr key={softcopy.productId}>
+                        <td><strong>{softcopy.productId}</strong></td>
+                        <td>
+                          <div className="admin-product-cell">
+                            <div className="admin-product-info">
+                              <h4>{softcopy.productName ?? '—'}</h4>
+                            </div>
+                          </div>
                         </td>
                         <td>
-                          <button
-                            className="btn btn-ghost"
-                            onClick={() => setEditSoftcopyData({
-                              productId: softcopy.productId,
-                              productName: softcopy.productName ?? '',
-                              data: {
-                                fileFormat: softcopy.fileFormat ?? '',
-                                licenseKey: softcopy.licenseKey ?? '',
-                              },
-                            })}
-                          >
-                            Edit
-                          </button>
-                          <button className="btn btn-ghost" onClick={() => handleDeleteSoftcopy(softcopy.productId)}>
-                            Delete
-                          </button>
+                          <span className="admin-badge admin-badge-info">{softcopy.fileFormat ?? '—'}</span>
+                        </td>
+                        <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {softcopy.licenseKey ?? '—'}
+                        </td>
+                        <td>
+                          <div className="admin-actions">
+                            <button
+                              className="admin-btn admin-btn-secondary admin-btn-sm"
+                              onClick={() => setEditSoftcopyData({
+                                productId: softcopy.productId,
+                                productName: softcopy.productName ?? '',
+                                data: {
+                                  fileFormat: softcopy.fileFormat ?? '',
+                                  licenseKey: softcopy.licenseKey ?? '',
+                                },
+                              })}
+                            >
+                              Edit
+                            </button>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteSoftcopy(softcopy.productId, softcopy.productName)}>
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {sortedSoftcopies.length === 0 && (
+                      <tr>
+                        <td colSpan={5}>
+                          <div className="admin-empty">
+                            <h4>No softcopies found</h4>
+                            <p>Softcopy details will appear here</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-            </section>
-          )}
-        </div>
-      </div>
+            </div>
+          </div>
+        )}
+      </main>
 
+      {/* Modals */}
       <AddBookModal
         isOpen={isAddBookModalOpen}
         onClose={() => setIsAddBookModalOpen(false)}
@@ -2010,6 +2071,31 @@ const AdminDashboardPage = () => {
           showToast('Order created successfully!');
         }}
       />
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirm?.isOpen && (
+        <div className="admin-confirm-overlay" onClick={() => setDeleteConfirm(null)}>
+          <div className="admin-confirm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-confirm-icon">!</div>
+            <h3 className="admin-confirm-title">{deleteConfirm.title}</h3>
+            <p className="admin-confirm-message">{deleteConfirm.message}</p>
+            <div className="admin-confirm-actions">
+              <button
+                className="admin-btn admin-btn-secondary"
+                onClick={() => setDeleteConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="admin-btn admin-btn-danger-solid"
+                onClick={deleteConfirm.onConfirm}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
