@@ -145,6 +145,21 @@ def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
     # Validate required fields per schema
     if not payload.tax_id_number:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
+    
+    # Validate price must be greater than 0
+    if payload.price is None or payload.price <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Price must be greater than 0"
+        )
+    
+    # Validate stock quantity must be non-negative
+    if payload.stock_quantity is None or payload.stock_quantity < 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Stock quantity cannot be negative"
+        )
+    
     if payload.product_type == "book":
         if not payload.isbn:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
@@ -152,6 +167,22 @@ def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one author is required for books")
         if not payload.is_hardcopy and not payload.has_softcopy:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one format (Hardcopy or Softcopy) is required for books")
+        
+        # Validate publication date is not in the future
+        if payload.publication_date:
+            try:
+                pub_date = date.fromisoformat(payload.publication_date)
+                if pub_date > date.today():
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Publication date cannot be in the future"
+                    )
+            except ValueError:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid publication date format"
+                )
+        
         # Validate hardcopy fields if enabled
         if payload.is_hardcopy:
             if not payload.hardcopy_print_edition:
@@ -262,6 +293,21 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
     # Validate required fields per schema
     if not payload.tax_id_number:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
+    
+    # Validate price must be greater than 0
+    if payload.price is None or payload.price <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Price must be greater than 0"
+        )
+    
+    # Validate stock quantity must be non-negative
+    if payload.stock_quantity is None or payload.stock_quantity < 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Stock quantity cannot be negative"
+        )
+    
     if payload.product_type == "book":
         if not payload.isbn:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
@@ -269,6 +315,22 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one author is required for books")
         if not payload.is_hardcopy and not payload.has_softcopy:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one format (Hardcopy or Softcopy) is required for books")
+        
+        # Validate publication date is not in the future
+        if payload.publication_date:
+            try:
+                pub_date = date.fromisoformat(payload.publication_date)
+                if pub_date > date.today():
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Publication date cannot be in the future"
+                    )
+            except ValueError:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid publication date format"
+                )
+        
         # Validate hardcopy fields if enabled
         if payload.is_hardcopy:
             if not payload.hardcopy_print_edition:

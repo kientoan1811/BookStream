@@ -36,13 +36,14 @@ class ApiClient {
     if (!response.ok) {
       const errorText = await response.text();
       // Try to parse JSON error response from FastAPI
+      let errorMessage = errorText || 'API request failed';
       try {
         const errorJson = JSON.parse(errorText);
-        const detail = errorJson.detail || errorJson.message || 'Request failed';
-        throw new Error(detail);
+        errorMessage = errorJson.detail || errorJson.message || 'Request failed';
       } catch {
-        throw new Error(errorText || 'API request failed');
+        // Not JSON, use raw text
       }
+      throw new Error(errorMessage);
     }
     return (await response.json()) as T;
   }

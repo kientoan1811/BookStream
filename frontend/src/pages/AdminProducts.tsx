@@ -95,8 +95,9 @@ const AdminProductsPage = () => {
       await inventoryState.refresh();
       setIsAddBookModalOpen(false);
       return true;
-    } catch {
-      return false;
+    } catch (err: any) {
+      // Re-throw the error so the modal can catch and display it
+      throw err;
     }
   };
 

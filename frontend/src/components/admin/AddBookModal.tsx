@@ -3,6 +3,90 @@ import { createPortal } from 'react-dom';
 import { apiClient } from '../../services/ApiClient';
 import type { PublisherItem, AuthorItem, ManufacturerItem } from '../../types';
 
+// Transform API errors into friendly user messages for product operations
+const getFriendlyError = (error: string): { icon: string; title: string; message: string } => {
+  const lowerError = error.toLowerCase();
+  
+  if (lowerError.includes('price') && (lowerError.includes('greater than 0') || lowerError.includes('must be'))) {
+    return {
+      icon: '💰',
+      title: 'Oops! Invalid Price',
+      message: 'The price needs to be greater than 0. Free products aren\'t supported yet! 😅'
+    };
+  }
+  
+  if (lowerError.includes('publication date') && lowerError.includes('future')) {
+    return {
+      icon: '📅',
+      title: 'Time Travel Detected!',
+      message: 'The publication date can\'t be in the future. Unless you\'re from the future? 🚀'
+    };
+  }
+  
+  if (lowerError.includes('publication date') && lowerError.includes('invalid')) {
+    return {
+      icon: '📅',
+      title: 'Invalid Date Format',
+      message: 'Please check the publication date format. It should be a valid date! 📆'
+    };
+  }
+  
+  if (lowerError.includes('stock') && lowerError.includes('negative')) {
+    return {
+      icon: '📦',
+      title: 'Negative Stock?',
+      message: 'Stock quantity can\'t be negative. We can\'t have less than nothing! 🤔'
+    };
+  }
+  
+  if (lowerError.includes('isbn') && lowerError.includes('required')) {
+    return {
+      icon: '📖',
+      title: 'ISBN Missing',
+      message: 'Every book needs an ISBN. It\'s like a book\'s ID card! 🪪'
+    };
+  }
+  
+  if (lowerError.includes('author') && lowerError.includes('required')) {
+    return {
+      icon: '✍️',
+      title: 'Author Needed',
+      message: 'Every book needs at least one author. Who wrote this masterpiece? 📝'
+    };
+  }
+  
+  if (lowerError.includes('manufacturer') && lowerError.includes('required')) {
+    return {
+      icon: '🏭',
+      title: 'Manufacturer Missing',
+      message: 'Please select a manufacturer for this product! 🔧'
+    };
+  }
+  
+  if (lowerError.includes('category') && lowerError.includes('required')) {
+    return {
+      icon: '🏷️',
+      title: 'Category Needed',
+      message: 'Please select at least one category to help customers find this book! 📚'
+    };
+  }
+  
+  if (lowerError.includes('format') && lowerError.includes('required')) {
+    return {
+      icon: '📋',
+      title: 'Format Required',
+      message: 'Please select at least one format (Hardcopy or Softcopy) for this book! 📕'
+    };
+  }
+  
+  // Default friendly error
+  return {
+    icon: '😅',
+    title: 'Something went wrong',
+    message: error || 'Please check your input and try again! 💪'
+  };
+};
+
 // Types
 interface Manufacturer {
   id: string;
@@ -585,6 +669,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
   const [formatTab, setFormatTab] = useState<'hardcopy' | 'softcopy'>('hardcopy');
   const [formData, setFormData] = useState<BookFormData>({ ...initialFormData, ...initialData });
   const [selectedAuthors, setSelectedAuthors] = useState<{ id: number; name: string }[]>([]);
+  const [submitError, setSubmitError] = useState<{ icon: string; title: string; message: string } | null>(null);
   
   // Data from API
   const [manufacturers, setManufacturers] = useState<Manufacturer[]>([]);
@@ -773,13 +858,27 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await onSubmit({
-      ...formData,
-      authorIds: selectedAuthors.map((a) => a.id),
-      authorNames: selectedAuthors.map((a) => a.name),
-    });
-    if (success) {
-      resetForm();
+    console.log('handleSubmit called, clearing error');
+    setSubmitError(null);
+    try {
+      console.log('Calling onSubmit...');
+      const success = await onSubmit({
+        ...formData,
+        authorIds: selectedAuthors.map((a) => a.id),
+        authorNames: selectedAuthors.map((a) => a.name),
+      });
+      console.log('onSubmit returned:', success);
+      if (success) {
+        resetForm();
+        setSubmitError(null);
+      }
+    } catch (err: any) {
+      console.error('ERROR CAUGHT in handleSubmit:', err);
+      console.error('Error message:', err?.message);
+      const errorMessage = err?.message || 'Failed to create product';
+      const friendly = getFriendlyError(errorMessage);
+      console.log('Setting friendly error:', friendly);
+      setSubmitError(friendly);
     }
   };
 
@@ -801,6 +900,60 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
           </div>
         ) : (
         <div className="modal-body">
+          {/* Error Display */}
+          {submitError && (
+            <div style={{
+              backgroundColor: '#fef7ed',
+              border: '1px solid #fed7aa',
+              borderRadius: '16px',
+              padding: '20px 24px',
+              marginBottom: '24px',
+              boxShadow: '0 4px 12px rgba(251, 146, 60, 0.1)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+                <span style={{ 
+                  fontSize: '32px', 
+                  lineHeight: 1,
+                  filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))'
+                }}>
+                  {submitError.icon}
+                </span>
+                <div style={{ flex: 1 }}>
+                  <h4 style={{ 
+                    margin: '0 0 6px 0', 
+                    fontSize: '16px', 
+                    fontWeight: 700, 
+                    color: '#c2410c'
+                  }}>
+                    {submitError.title}
+                  </h4>
+                  <p style={{ 
+                    margin: 0, 
+                    fontSize: '14px', 
+                    color: '#ea580c',
+                    lineHeight: 1.5
+                  }}>
+                    {submitError.message}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubmitError(null)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    fontSize: '18px',
+                    cursor: 'pointer',
+                    padding: '4px',
+                    opacity: 0.6,
+                    color: '#c2410c',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
           <form onSubmit={handleSubmit} id="add-book-form" className="modal-form">
             {/* GENERAL INFORMATION */}
             <div className="form-card">
