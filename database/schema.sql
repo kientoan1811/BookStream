@@ -92,7 +92,7 @@ CREATE TABLE product (
                          product_id BIGINT AUTO_INCREMENT PRIMARY KEY,
                          name VARCHAR(255) NOT NULL UNIQUE,
                          description TEXT,
-                         price DECIMAL(12,2) NOT NULL CHECK (price >= 0),
+                         price DECIMAL(12,2) NOT NULL CHECK (price > 0),
                          stock_quantity INT NOT NULL CHECK (stock_quantity >= 0),
                          tax_id_number VARCHAR(20) NOT NULL,
                          CONSTRAINT fk_product_manufacturer FOREIGN KEY (tax_id_number)
