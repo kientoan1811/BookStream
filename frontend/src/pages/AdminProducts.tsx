@@ -19,51 +19,41 @@ const AdminProductsPage = () => {
   const handleAddBook = async (formData: any): Promise<boolean> => {
     if (!staffProfile) return false;
     
-    // Validate required fields
+    // Validate required fields - throw errors so modal can display friendly messages
     if (!formData.manufacturerId) {
-      alert('Manufacturer is required for books');
-      return false;
+      throw new Error('Manufacturer is required for books');
     }
     if (!formData.isbn) {
-      alert('ISBN is required for books');
-      return false;
+      throw new Error('ISBN is required for books');
     }
     if (!formData.authorIds || formData.authorIds.length === 0) {
-      alert('At least one author is required for books');
-      return false;
+      throw new Error('At least one author is required for books');
     }
     if (!formData.isHardcopy && !formData.hasSoftcopy) {
-      alert('At least one format (Hardcopy or Softcopy) is required for books');
-      return false;
+      throw new Error('At least one format (Hardcopy or Softcopy) is required for books');
     }
     if (!formData.categories || formData.categories.length === 0) {
-      alert('At least one category is required for books');
-      return false;
+      throw new Error('At least one category is required for books');
     }
     // Validate hardcopy fields if enabled
     if (formData.isHardcopy) {
       if (!formData.hardcopyPrintEdition) {
-        alert('Print Edition is required for Hardcopy format');
-        return false;
+        throw new Error('Print Edition is required for Hardcopy format');
       }
       if (!formData.hardcopySize) {
-        alert('Size is required for Hardcopy format');
-        return false;
+        throw new Error('Size is required for Hardcopy format');
       }
       if (!formData.hardcopyBinding) {
-        alert('Binding Type is required for Hardcopy format');
-        return false;
+        throw new Error('Binding Type is required for Hardcopy format');
       }
     }
     // Validate softcopy fields if enabled
     if (formData.hasSoftcopy) {
       if (!formData.softcopyFileFormat) {
-        alert('File Format is required for Softcopy format');
-        return false;
+        throw new Error('File Format is required for Softcopy format');
       }
       if (!formData.softcopyLicenseKey) {
-        alert('License Key is required for Softcopy format');
-        return false;
+        throw new Error('License Key is required for Softcopy format');
       }
     }
     

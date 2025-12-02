@@ -669,7 +669,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
   const [formatTab, setFormatTab] = useState<'hardcopy' | 'softcopy'>('hardcopy');
   const [formData, setFormData] = useState<BookFormData>({ ...initialFormData, ...initialData });
   const [selectedAuthors, setSelectedAuthors] = useState<{ id: number; name: string }[]>([]);
-  const [submitError, setSubmitError] = useState<{ icon: string; title: string; message: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   
   // Data from API
   const [manufacturers, setManufacturers] = useState<Manufacturer[]>([]);
@@ -779,6 +779,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
     setCreatedManufacturer(null);
     setCreatedPublisher(null);
     setAuthorPendingCreates([]);
+    setError(null);
   };
 
   // Create entity handlers
@@ -856,29 +857,20 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('handleSubmit called, clearing error');
-    setSubmitError(null);
+  const handleSubmit = async () => {
+    setError(null);
     try {
-      console.log('Calling onSubmit...');
       const success = await onSubmit({
         ...formData,
         authorIds: selectedAuthors.map((a) => a.id),
         authorNames: selectedAuthors.map((a) => a.name),
       });
-      console.log('onSubmit returned:', success);
       if (success) {
         resetForm();
-        setSubmitError(null);
+        setError(null);
       }
     } catch (err: any) {
-      console.error('ERROR CAUGHT in handleSubmit:', err);
-      console.error('Error message:', err?.message);
-      const errorMessage = err?.message || 'Failed to create product';
-      const friendly = getFriendlyError(errorMessage);
-      console.log('Setting friendly error:', friendly);
-      setSubmitError(friendly);
+      setError(err?.message || 'Failed to create product');
     }
   };
 
@@ -901,60 +893,64 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
         ) : (
         <div className="modal-body">
           {/* Error Display */}
-          {submitError && (
-            <div style={{
-              backgroundColor: '#fef7ed',
-              border: '1px solid #fed7aa',
-              borderRadius: '16px',
-              padding: '20px 24px',
-              marginBottom: '24px',
-              boxShadow: '0 4px 12px rgba(251, 146, 60, 0.1)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
-                <span style={{ 
-                  fontSize: '32px', 
-                  lineHeight: 1,
-                  filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))'
-                }}>
-                  {submitError.icon}
-                </span>
-                <div style={{ flex: 1 }}>
-                  <h4 style={{ 
-                    margin: '0 0 6px 0', 
-                    fontSize: '16px', 
-                    fontWeight: 700, 
-                    color: '#c2410c'
+          {error && (() => {
+            const friendly = getFriendlyError(error);
+            return (
+              <div style={{
+                backgroundColor: '#fef7ed',
+                border: '1px solid #fed7aa',
+                borderRadius: '16px',
+                padding: '20px 24px',
+                marginBottom: '24px',
+                boxShadow: '0 4px 12px rgba(251, 146, 60, 0.1)',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+                  <span style={{ 
+                    fontSize: '32px', 
+                    lineHeight: 1,
+                    filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))'
                   }}>
-                    {submitError.title}
-                  </h4>
-                  <p style={{ 
-                    margin: 0, 
-                    fontSize: '14px', 
-                    color: '#ea580c',
-                    lineHeight: 1.5
-                  }}>
-                    {submitError.message}
-                  </p>
+                    {friendly.icon}
+                  </span>
+                  <div style={{ flex: 1 }}>
+                    <h4 style={{ 
+                      margin: '0 0 6px 0', 
+                      fontSize: '16px', 
+                      fontWeight: 700, 
+                      color: '#c2410c'
+                    }}>
+                      {friendly.title}
+                    </h4>
+                    <p style={{ 
+                      margin: 0, 
+                      fontSize: '14px', 
+                      color: '#ea580c',
+                      lineHeight: 1.5
+                    }}>
+                      {friendly.message}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setError(null)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '18px',
+                      cursor: 'pointer',
+                      padding: '4px',
+                      opacity: 0.6,
+                      transition: 'opacity 0.2s',
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
+                    onMouseLeave={(e) => e.currentTarget.style.opacity = '0.6'}
+                  >
+                    ✕
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSubmitError(null)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '18px',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    opacity: 0.6,
-                    color: '#c2410c',
-                  }}
-                >
-                  ✕
-                </button>
               </div>
-            </div>
-          )}
-          <form onSubmit={handleSubmit} id="add-book-form" className="modal-form">
+            );
+          })()}
+          <div className="modal-form">
             {/* GENERAL INFORMATION */}
             <div className="form-card">
               <h3 className="form-card-title">General Information</h3>
@@ -1260,7 +1256,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                 </div>
               )}
             </div>
-          </form>
+          </div>
         </div>
         )}
 
@@ -1268,7 +1264,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" form="add-book-form" className="btn btn-primary">
+          <button type="button" className="btn btn-primary" onClick={handleSubmit}>
             {mode === 'edit' ? 'Save Changes' : 'Add Book'}
           </button>
         </div>

@@ -56,14 +56,14 @@ def TestSessionLocal(test_engine):
 
 
 @pytest.fixture(scope="function")
-def db_session(TestSessionLocal) -> Generator[Session, None, None]:
+def db_session(test_engine) -> Generator[Session, None, None]:
     """
     Provide a clean database session for each test with automatic rollback.
     
     Each test runs in a transaction that is rolled back after completion,
     ensuring test isolation and a clean state for each test.
     """
-    connection = TestSessionLocal().connection()
+    connection = test_engine.connect()
     transaction = connection.begin()
     session = Session(bind=connection)
     

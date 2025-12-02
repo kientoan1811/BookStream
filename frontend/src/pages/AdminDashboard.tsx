@@ -263,51 +263,41 @@ const AdminDashboardPage = () => {
   const handleAddBookFromModal = async (formData: any): Promise<boolean> => {
     if (!staffProfile) return false;
     
-    // Validate required fields
+    // Validate required fields - throw errors so modal can display friendly messages
     if (!formData.manufacturerId) {
-      showToast('Manufacturer is required for books');
-      return false;
+      throw new Error('Manufacturer is required for books');
     }
     if (!formData.isbn) {
-      showToast('ISBN is required for books');
-      return false;
+      throw new Error('ISBN is required for books');
     }
     if (!formData.authorIds || formData.authorIds.length === 0) {
-      showToast('At least one author is required for books');
-      return false;
+      throw new Error('At least one author is required for books');
     }
     if (!formData.isHardcopy && !formData.hasSoftcopy) {
-      showToast('At least one format (Hardcopy or Softcopy) is required for books');
-      return false;
+      throw new Error('At least one format (Hardcopy or Softcopy) is required for books');
     }
     if (!formData.categories || formData.categories.length === 0) {
-      showToast('At least one category is required for books');
-      return false;
+      throw new Error('At least one category is required for books');
     }
     // Validate hardcopy fields if enabled
     if (formData.isHardcopy) {
       if (!formData.hardcopyPrintEdition) {
-        showToast('Print Edition is required for Hardcopy format');
-        return false;
+        throw new Error('Print Edition is required for Hardcopy format');
       }
       if (!formData.hardcopySize) {
-        showToast('Size is required for Hardcopy format');
-        return false;
+        throw new Error('Size is required for Hardcopy format');
       }
       if (!formData.hardcopyBinding) {
-        showToast('Binding Type is required for Hardcopy format');
-        return false;
+        throw new Error('Binding Type is required for Hardcopy format');
       }
     }
     // Validate softcopy fields if enabled
     if (formData.hasSoftcopy) {
       if (!formData.softcopyFileFormat) {
-        showToast('File Format is required for Softcopy format');
-        return false;
+        throw new Error('File Format is required for Softcopy format');
       }
       if (!formData.softcopyLicenseKey) {
-        showToast('License Key is required for Softcopy format');
-        return false;
+        throw new Error('License Key is required for Softcopy format');
       }
     }
     
@@ -341,60 +331,49 @@ const AdminDashboardPage = () => {
       showToast('Book created successfully');
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not create book (possibly duplicate name).';
-      showToast(message);
-      return false;
+      // Re-throw the error so the modal can display the friendly error message
+      throw error;
     }
   };
 
   const handleEditBookFromModal = async (formData: any): Promise<boolean> => {
     if (!staffProfile || !editBookModalData) return false;
     
-    // Validate required fields
+    // Validate required fields - throw errors so modal can display friendly messages
     if (!formData.manufacturerId) {
-      showToast('Manufacturer is required for books');
-      return false;
+      throw new Error('Manufacturer is required for books');
     }
     if (!formData.isbn) {
-      showToast('ISBN is required for books');
-      return false;
+      throw new Error('ISBN is required for books');
     }
     if (!formData.authorIds || formData.authorIds.length === 0) {
-      showToast('At least one author is required for books');
-      return false;
+      throw new Error('At least one author is required for books');
     }
     if (!formData.isHardcopy && !formData.hasSoftcopy) {
-      showToast('At least one format (Hardcopy or Softcopy) is required for books');
-      return false;
+      throw new Error('At least one format (Hardcopy or Softcopy) is required for books');
     }
     if (!formData.categories || formData.categories.length === 0) {
-      showToast('At least one category is required for books');
-      return false;
+      throw new Error('At least one category is required for books');
     }
     // Validate hardcopy fields if enabled
     if (formData.isHardcopy) {
       if (!formData.hardcopyPrintEdition) {
-        showToast('Print Edition is required for Hardcopy format');
-        return false;
+        throw new Error('Print Edition is required for Hardcopy format');
       }
       if (!formData.hardcopySize) {
-        showToast('Size is required for Hardcopy format');
-        return false;
+        throw new Error('Size is required for Hardcopy format');
       }
       if (!formData.hardcopyBinding) {
-        showToast('Binding Type is required for Hardcopy format');
-        return false;
+        throw new Error('Binding Type is required for Hardcopy format');
       }
     }
     // Validate softcopy fields if enabled
     if (formData.hasSoftcopy) {
       if (!formData.softcopyFileFormat) {
-        showToast('File Format is required for Softcopy format');
-        return false;
+        throw new Error('File Format is required for Softcopy format');
       }
       if (!formData.softcopyLicenseKey) {
-        showToast('License Key is required for Softcopy format');
-        return false;
+        throw new Error('License Key is required for Softcopy format');
       }
     }
     
@@ -428,9 +407,8 @@ const AdminDashboardPage = () => {
       showToast('Book updated successfully');
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not update book.';
-      showToast(message);
-      return false;
+      // Re-throw the error so the modal can display the friendly error message
+      throw error;
     }
   };
 
