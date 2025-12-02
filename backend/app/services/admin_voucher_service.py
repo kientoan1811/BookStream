@@ -1,13 +1,76 @@
 """Voucher management service."""
 from __future__ import annotations
 
-from typing import List
+from dataclasses import dataclass
+from typing import List, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..db.sql_utils import execute, fetch_all, fetch_one
 from ..views.voucher import VoucherCreateRequest, VoucherResponse, VoucherUpdateRequest
+
+
+@dataclass
+class VoucherQueryParams:
+    search: Optional[str] = None
+    status_filter: Optional[str] = "all"  # all, active, expired
+    sort_by: Optional[str] = "none"  # none, voucherId, code, discountPercentage, expirationDate
+    sort_dir: Optional[str] = "asc"
+
+
+def query_vouchers(db: Session, params: VoucherQueryParams) -> List[dict]:
+    """Query vouchers with filtering, searching, and sorting."""
+    where_clauses = ["1=1"]
+    query_params = {}
+    
+    if params.search:
+        where_clauses.append("LOWER(code) LIKE LOWER(:search)")
+        query_params["search"] = f"%{params.search}%"
+    
+    if params.status_filter == "active":
+        where_clauses.append("(expiration_date IS NULL OR expiration_date >= CURDATE())")
+    elif params.status_filter == "expired":
+        where_clauses.append("expiration_date < CURDATE()")
+    
+    sort_column = {
+        'voucherId': 'voucher_id',
+        'code': 'code',
+        'discountPercentage': 'discount_percentage',
+        'expirationDate': 'expiration_date',
+    }.get(params.sort_by, 'voucher_id')
+    
+    sort_direction = 'DESC' if params.sort_dir == 'desc' else 'ASC'
+    
+    sql = f"""
+        SELECT 
+            voucher_id, 
+            code, 
+            expiration_date, 
+            discount_percentage, 
+            date_issued,
+            CASE 
+                WHEN expiration_date IS NULL THEN 'active'
+                WHEN expiration_date >= CURDATE() THEN 'active'
+                ELSE 'expired'
+            END AS status
+        FROM voucher
+        WHERE {' AND '.join(where_clauses)}
+        ORDER BY {sort_column} {sort_direction}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [
+        {
+            "voucherId": row["voucher_id"],
+            "code": row["code"],
+            "expirationDate": str(row["expiration_date"]) if row["expiration_date"] else None,
+            "discountPercentage": float(row["discount_percentage"] or 0),
+            "dateIssued": str(row["date_issued"]) if row["date_issued"] else None,
+            "status": row["status"],
+        }
+        for row in rows
+    ]
 
 
 def list_vouchers(db: Session) -> List[VoucherResponse]:

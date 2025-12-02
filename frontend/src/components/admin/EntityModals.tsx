@@ -623,3 +623,330 @@ export const SoftcopyModal = ({ isOpen, onClose, onSubmit, initialData, productN
     </ModalContainer>
   );
 };
+
+// ==================== VOUCHER MODAL ====================
+export interface VoucherFormData {
+  code: string;
+  expirationDate: string;
+  discountPercentage: number;
+  dateIssued: string;
+}
+
+interface VoucherModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: VoucherFormData) => Promise<boolean>;
+  mode: 'add' | 'edit';
+  initialData?: VoucherFormData;
+}
+
+export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: VoucherModalProps) => {
+  const [formData, setFormData] = useState<VoucherFormData>({
+    code: '',
+    expirationDate: '',
+    discountPercentage: 0,
+    dateIssued: new Date().toISOString().split('T')[0],
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      if (mode === 'edit' && initialData) {
+        setFormData(initialData);
+      } else {
+        setFormData({ code: '', expirationDate: '', discountPercentage: 0, dateIssued: new Date().toISOString().split('T')[0] });
+      }
+      setError(null);
+    }
+  }, [isOpen, mode, initialData]);
+
+  const handleSubmit = async () => {
+    if (!formData.code.trim()) {
+      setError('Voucher code is required');
+      return;
+    }
+    if (!formData.expirationDate) {
+      setError('Expiration date is required');
+      return;
+    }
+    if (formData.discountPercentage < 0 || formData.discountPercentage > 100) {
+      setError('Discount must be between 0 and 100');
+      return;
+    }
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const success = await onSubmit(formData);
+      if (success) {
+        onClose();
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to save voucher');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <ModalContainer isOpen={isOpen} onClose={onClose} title={mode === 'add' ? 'Add New Voucher' : 'Edit Voucher'}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {error && (
+          <div style={{ background: '#fef2f2', color: '#dc2626', padding: 12, borderRadius: 8, fontSize: 14 }}>
+            {error}
+          </div>
+        )}
+        <div>
+          <label style={labelStyle}>Voucher Code *</label>
+          <input
+            type="text"
+            value={formData.code}
+            onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+            style={inputStyle}
+            placeholder="e.g., SAVE20"
+            disabled={mode === 'edit'}
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>Discount Percentage *</label>
+          <input
+            type="number"
+            value={formData.discountPercentage}
+            onChange={(e) => setFormData({ ...formData, discountPercentage: parseFloat(e.target.value) || 0 })}
+            style={inputStyle}
+            min={0}
+            max={100}
+            step={0.01}
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>Expiration Date *</label>
+          <input
+            type="date"
+            value={formData.expirationDate}
+            onChange={(e) => setFormData({ ...formData, expirationDate: e.target.value })}
+            style={inputStyle}
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>Date Issued</label>
+          <input
+            type="date"
+            value={formData.dateIssued}
+            onChange={(e) => setFormData({ ...formData, dateIssued: e.target.value })}
+            style={inputStyle}
+          />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 8 }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ ...buttonStyle, background: '#f1f5f9', color: '#475569' }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+            style={{ ...buttonStyle, background: '#3b82f6', color: '#fff', opacity: isSubmitting ? 0.7 : 1 }}
+          >
+            {isSubmitting ? 'Saving...' : mode === 'add' ? 'Add Voucher' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+    </ModalContainer>
+  );
+};
+
+// ==================== STAFF MODAL ====================
+export interface StaffFormData {
+  staffId: string;
+  fullName: string;
+  username: string;
+  email: string;
+  password: string;
+  role: string;
+  salary: number;
+}
+
+interface StaffModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: StaffFormData) => Promise<boolean>;
+  mode: 'add' | 'edit';
+  initialData?: StaffFormData;
+}
+
+export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: StaffModalProps) => {
+  const [formData, setFormData] = useState<StaffFormData>({
+    staffId: '',
+    fullName: '',
+    username: '',
+    email: '',
+    password: '',
+    role: 'Sales',
+    salary: 0,
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      if (mode === 'edit' && initialData) {
+        setFormData({ ...initialData, password: '' });
+      } else {
+        setFormData({ staffId: '', fullName: '', username: '', email: '', password: '', role: 'Sales', salary: 0 });
+      }
+      setError(null);
+    }
+  }, [isOpen, mode, initialData]);
+
+  const handleSubmit = async () => {
+    if (mode === 'add') {
+      if (!formData.staffId.trim()) {
+        setError('Staff ID is required');
+        return;
+      }
+      if (!formData.username.trim()) {
+        setError('Username is required');
+        return;
+      }
+      if (!formData.password) {
+        setError('Password is required');
+        return;
+      }
+    }
+    if (!formData.fullName.trim()) {
+      setError('Full name is required');
+      return;
+    }
+    if (!formData.email.trim()) {
+      setError('Email is required');
+      return;
+    }
+    if (formData.salary < 0) {
+      setError('Salary must be non-negative');
+      return;
+    }
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const success = await onSubmit(formData);
+      if (success) {
+        onClose();
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to save staff member');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <ModalContainer isOpen={isOpen} onClose={onClose} title={mode === 'add' ? 'Add New Staff Member' : 'Edit Staff Member'}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {error && (
+          <div style={{ background: '#fef2f2', color: '#dc2626', padding: 12, borderRadius: 8, fontSize: 14 }}>
+            {error}
+          </div>
+        )}
+        {mode === 'add' && (
+          <>
+            <div>
+              <label style={labelStyle}>Staff ID *</label>
+              <input
+                type="text"
+                value={formData.staffId}
+                onChange={(e) => setFormData({ ...formData, staffId: e.target.value })}
+                style={inputStyle}
+                placeholder="e.g., STF0001"
+                maxLength={7}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Username *</label>
+              <input
+                type="text"
+                value={formData.username}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                style={inputStyle}
+                placeholder="Enter username"
+              />
+            </div>
+          </>
+        )}
+        <div>
+          <label style={labelStyle}>Full Name *</label>
+          <input
+            type="text"
+            value={formData.fullName}
+            onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+            style={inputStyle}
+            placeholder="Enter full name"
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>Email *</label>
+          <input
+            type="email"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            style={inputStyle}
+            placeholder="Enter email"
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>{mode === 'add' ? 'Password *' : 'New Password (leave blank to keep current)'}</label>
+          <input
+            type="password"
+            value={formData.password}
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            style={inputStyle}
+            placeholder={mode === 'add' ? 'Enter password' : 'Enter new password (optional)'}
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>Role *</label>
+          <select
+            value={formData.role}
+            onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+            style={inputStyle}
+          >
+            <option value="Sales">Sales</option>
+            <option value="Manager">Manager</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <div>
+          <label style={labelStyle}>Salary *</label>
+          <input
+            type="number"
+            value={formData.salary}
+            onChange={(e) => setFormData({ ...formData, salary: parseFloat(e.target.value) || 0 })}
+            style={inputStyle}
+            min={0}
+            step={0.01}
+          />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 8 }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ ...buttonStyle, background: '#f1f5f9', color: '#475569' }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+            style={{ ...buttonStyle, background: '#3b82f6', color: '#fff', opacity: isSubmitting ? 0.7 : 1 }}
+          >
+            {isSubmitting ? 'Saving...' : mode === 'add' ? 'Add Staff' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+    </ModalContainer>
+  );
+};

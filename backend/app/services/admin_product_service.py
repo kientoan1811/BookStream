@@ -601,7 +601,16 @@ def query_books(db: Session, params: ProductQueryParams) -> List[dict]:
                 WHEN p.stock_quantity < 10 THEN 'low_stock'
                 ELSE 'ok'
             END AS stock_status,
-            CONCAT(FORMAT(p.price, 0), ' ₫') AS price_formatted
+            CONCAT(FORMAT(p.price, 0), ' ₫') AS price_formatted,
+            -- Hardcopy info
+            CASE WHEN hc.product_id IS NOT NULL THEN 1 ELSE 0 END AS has_hardcopy,
+            hc.print_edition AS hardcopy_print_edition,
+            hc.size AS hardcopy_size,
+            hc.binding_type AS hardcopy_binding,
+            -- Softcopy info
+            CASE WHEN sc.product_id IS NOT NULL THEN 1 ELSE 0 END AS has_softcopy,
+            sc.file_format AS softcopy_file_format,
+            sc.license_key AS softcopy_license_key
         FROM product p
         JOIN book b ON b.product_id = p.product_id
         LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
@@ -609,9 +618,12 @@ def query_books(db: Session, params: ProductQueryParams) -> List[dict]:
         LEFT JOIN product_category pc ON pc.product_id = p.product_id
         LEFT JOIN book_author ba ON ba.product_id = p.product_id
         LEFT JOIN authors a ON a.author_id = ba.author_id
+        LEFT JOIN hardcopy hc ON hc.product_id = p.product_id
+        LEFT JOIN softcopy sc ON sc.product_id = p.product_id
         WHERE {' AND '.join(where_clauses)}
         GROUP BY p.product_id, p.name, p.price, p.stock_quantity, p.tax_id_number,
-                 pub.name, m.company_name
+                 pub.name, m.company_name, hc.product_id, hc.print_edition, hc.size, hc.binding_type,
+                 sc.product_id, sc.file_format, sc.license_key
         {stock_filter_sql}
         ORDER BY {sort_column} {sort_direction}
     """
@@ -699,7 +711,7 @@ def _build_query_product_dict(row: dict) -> dict:
     categories = str(row.get("category_names") or "").split(",") if row.get("category_names") else []
     authors = str(row.get("author_names") or "").split(",") if row.get("author_names") else []
     
-    return {
+    result = {
         "productId": row["product_id"],
         "name": row["name"],
         "price": float(row["price"]),
@@ -717,3 +729,22 @@ def _build_query_product_dict(row: dict) -> dict:
         "stockStatus": row.get("stock_status", "ok"),
         "sold": int(row.get("sold_quantity") or 0),
     }
+    
+    # Add hardcopy info if available
+    if row.get("has_hardcopy"):
+        result["hasHardcopy"] = True
+        result["hardcopyPrintEdition"] = row.get("hardcopy_print_edition")
+        result["hardcopySize"] = row.get("hardcopy_size")
+        result["hardcopyBinding"] = row.get("hardcopy_binding")
+    else:
+        result["hasHardcopy"] = False
+    
+    # Add softcopy info if available
+    if row.get("has_softcopy"):
+        result["hasSoftcopy"] = True
+        result["softcopyFileFormat"] = row.get("softcopy_file_format")
+        result["softcopyLicenseKey"] = row.get("softcopy_license_key")
+    else:
+        result["hasSoftcopy"] = False
+    
+    return result

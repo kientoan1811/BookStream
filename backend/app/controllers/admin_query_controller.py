@@ -151,6 +151,42 @@ def get_filtered_softcopies(
 
 
 # =============================================================================
+# VOUCHER QUERIES
+# =============================================================================
+
+@router.get("/vouchers")
+def get_filtered_vouchers(
+    search: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query("all"),
+    sort_by: Optional[str] = Query("none"),
+    sort_dir: Optional[str] = Query("asc"),
+    db: Session = Depends(get_db),
+):
+    """Get vouchers with filtering and sorting - ALL in backend"""
+    from ..services.admin_voucher_service import query_vouchers, VoucherQueryParams
+    params = VoucherQueryParams(search=search, status_filter=status_filter, sort_by=sort_by, sort_dir=sort_dir)
+    return query_vouchers(db, params)
+
+
+# =============================================================================
+# STAFF QUERIES
+# =============================================================================
+
+@router.get("/staff")
+def get_filtered_staff(
+    search: Optional[str] = Query(None),
+    role_filter: Optional[str] = Query("all"),
+    sort_by: Optional[str] = Query("none"),
+    sort_dir: Optional[str] = Query("asc"),
+    db: Session = Depends(get_db),
+):
+    """Get staff with filtering and sorting - ALL in backend"""
+    from ..services.admin_staff_service import query_staff, StaffQueryParams
+    params = StaffQueryParams(search=search, role_filter=role_filter, sort_by=sort_by, sort_dir=sort_dir)
+    return query_staff(db, params)
+
+
+# =============================================================================
 # ORDER QUERIES
 # =============================================================================
 

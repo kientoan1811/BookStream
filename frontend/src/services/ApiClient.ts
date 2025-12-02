@@ -17,8 +17,10 @@ import type {
   SoftcopyItem,
   PublisherItem,
   Review,
+  StaffItem,
   StaffProfile,
   UpsertProductPayload,
+  VoucherItem,
 } from '../types';
 
 class ApiClient {
@@ -397,6 +399,96 @@ class ApiClient {
 
   deleteManufacturer(taxIdNumber: string) {
     return this.request(`/manufacturers/${taxIdNumber}`, { method: 'DELETE' });
+  }
+
+  // Voucher CRUD
+  createVoucher(data: { code: string; expirationDate: string; discountPercentage: number; dateIssued?: string }) {
+    return this.request<any>('/vouchers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: data.code,
+        expiration_date: data.expirationDate,
+        discount_percentage: data.discountPercentage,
+        date_issued: data.dateIssued || null,
+      }),
+    }).then((row) => ({
+      voucherId: row.voucher_id ?? row.voucherId,
+      code: row.code,
+      expirationDate: row.expiration_date ?? row.expirationDate,
+      discountPercentage: row.discount_percentage ?? row.discountPercentage,
+      dateIssued: row.date_issued ?? row.dateIssued,
+    } as VoucherItem));
+  }
+
+  updateVoucher(voucherId: number, data: { code?: string; expirationDate?: string; discountPercentage?: number; dateIssued?: string }) {
+    return this.request<any>(`/vouchers/${voucherId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        code: data.code,
+        expiration_date: data.expirationDate,
+        discount_percentage: data.discountPercentage,
+        date_issued: data.dateIssued,
+      }),
+    }).then((row) => ({
+      voucherId: row.voucher_id ?? row.voucherId,
+      code: row.code,
+      expirationDate: row.expiration_date ?? row.expirationDate,
+      discountPercentage: row.discount_percentage ?? row.discountPercentage,
+      dateIssued: row.date_issued ?? row.dateIssued,
+    } as VoucherItem));
+  }
+
+  deleteVoucher(voucherId: number) {
+    return this.request(`/vouchers/${voucherId}`, { method: 'DELETE' });
+  }
+
+  // Staff CRUD (admin)
+  createStaff(data: { staffId: string; fullName: string; username: string; email: string; password: string; role: string; salary: number }) {
+    return this.request<any>('/staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        staff_id: data.staffId,
+        full_name: data.fullName,
+        username: data.username,
+        email: data.email,
+        password: data.password,
+        role: data.role,
+        salary: data.salary,
+      }),
+    }).then((row) => ({
+      staffId: row.staff_id ?? row.staffId,
+      fullName: row.full_name ?? row.fullName,
+      username: row.username,
+      email: row.email,
+      role: row.role,
+      salary: row.salary,
+    } as StaffItem));
+  }
+
+  updateStaffMember(staffId: string, data: { fullName?: string; email?: string; password?: string; role?: string; salary?: number }) {
+    return this.request<any>(`/staff/${staffId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        full_name: data.fullName,
+        email: data.email,
+        password: data.password,
+        role: data.role,
+        salary: data.salary,
+      }),
+    }).then((row) => ({
+      staffId: row.staff_id ?? row.staffId,
+      fullName: row.full_name ?? row.fullName,
+      username: row.username,
+      email: row.email,
+      role: row.role,
+      salary: row.salary,
+    } as StaffItem));
+  }
+
+  deleteStaffMember(staffId: string) {
+    return this.request(`/staff/${staffId}`, { method: 'DELETE' });
   }
 
   getBooks(params: {
@@ -911,6 +1003,42 @@ class ApiClient {
       sort_dir: params.sortDir,
     });
     return this.request<SoftcopyItem[]>(`/query/softcopies${query}`);
+  }
+
+  /**
+   * Get vouchers with filtering and sorting - ALL done in backend
+   */
+  queryVouchers(params: {
+    search?: string;
+    statusFilter?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      status_filter: params.statusFilter,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<any[]>(`/query/vouchers${query}`);
+  }
+
+  /**
+   * Get staff with filtering and sorting - ALL done in backend
+   */
+  queryStaff(params: {
+    search?: string;
+    roleFilter?: string;
+    sortBy?: string;
+    sortDir?: string;
+  }) {
+    const query = this.buildQuery({
+      search: params.search,
+      role_filter: params.roleFilter,
+      sort_by: params.sortBy,
+      sort_dir: params.sortDir,
+    });
+    return this.request<any[]>(`/query/staff${query}`);
   }
 
   /**

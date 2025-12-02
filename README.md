@@ -81,3 +81,60 @@ The following stored procedures from `database/stored_procedures.sql` are integr
 | `sp_manager_customer_segmentation(start, end, min_total, min_orders)` | `admin_customer_service.py` - `get_customer_segmentation()` | Customer segmentation (Gold/Silver/Bronze) |
 | `sp_get_top_n_best_selling_products(limit)` | `admin_dashboard_service.py` - `get_top_sellers()` | Get top N best selling products |
 
+## 7. Running Tests
+
+### Setup Test Environment
+
+1. **Install test dependencies:**
+   ```bash
+   cd backend
+   pip install -r requirements-test.txt
+   ```
+
+2. **Create test database:**
+   ```sql
+   CREATE DATABASE bookstream_test;
+   GRANT ALL PRIVILEGES ON bookstream_test.* TO 'root'@'localhost';
+   ```
+
+3. **Configure test credentials:**
+   - Update `backend/.env.test` with your MySQL password
+   - Replace `your_password_here` with your actual password
+
+4. **Initialize test database schema:**
+   ```bash
+   mysql -u root -p bookstream_test < database/schema.sql
+   ```
+
+### Run Tests
+
+**Windows CMD:**
+```cmd
+cd backend
+set TEST_MYSQL_PASSWORD=your_password_here
+pytest tests/unit/test_product_crud.py -v
+```
+
+**PowerShell:**
+```powershell
+cd backend
+$env:TEST_MYSQL_PASSWORD='your_password_here'
+pytest tests/unit/test_product_crud.py -v
+```
+
+**Linux/Mac:**
+```bash
+cd backend
+export TEST_MYSQL_PASSWORD='your_password_here'
+pytest tests/unit/test_product_crud.py -v
+```
+
+### Test Options
+
+- Run all tests: `pytest`
+- Run with coverage: `pytest --cov=app --cov-report=html`
+- Run specific test: `pytest tests/unit/test_product_crud.py::TestProductCreate::test_create_product_with_valid_data -v`
+- Run by marker: `pytest -m unit` (unit tests only)
+
+For detailed testing documentation, see `backend/tests/README.md`.
+

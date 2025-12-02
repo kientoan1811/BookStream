@@ -14,17 +14,17 @@ import {
   AuthorModal,
   PublisherModal,
   ManufacturerModal,
-  HardcopyModal,
-  SoftcopyModal,
+  VoucherModal,
+  StaffModal,
   type AuthorFormData,
   type PublisherFormData,
   type ManufacturerFormData,
-  type HardcopyFormData,
-  type SoftcopyFormData,
+  type VoucherFormData,
+  type StaffFormData,
 } from '../components/admin/EntityModals';
 import '../styles/admin.css';
 
-type Section = 'overview' | 'books' | 'nonbooks' | 'orders' | 'authors' | 'publishers' | 'manufacturers' | 'hardcopies' | 'softcopies';
+type Section = 'overview' | 'books' | 'nonbooks' | 'orders' | 'authors' | 'publishers' | 'manufacturers' | 'vouchers' | 'staff';
 
 // Navigation items
 const navItems: { key: Section; label: string }[] = [
@@ -35,8 +35,8 @@ const navItems: { key: Section; label: string }[] = [
   { key: 'authors', label: 'Authors' },
   { key: 'publishers', label: 'Publishers' },
   { key: 'manufacturers', label: 'Manufacturers' },
-  { key: 'hardcopies', label: 'Hardcopies' },
-  { key: 'softcopies', label: 'Softcopies' },
+  { key: 'vouchers', label: 'Vouchers' },
+  { key: 'staff', label: 'Staff' },
 ];
 
 const AdminDashboardPage = () => {
@@ -102,8 +102,10 @@ const AdminDashboardPage = () => {
   const [editPublisherData, setEditPublisherData] = useState<{ publisherId: number; data: PublisherFormData } | null>(null);
   const [isAddManufacturerModalOpen, setIsAddManufacturerModalOpen] = useState(false);
   const [editManufacturerData, setEditManufacturerData] = useState<{ taxIdNumber: string; data: ManufacturerFormData } | null>(null);
-  const [editHardcopyData, setEditHardcopyData] = useState<{ productId: number; productName: string; data: HardcopyFormData } | null>(null);
-  const [editSoftcopyData, setEditSoftcopyData] = useState<{ productId: number; productName: string; data: SoftcopyFormData } | null>(null);
+  const [isAddVoucherModalOpen, setIsAddVoucherModalOpen] = useState(false);
+  const [editVoucherData, setEditVoucherData] = useState<{ voucherId: number; data: VoucherFormData } | null>(null);
+  const [isAddStaffModalOpen, setIsAddStaffModalOpen] = useState(false);
+  const [editStaffData, setEditStaffData] = useState<{ staffId: string; data: StaffFormData } | null>(null);
   const [isCreateOrderModalOpen, setIsCreateOrderModalOpen] = useState(false);
   
   // Order detail modal state
@@ -130,13 +132,18 @@ const AdminDashboardPage = () => {
   const [manufacturerSort, setManufacturerSort] = useState<'none' | 'taxIdNumber' | 'companyName'>('none');
   const [manufacturerSortDir, setManufacturerSortDir] = useState<'asc' | 'desc'>('asc');
 
-  const [hardcopySearch, setHardcopySearch] = useState('');
-  const [hardcopySort, setHardcopySort] = useState<'none' | 'productId' | 'productName' | 'printEdition' | 'bindingType'>('none');
-  const [hardcopySortDir, setHardcopySortDir] = useState<'asc' | 'desc'>('asc');
+  const [voucherSearch, setVoucherSearch] = useState('');
+  const [voucherSort, setVoucherSort] = useState<'none' | 'voucherId' | 'code' | 'discountPercentage' | 'expirationDate'>('none');
+  const [voucherSortDir, setVoucherSortDir] = useState<'asc' | 'desc'>('asc');
+  const [voucherStatusFilter, setVoucherStatusFilter] = useState<'all' | 'active' | 'expired'>('all');
 
-  const [softcopySearch, setSoftcopySearch] = useState('');
-  const [softcopySort, setSoftcopySort] = useState<'none' | 'productId' | 'productName' | 'fileFormat'>('none');
-  const [softcopySortDir, setSoftcopySortDir] = useState<'asc' | 'desc'>('asc');
+  const [staffSearch, setStaffSearch] = useState('');
+  const [staffSort, setStaffSort] = useState<'none' | 'staffId' | 'fullName' | 'role' | 'salary'>('none');
+  const [staffSortDir, setStaffSortDir] = useState<'asc' | 'desc'>('asc');
+  const [staffRoleFilter, setStaffRoleFilter] = useState<'all' | 'admin' | 'manager' | 'staff'>('all');
+
+  // Expanded book row for showing format details
+  const [expandedBookId, setExpandedBookId] = useState<number | null>(null);
 
   // Orders section states
   const [orderSearch, setOrderSearch] = useState('');
@@ -220,24 +227,26 @@ const AdminDashboardPage = () => {
     [manufacturerSearch, manufacturerSort, manufacturerSortDir]
   );
 
-  // Hardcopies - filtered and sorted by backend
-  const hardcopiesState = useAsyncData(
-    () => apiClient.queryHardcopies({
-      search: hardcopySearch || undefined,
-      sortBy: hardcopySort,
-      sortDir: hardcopySortDir,
+  // Vouchers - filtered and sorted by backend
+  const vouchersState = useAsyncData(
+    () => apiClient.queryVouchers({
+      search: voucherSearch || undefined,
+      statusFilter: voucherStatusFilter,
+      sortBy: voucherSort,
+      sortDir: voucherSortDir,
     }),
-    [hardcopySearch, hardcopySort, hardcopySortDir]
+    [voucherSearch, voucherStatusFilter, voucherSort, voucherSortDir]
   );
 
-  // Softcopies - filtered and sorted by backend
-  const softcopiesState = useAsyncData(
-    () => apiClient.querySoftcopies({
-      search: softcopySearch || undefined,
-      sortBy: softcopySort,
-      sortDir: softcopySortDir,
+  // Staff - filtered and sorted by backend
+  const staffState = useAsyncData(
+    () => apiClient.queryStaff({
+      search: staffSearch || undefined,
+      roleFilter: staffRoleFilter,
+      sortBy: staffSort,
+      sortDir: staffSortDir,
     }),
-    [softcopySearch, softcopySort, softcopySortDir]
+    [staffSearch, staffRoleFilter, staffSort, staffSortDir]
   );
 
   // =============================================================================
@@ -248,8 +257,8 @@ const AdminDashboardPage = () => {
   const sortedAuthors = authorsState.data ?? [];
   const sortedPublishers = publishersState.data ?? [];
   const sortedManufacturers = manufacturersState.data ?? [];
-  const sortedHardcopies = hardcopiesState.data ?? [];
-  const sortedSoftcopies = softcopiesState.data ?? [];
+  const sortedVouchers = vouchersState.data ?? [];
+  const sortedStaff = staffState.data ?? [];
   const sortedOrders = ordersState.data ?? [];
 
   const dashboardLoading = dashboardState.loading && !dashboardState.data;
@@ -655,44 +664,6 @@ const AdminDashboardPage = () => {
     });
   };
 
-  const handleDeleteHardcopy = async (productId: number, productName: string) => {
-    if (!staffProfile) return;
-    setDeleteConfirm({
-      isOpen: true,
-      title: 'Delete Hardcopy',
-      message: `Are you sure you want to delete the hardcopy entry for "${productName}"?`,
-      onConfirm: async () => {
-        try {
-          await apiClient.deleteHardcopy(productId);
-          await hardcopiesState.refresh();
-          showToast('Hardcopy deleted successfully');
-        } catch (error) {
-          showToast('Failed to delete hardcopy');
-        }
-        setDeleteConfirm(null);
-      },
-    });
-  };
-
-  const handleDeleteSoftcopy = async (productId: number, productName: string) => {
-    if (!staffProfile) return;
-    setDeleteConfirm({
-      isOpen: true,
-      title: 'Delete Softcopy',
-      message: `Are you sure you want to delete the softcopy entry for "${productName}"?`,
-      onConfirm: async () => {
-        try {
-          await apiClient.deleteSoftcopy(productId);
-          await softcopiesState.refresh();
-          showToast('Softcopy deleted successfully');
-        } catch (error) {
-          showToast('Failed to delete softcopy');
-        }
-        setDeleteConfirm(null);
-      },
-    });
-  };
-
   const handleUpdateOrderStatus = async (orderId: number, newStatus: string) => {
     if (!staffProfile) return;
     try {
@@ -809,37 +780,116 @@ const AdminDashboardPage = () => {
     }
   };
 
-  const handleEditHardcopy = async (data: HardcopyFormData): Promise<boolean> => {
-    if (!editHardcopyData) return false;
+  // Voucher handlers
+  const handleAddVoucher = async (data: VoucherFormData): Promise<boolean> => {
     try {
-      await apiClient.updateHardcopy(editHardcopyData.productId, {
-        printEdition: data.printEdition || undefined,
-        size: data.size || undefined,
-        bindingType: data.bindingType || undefined,
+      await apiClient.createVoucher({
+        code: data.code,
+        expirationDate: data.expirationDate,
+        discountPercentage: data.discountPercentage,
+        dateIssued: data.dateIssued || undefined,
       });
-      await hardcopiesState.refresh();
-      showToast('Hardcopy updated successfully');
+      await vouchersState.refresh();
+      showToast('Voucher created successfully');
       return true;
     } catch (error) {
-      showToast('Failed to update hardcopy');
+      showToast('Failed to create voucher');
       return false;
     }
   };
 
-  const handleEditSoftcopy = async (data: SoftcopyFormData): Promise<boolean> => {
-    if (!editSoftcopyData) return false;
+  const handleEditVoucher = async (data: VoucherFormData): Promise<boolean> => {
+    if (!editVoucherData) return false;
     try {
-      await apiClient.updateSoftcopy(editSoftcopyData.productId, {
-        fileFormat: data.fileFormat || undefined,
-        licenseKey: data.licenseKey || undefined,
+      await apiClient.updateVoucher(editVoucherData.voucherId, {
+        code: data.code || undefined,
+        expirationDate: data.expirationDate || undefined,
+        discountPercentage: data.discountPercentage,
+        dateIssued: data.dateIssued || undefined,
       });
-      await softcopiesState.refresh();
-      showToast('Softcopy updated successfully');
+      await vouchersState.refresh();
+      showToast('Voucher updated successfully');
       return true;
     } catch (error) {
-      showToast('Failed to update softcopy');
+      showToast('Failed to update voucher');
       return false;
     }
+  };
+
+  const handleDeleteVoucher = async (voucherId: number, voucherCode: string) => {
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Voucher',
+      message: `Are you sure you want to delete voucher "${voucherCode}"? This action cannot be undone.`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteVoucher(voucherId);
+          await vouchersState.refresh();
+          showToast('Voucher deleted successfully');
+        } catch (error) {
+          showToast('Failed to delete voucher');
+        }
+        setDeleteConfirm(null);
+      },
+    });
+  };
+
+  // Staff handlers
+  const handleAddStaff = async (data: StaffFormData): Promise<boolean> => {
+    try {
+      await apiClient.createStaff({
+        staffId: data.staffId,
+        fullName: data.fullName,
+        username: data.username,
+        email: data.email,
+        password: data.password,
+        role: data.role,
+        salary: data.salary,
+      });
+      await staffState.refresh();
+      showToast('Staff member created successfully');
+      return true;
+    } catch (error) {
+      showToast('Failed to create staff member');
+      return false;
+    }
+  };
+
+  const handleEditStaff = async (data: StaffFormData): Promise<boolean> => {
+    if (!editStaffData) return false;
+    try {
+      await apiClient.updateStaffMember(editStaffData.staffId, {
+        fullName: data.fullName || undefined,
+        email: data.email || undefined,
+        password: data.password || undefined,
+        role: data.role || undefined,
+        salary: data.salary,
+      });
+      await staffState.refresh();
+      showToast('Staff member updated successfully');
+      return true;
+    } catch (error) {
+      showToast('Failed to update staff member');
+      return false;
+    }
+  };
+
+  const handleDeleteStaff = async (staffId: string, staffName: string) => {
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Delete Staff Member',
+      message: `Are you sure you want to delete staff member "${staffName}"? This action cannot be undone.`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteStaffMember(staffId);
+          await staffState.refresh();
+          showToast('Staff member deleted successfully');
+        } catch (error) {
+          showToast('Failed to delete staff member');
+        }
+        setDeleteConfirm(null);
+      },
+    });
   };
 
   if (!staffProfile) {
@@ -1179,59 +1229,154 @@ const AdminDashboardPage = () => {
                 <table className="admin-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '25%' }}>Product</th>
-                      <th style={{ width: '15%' }}>Publisher</th>
-                      <th style={{ width: '12%' }}>Price</th>
-                      <th style={{ width: '10%' }}>Stock</th>
-                      <th style={{ width: '10%' }}>Sold</th>
+                      <th style={{ width: '22%' }}>Product</th>
+                      <th style={{ width: '12%' }}>Publisher</th>
+                      <th style={{ width: '10%' }}>Price</th>
+                      <th style={{ width: '8%' }}>Stock</th>
+                      <th style={{ width: '8%' }}>Sold</th>
+                      <th style={{ width: '12%' }}>Formats</th>
                       <th style={{ width: '15%' }}>Categories</th>
                       <th style={{ width: '13%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedBooks.map((product) => (
-                      <tr key={product.productId}>
-                        <td>
-                          <div className="admin-product-cell">
-                            <div className="admin-product-info">
-                              <h4>{product.name}</h4>
-                              <span>{product.authors?.join(', ') || 'No author'}</span>
+                    {sortedBooks.map((product: any) => (
+                      <>
+                        <tr key={product.productId}>
+                          <td>
+                            <div className="admin-product-cell">
+                              <div className="admin-product-info">
+                                <h4>{product.name}</h4>
+                                <span>{product.authors?.join(', ') || 'No author'}</span>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td>{product.publisher || '—'}</td>
-                        <td><strong>{formatCurrency(product.price)}</strong></td>
-                        <td>
-                          <span className={`stock-${product.stockStatus === 'out_of_stock' ? 'out' : product.stockStatus === 'low_stock' ? 'low' : 'ok'}`} style={{ fontWeight: 600 }}>
-                            {product.stockQuantity}
-                          </span>
-                        </td>
-                        <td>{product.sold ?? 0}</td>
-                        <td>
-                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                            {product.categories?.slice(0, 2).map((cat) => (
-                              <span key={cat} className="admin-badge admin-badge-secondary">{cat}</span>
-                            ))}
-                            {(product.categories?.length || 0) > 2 && (
-                              <span className="admin-badge admin-badge-secondary">+{product.categories!.length - 2}</span>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="admin-actions">
-                            <button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => handleUpdateBook(product)}>
-                              Edit
-                            </button>
-                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteBook(product.productId, product.name)}>
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
+                          </td>
+                          <td>{product.publisher || '—'}</td>
+                          <td><strong>{formatCurrency(product.price)}</strong></td>
+                          <td>
+                            <span className={`stock-${product.stockStatus === 'out_of_stock' ? 'out' : product.stockStatus === 'low_stock' ? 'low' : 'ok'}`} style={{ fontWeight: 600 }}>
+                              {product.stockQuantity}
+                            </span>
+                          </td>
+                          <td>{product.sold ?? 0}</td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                              {product.hasHardcopy && (
+                                <span 
+                                  className="admin-badge" 
+                                  style={{ 
+                                    background: '#dbeafe', 
+                                    color: '#1e40af', 
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 2,
+                                  }}
+                                  onClick={() => setExpandedBookId(expandedBookId === product.productId ? null : product.productId)}
+                                  title="Hardcopy - Click to view details"
+                                >
+                                  📕 HC
+                                </span>
+                              )}
+                              {product.hasSoftcopy && (
+                                <span 
+                                  className="admin-badge" 
+                                  style={{ 
+                                    background: '#f3e8ff', 
+                                    color: '#7c3aed', 
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 2,
+                                  }}
+                                  onClick={() => setExpandedBookId(expandedBookId === product.productId ? null : product.productId)}
+                                  title="Softcopy - Click to view details"
+                                >
+                                  📱 SC
+                                </span>
+                              )}
+                              {!product.hasHardcopy && !product.hasSoftcopy && (
+                                <span className="admin-badge admin-badge-secondary">—</span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                              {product.categories?.slice(0, 2).map((cat: string) => (
+                                <span key={cat} className="admin-badge admin-badge-secondary">{cat}</span>
+                              ))}
+                              {(product.categories?.length || 0) > 2 && (
+                                <span className="admin-badge admin-badge-secondary">+{product.categories!.length - 2}</span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="admin-actions">
+                              <button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => handleUpdateBook(product)}>
+                                Edit
+                              </button>
+                              <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteBook(product.productId, product.name)}>
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                        {/* Expandable format details row */}
+                        {expandedBookId === product.productId && (product.hasHardcopy || product.hasSoftcopy) && (
+                          <tr key={`${product.productId}-details`} style={{ background: '#f8fafc' }}>
+                            <td colSpan={8} style={{ padding: '16px 24px' }}>
+                              <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+                                {product.hasHardcopy && (
+                                  <div style={{ 
+                                    flex: 1, 
+                                    minWidth: 250,
+                                    background: '#eff6ff', 
+                                    borderRadius: 12, 
+                                    padding: 16,
+                                    border: '1px solid #bfdbfe'
+                                  }}>
+                                    <h5 style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8, color: '#1e40af' }}>
+                                      📕 Hardcopy Details
+                                    </h5>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 16px', fontSize: 14 }}>
+                                      <span style={{ color: '#64748b' }}>Print Edition:</span>
+                                      <span style={{ fontWeight: 500 }}>{product.hardcopyPrintEdition || '—'}</span>
+                                      <span style={{ color: '#64748b' }}>Size:</span>
+                                      <span style={{ fontWeight: 500 }}>{product.hardcopySize || '—'}</span>
+                                      <span style={{ color: '#64748b' }}>Binding:</span>
+                                      <span style={{ fontWeight: 500 }}>{product.hardcopyBinding || '—'}</span>
+                                    </div>
+                                  </div>
+                                )}
+                                {product.hasSoftcopy && (
+                                  <div style={{ 
+                                    flex: 1, 
+                                    minWidth: 250,
+                                    background: '#faf5ff', 
+                                    borderRadius: 12, 
+                                    padding: 16,
+                                    border: '1px solid #e9d5ff'
+                                  }}>
+                                    <h5 style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8, color: '#7c3aed' }}>
+                                      📱 Softcopy Details
+                                    </h5>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 16px', fontSize: 14 }}>
+                                      <span style={{ color: '#64748b' }}>File Format:</span>
+                                      <span style={{ fontWeight: 500 }}>{product.softcopyFileFormat || '—'}</span>
+                                      <span style={{ color: '#64748b' }}>License Key:</span>
+                                      <span style={{ fontWeight: 500, fontFamily: 'monospace', fontSize: 12 }}>{product.softcopyLicenseKey || '—'}</span>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </>
                     ))}
                     {sortedBooks.length === 0 && (
                       <tr>
-                        <td colSpan={7}>
+                        <td colSpan={8}>
                           <div className="admin-empty">
                             <h4>No books found</h4>
                             <p>Add your first book to get started</p>
@@ -1797,29 +1942,37 @@ const AdminDashboardPage = () => {
           </div>
         )}
 
-        {/* Hardcopies Section */}
-        {activeSection === 'hardcopies' && (
+        {/* Vouchers Section */}
+        {activeSection === 'vouchers' && (
           <div className="admin-card">
             <div className="admin-card-header">
-              <h3>Hardcopies Management</h3>
+              <h3>Vouchers Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsAddVoucherModalOpen(true)}>
+                + Add Voucher
+              </button>
             </div>
             <div className="admin-filters">
               <div className="admin-search-box">
                 <input
                   className="admin-input"
-                  placeholder="Search hardcopies..."
-                  value={hardcopySearch}
-                  onChange={(e) => setHardcopySearch(e.target.value)}
+                  placeholder="Search vouchers..."
+                  value={voucherSearch}
+                  onChange={(e) => setVoucherSearch(e.target.value)}
                 />
               </div>
-              <select className="admin-select" value={hardcopySort} onChange={(e) => setHardcopySort(e.target.value as any)} style={{ maxWidth: 160 }}>
-                <option value="none">Sort by...</option>
-                <option value="productId">Product ID</option>
-                <option value="productName">Product Name</option>
-                <option value="printEdition">Print Edition</option>
-                <option value="bindingType">Binding Type</option>
+              <select className="admin-select" value={voucherStatusFilter} onChange={(e) => setVoucherStatusFilter(e.target.value as any)} style={{ maxWidth: 130 }}>
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="expired">Expired</option>
               </select>
-              <select className="admin-select" value={hardcopySortDir} onChange={(e) => setHardcopySortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+              <select className="admin-select" value={voucherSort} onChange={(e) => setVoucherSort(e.target.value as any)} style={{ maxWidth: 160 }}>
+                <option value="none">Sort by...</option>
+                <option value="voucherId">Voucher ID</option>
+                <option value="code">Code</option>
+                <option value="discountPercentage">Discount %</option>
+                <option value="expirationDate">Expiration</option>
+              </select>
+              <select className="admin-select" value={voucherSortDir} onChange={(e) => setVoucherSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
                 <option value="asc">Asc</option>
                 <option value="desc">Desc</option>
               </select>
@@ -1829,59 +1982,65 @@ const AdminDashboardPage = () => {
                 <table className="admin-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '10%' }}>ID</th>
-                      <th style={{ width: '28%' }}>Product</th>
-                      <th style={{ width: '14%' }}>Edition</th>
-                      <th style={{ width: '14%' }}>Size</th>
-                      <th style={{ width: '14%' }}>Binding</th>
-                      <th style={{ width: '20%' }}>Actions</th>
+                      <th style={{ width: '8%' }}>ID</th>
+                      <th style={{ width: '20%' }}>Code</th>
+                      <th style={{ width: '15%' }}>Discount</th>
+                      <th style={{ width: '17%' }}>Date Issued</th>
+                      <th style={{ width: '17%' }}>Expiration</th>
+                      <th style={{ width: '10%' }}>Status</th>
+                      <th style={{ width: '13%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedHardcopies.map((hardcopy) => (
-                      <tr key={hardcopy.productId}>
-                        <td><strong>{hardcopy.productId}</strong></td>
+                    {sortedVouchers.map((voucher: any) => (
+                      <tr key={voucher.voucherId}>
+                        <td><strong>{voucher.voucherId}</strong></td>
                         <td>
-                          <div className="admin-product-cell">
-                            <div className="admin-product-info">
-                              <h4>{hardcopy.productName ?? '—'}</h4>
-                            </div>
-                          </div>
+                          <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#7c3aed' }}>
+                            {voucher.code}
+                          </span>
                         </td>
-                        <td>{hardcopy.printEdition ?? '—'}</td>
-                        <td>{hardcopy.size ?? '—'}</td>
                         <td>
-                          <span className="admin-badge admin-badge-secondary">{hardcopy.bindingType ?? '—'}</span>
+                          <span className="admin-badge" style={{ background: '#dcfce7', color: '#166534' }}>
+                            {voucher.discountPercentage}% OFF
+                          </span>
+                        </td>
+                        <td>{voucher.dateIssued || '—'}</td>
+                        <td>{voucher.expirationDate || 'No expiry'}</td>
+                        <td>
+                          <span className={`admin-badge ${voucher.status === 'active' ? 'admin-badge-success' : 'admin-badge-danger'}`}>
+                            {voucher.status === 'active' ? '✓ Active' : '✗ Expired'}
+                          </span>
                         </td>
                         <td>
                           <div className="admin-actions">
                             <button
                               className="admin-btn admin-btn-secondary admin-btn-sm"
-                              onClick={() => setEditHardcopyData({
-                                productId: hardcopy.productId,
-                                productName: hardcopy.productName ?? '',
+                              onClick={() => setEditVoucherData({
+                                voucherId: voucher.voucherId,
                                 data: {
-                                  printEdition: hardcopy.printEdition ?? '',
-                                  size: hardcopy.size ?? '',
-                                  bindingType: hardcopy.bindingType ?? '',
-                                },
+                                  code: voucher.code,
+                                  expirationDate: voucher.expirationDate || '',
+                                  discountPercentage: voucher.discountPercentage,
+                                  dateIssued: voucher.dateIssued || '',
+                                }
                               })}
                             >
                               Edit
                             </button>
-                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteHardcopy(hardcopy.productId, hardcopy.productName)}>
+                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteVoucher(voucher.voucherId, voucher.code)}>
                               Delete
                             </button>
                           </div>
                         </td>
                       </tr>
                     ))}
-                    {sortedHardcopies.length === 0 && (
+                    {sortedVouchers.length === 0 && (
                       <tr>
-                        <td colSpan={6}>
+                        <td colSpan={7}>
                           <div className="admin-empty">
-                            <h4>No hardcopies found</h4>
-                            <p>Hardcopy details will appear here</p>
+                            <h4>No vouchers found</h4>
+                            <p>Add your first voucher to get started</p>
                           </div>
                         </td>
                       </tr>
@@ -1893,28 +2052,38 @@ const AdminDashboardPage = () => {
           </div>
         )}
 
-        {/* Softcopies Section */}
-        {activeSection === 'softcopies' && (
+        {/* Staff Section */}
+        {activeSection === 'staff' && (
           <div className="admin-card">
             <div className="admin-card-header">
-              <h3>Softcopies Management</h3>
+              <h3>Staff Management</h3>
+              <button className="admin-btn admin-btn-primary" onClick={() => setIsAddStaffModalOpen(true)}>
+                + Add Staff
+              </button>
             </div>
             <div className="admin-filters">
               <div className="admin-search-box">
                 <input
                   className="admin-input"
-                  placeholder="Search softcopies..."
-                  value={softcopySearch}
-                  onChange={(e) => setSoftcopySearch(e.target.value)}
+                  placeholder="Search staff..."
+                  value={staffSearch}
+                  onChange={(e) => setStaffSearch(e.target.value)}
                 />
               </div>
-              <select className="admin-select" value={softcopySort} onChange={(e) => setSoftcopySort(e.target.value as any)} style={{ maxWidth: 160 }}>
-                <option value="none">Sort by...</option>
-                <option value="productId">Product ID</option>
-                <option value="productName">Product Name</option>
-                <option value="fileFormat">File Format</option>
+              <select className="admin-select" value={staffRoleFilter} onChange={(e) => setStaffRoleFilter(e.target.value as any)} style={{ maxWidth: 130 }}>
+                <option value="all">All Roles</option>
+                <option value="admin">Admin</option>
+                <option value="manager">Manager</option>
+                <option value="staff">Staff</option>
               </select>
-              <select className="admin-select" value={softcopySortDir} onChange={(e) => setSoftcopySortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
+              <select className="admin-select" value={staffSort} onChange={(e) => setStaffSort(e.target.value as any)} style={{ maxWidth: 150 }}>
+                <option value="none">Sort by...</option>
+                <option value="staffId">Staff ID</option>
+                <option value="fullName">Full Name</option>
+                <option value="role">Role</option>
+                <option value="salary">Salary</option>
+              </select>
+              <select className="admin-select" value={staffSortDir} onChange={(e) => setStaffSortDir(e.target.value as any)} style={{ maxWidth: 100 }}>
                 <option value="asc">Asc</option>
                 <option value="desc">Desc</option>
               </select>
@@ -1924,58 +2093,80 @@ const AdminDashboardPage = () => {
                 <table className="admin-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '10%' }}>ID</th>
-                      <th style={{ width: '32%' }}>Product</th>
-                      <th style={{ width: '14%' }}>Format</th>
-                      <th style={{ width: '24%' }}>License Key</th>
-                      <th style={{ width: '20%' }}>Actions</th>
+                      <th style={{ width: '12%' }}>Staff ID</th>
+                      <th style={{ width: '20%' }}>Full Name</th>
+                      <th style={{ width: '15%' }}>Username</th>
+                      <th style={{ width: '18%' }}>Email</th>
+                      <th style={{ width: '10%' }}>Role</th>
+                      <th style={{ width: '12%' }}>Salary</th>
+                      <th style={{ width: '13%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedSoftcopies.map((softcopy) => (
-                      <tr key={softcopy.productId}>
-                        <td><strong>{softcopy.productId}</strong></td>
+                    {sortedStaff.map((staff: any) => (
+                      <tr key={staff.staffId} style={staffProfile?.staffId === staff.staffId ? { background: '#fef3c7' } : undefined}>
+                        <td><strong>{staff.staffId}</strong></td>
                         <td>
                           <div className="admin-product-cell">
                             <div className="admin-product-info">
-                              <h4>{softcopy.productName ?? '—'}</h4>
+                              <h4>{staff.fullName}</h4>
+                              {staffProfile?.staffId === staff.staffId && (
+                                <span style={{ fontSize: 11, color: '#d97706' }}>👤 You</span>
+                              )}
                             </div>
                           </div>
                         </td>
+                        <td>{staff.username}</td>
+                        <td style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {staff.email || '—'}
+                        </td>
                         <td>
-                          <span className="admin-badge admin-badge-info">{softcopy.fileFormat ?? '—'}</span>
+                          <span className={`admin-badge ${
+                            staff.role === 'admin' ? 'admin-badge-danger' : 
+                            staff.role === 'manager' ? 'admin-badge-warning' : 
+                            'admin-badge-secondary'
+                          }`}>
+                            {staff.role}
+                          </span>
                         </td>
-                        <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {softcopy.licenseKey ?? '—'}
-                        </td>
+                        <td><strong>{formatCurrency(staff.salary)}</strong></td>
                         <td>
                           <div className="admin-actions">
                             <button
                               className="admin-btn admin-btn-secondary admin-btn-sm"
-                              onClick={() => setEditSoftcopyData({
-                                productId: softcopy.productId,
-                                productName: softcopy.productName ?? '',
+                              onClick={() => setEditStaffData({
+                                staffId: staff.staffId,
                                 data: {
-                                  fileFormat: softcopy.fileFormat ?? '',
-                                  licenseKey: softcopy.licenseKey ?? '',
-                                },
+                                  staffId: staff.staffId,
+                                  fullName: staff.fullName,
+                                  username: staff.username,
+                                  email: staff.email,
+                                  password: '',
+                                  role: staff.role,
+                                  salary: staff.salary,
+                                }
                               })}
                             >
                               Edit
                             </button>
-                            <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteSoftcopy(softcopy.productId, softcopy.productName)}>
+                            <button 
+                              className="admin-btn admin-btn-danger admin-btn-sm" 
+                              onClick={() => handleDeleteStaff(staff.staffId, staff.fullName)}
+                              disabled={staffProfile?.staffId === staff.staffId}
+                              title={staffProfile?.staffId === staff.staffId ? 'Cannot delete yourself' : ''}
+                            >
                               Delete
                             </button>
                           </div>
                         </td>
                       </tr>
                     ))}
-                    {sortedSoftcopies.length === 0 && (
+                    {sortedStaff.length === 0 && (
                       <tr>
-                        <td colSpan={5}>
+                        <td colSpan={7}>
                           <div className="admin-empty">
-                            <h4>No softcopies found</h4>
-                            <p>Softcopy details will appear here</p>
+                            <h4>No staff members found</h4>
+                            <p>Add your first staff member to get started</p>
                           </div>
                         </td>
                       </tr>
@@ -2086,19 +2277,31 @@ const AdminDashboardPage = () => {
         mode="edit"
         initialData={editManufacturerData?.data}
       />
-      <HardcopyModal
-        isOpen={editHardcopyData !== null}
-        onClose={() => setEditHardcopyData(null)}
-        onSubmit={handleEditHardcopy}
-        initialData={editHardcopyData?.data}
-        productName={editHardcopyData?.productName}
+      <VoucherModal
+        isOpen={isAddVoucherModalOpen}
+        onClose={() => setIsAddVoucherModalOpen(false)}
+        onSubmit={handleAddVoucher}
+        mode="add"
       />
-      <SoftcopyModal
-        isOpen={editSoftcopyData !== null}
-        onClose={() => setEditSoftcopyData(null)}
-        onSubmit={handleEditSoftcopy}
-        initialData={editSoftcopyData?.data}
-        productName={editSoftcopyData?.productName}
+      <VoucherModal
+        isOpen={editVoucherData !== null}
+        onClose={() => setEditVoucherData(null)}
+        onSubmit={handleEditVoucher}
+        mode="edit"
+        initialData={editVoucherData?.data}
+      />
+      <StaffModal
+        isOpen={isAddStaffModalOpen}
+        onClose={() => setIsAddStaffModalOpen(false)}
+        onSubmit={handleAddStaff}
+        mode="add"
+      />
+      <StaffModal
+        isOpen={editStaffData !== null}
+        onClose={() => setEditStaffData(null)}
+        onSubmit={handleEditStaff}
+        mode="edit"
+        initialData={editStaffData?.data}
       />
 
       {/* Create Order Modal */}

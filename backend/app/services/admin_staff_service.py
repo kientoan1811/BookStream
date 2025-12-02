@@ -1,7 +1,8 @@
 """Staff management service."""
 from __future__ import annotations
 
-from typing import List
+from dataclasses import dataclass
+from typing import List, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -9,6 +10,57 @@ from sqlalchemy.orm import Session
 from ..core.security import get_password_hash
 from ..db.sql_utils import execute, fetch_all, fetch_one
 from ..views.staff import StaffCreateRequest, StaffResponse, StaffUpdateRequest
+
+
+@dataclass
+class StaffQueryParams:
+    search: Optional[str] = None
+    role_filter: Optional[str] = "all"  # all, admin, manager, staff
+    sort_by: Optional[str] = "none"  # none, staffId, fullName, role, salary
+    sort_dir: Optional[str] = "asc"
+
+
+def query_staff(db: Session, params: StaffQueryParams) -> List[dict]:
+    """Query staff with filtering, searching, and sorting."""
+    where_clauses = ["1=1"]
+    query_params = {}
+    
+    if params.search:
+        where_clauses.append("(LOWER(full_name) LIKE LOWER(:search) OR LOWER(username) LIKE LOWER(:search) OR LOWER(email) LIKE LOWER(:search) OR LOWER(staff_id) LIKE LOWER(:search))")
+        query_params["search"] = f"%{params.search}%"
+    
+    if params.role_filter and params.role_filter != "all":
+        where_clauses.append("LOWER(role) = LOWER(:role)")
+        query_params["role"] = params.role_filter
+    
+    sort_column = {
+        'staffId': 'staff_id',
+        'fullName': 'full_name',
+        'role': 'role',
+        'salary': 'salary',
+    }.get(params.sort_by, 'staff_id')
+    
+    sort_direction = 'DESC' if params.sort_dir == 'desc' else 'ASC'
+    
+    sql = f"""
+        SELECT staff_id, username, email, full_name, role, salary
+        FROM staff
+        WHERE {' AND '.join(where_clauses)}
+        ORDER BY {sort_column} {sort_direction}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [
+        {
+            "staffId": row["staff_id"],
+            "username": row["username"],
+            "email": row["email"],
+            "fullName": row["full_name"],
+            "role": row["role"],
+            "salary": float(row["salary"] or 0),
+        }
+        for row in rows
+    ]
 
 
 def list_staff(db: Session) -> List[StaffResponse]:

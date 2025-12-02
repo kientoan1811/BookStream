@@ -41,6 +41,23 @@ export interface SoftcopyItem {
   licenseKey: string | null;
 }
 
+export interface VoucherItem {
+  voucherId: number;
+  code: string;
+  expirationDate: string | null;
+  discountPercentage: number;
+  dateIssued: string | null;
+}
+
+export interface StaffItem {
+  staffId: string;
+  fullName: string;
+  username: string;
+  email: string;
+  role: string;
+  salary: number;
+}
+
 export interface Review {
   reviewId: number;
   rating: number;
