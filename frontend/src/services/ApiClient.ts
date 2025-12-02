@@ -35,7 +35,14 @@ class ApiClient {
     const response = await fetch(`${this.baseUrl}${path}`, { ...options, headers });
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(errorText || 'API request failed');
+      // Try to parse JSON error response from FastAPI
+      try {
+        const errorJson = JSON.parse(errorText);
+        const detail = errorJson.detail || errorJson.message || 'Request failed';
+        throw new Error(detail);
+      } catch {
+        throw new Error(errorText || 'API request failed');
+      }
     }
     return (await response.json()) as T;
   }
@@ -618,6 +625,18 @@ class ApiClient {
 
   getAdminVouchers() {
     return this.request<any[]>('/admin/vouchers', {}).then((rows) =>
+      rows.map((row) => ({
+        voucherId: row.voucher_id ?? row.voucherId,
+        code: row.code,
+        expirationDate: row.expiration_date ?? row.expirationDate,
+        discountPercentage: Number(row.discount_percentage ?? row.discountPercentage ?? 0),
+        dateIssued: row.date_issued ?? row.dateIssued,
+      })),
+    );
+  }
+
+  getAdminVouchersForCustomer(customerId: number) {
+    return this.request<any[]>(`/admin/customers/${customerId}/vouchers`, {}).then((rows) =>
       rows.map((row) => ({
         voucherId: row.voucher_id ?? row.voucherId,
         code: row.code,

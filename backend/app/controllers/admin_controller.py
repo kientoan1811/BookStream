@@ -91,6 +91,12 @@ def update_order_status(
     return admin_order_service.update_order_status(db, order_id, status_value)
 
 
+@router.get("/customers/{customer_id}/vouchers", response_model=list[VoucherResponse])
+def get_vouchers_for_customer(customer_id: int, db: Session = Depends(get_db)):
+    """Get vouchers available to a specific customer based on customer_voucher table."""
+    return admin_voucher_service.list_vouchers_for_customer(db, customer_id)
+
+
 @router.get("/vouchers", response_model=list[VoucherResponse])
 def list_vouchers(db: Session = Depends(get_db)):
     return admin_voucher_service.list_vouchers(db)

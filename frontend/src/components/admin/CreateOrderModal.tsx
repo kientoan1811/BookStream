@@ -2,6 +2,65 @@ import { useState, useEffect } from 'react';
 import type { AdminProduct, CreateOrderPayload, CustomerOption, OrderItemInput, OrderCalculation } from '../../types';
 import { apiClient } from '../../services/ApiClient';
 
+// Transform API errors into friendly user messages
+const getFriendlyError = (error: string): { icon: string; title: string; message: string } => {
+  const lowerError = error.toLowerCase();
+  
+  if (lowerError.includes('insufficient stock') || lowerError.includes('not enough')) {
+    // Extract product name and quantities if available
+    const match = error.match(/for '(.+?)'/i);
+    const productName = match ? match[1] : 'this product';
+    const qtyMatch = error.match(/requested (\d+), only (\d+)/i);
+    
+    return {
+      icon: '📦',
+      title: 'Oops! Not enough in stock',
+      message: qtyMatch 
+        ? `We only have ${qtyMatch[2]} of "${productName}" available, but you requested ${qtyMatch[1]}. Please adjust the quantity! 😊`
+        : `Sorry, we don't have enough "${productName}" in stock right now 😔`
+    };
+  }
+  
+  if (lowerError.includes('voucher') && lowerError.includes('not')) {
+    return {
+      icon: '🎟️',
+      title: 'Voucher Not Available',
+      message: 'This voucher isn\'t available for this customer. Try another one! 💝'
+    };
+  }
+  
+  if (lowerError.includes('customer not found')) {
+    return {
+      icon: '👤',
+      title: 'Customer Not Found',
+      message: 'We couldn\'t find this customer. Please check and try again! 🔍'
+    };
+  }
+  
+  if (lowerError.includes('product') && lowerError.includes('not found')) {
+    return {
+      icon: '🔍',
+      title: 'Product Not Found',
+      message: 'One of the products couldn\'t be found. It might have been removed 😕'
+    };
+  }
+
+  if (lowerError.includes('staff')) {
+    return {
+      icon: '🔑',
+      title: 'Session Issue',
+      message: 'There was a problem with your session. Please try logging in again! 🔄'
+    };
+  }
+  
+  // Default friendly error
+  return {
+    icon: '😅',
+    title: 'Something went wrong',
+    message: error || 'Please try again or contact support if the issue persists 💬'
+  };
+};
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -51,6 +110,15 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
       if (customer?.defaultAddress) {
         setShippingAddress(customer.defaultAddress);
       }
+      // Fetch vouchers available for this customer
+      apiClient.getAdminVouchersForCustomer(customerId)
+        .then(setVouchers)
+        .catch(() => setVouchers([]));
+      // Reset voucher selection when customer changes
+      setVoucherId(null);
+    } else {
+      setVouchers([]);
+      setVoucherId(null);
     }
   }, [customerId, customers]);
 
@@ -68,14 +136,14 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
 
   const loadData = async () => {
     try {
-      const [customersData, productsData, vouchersData] = await Promise.all([
+      const [customersData, productsData] = await Promise.all([
         apiClient.getAdminCustomersForOrder(),
         apiClient.getAdminProducts(),
-        apiClient.getAdminVouchers(),
       ]);
       setCustomers(customersData);
       setProducts(productsData);
-      setVouchers(vouchersData);
+      // Vouchers will be loaded when a customer is selected
+      setVouchers([]);
     } catch (err) {
       setError('Failed to load data');
     }
@@ -203,23 +271,63 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
 
         {/* Body */}
         <div style={{ padding: '32px', overflowY: 'auto', flex: 1 }}>
-          {error && (
-            <div style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              padding: '14px 18px',
-              borderRadius: '12px',
-              fontSize: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              marginBottom: '24px',
-            }}>
-              <span style={{ fontSize: '18px' }}>⚠️</span>
-              {error}
-            </div>
-          )}
+          {error && (() => {
+            const friendly = getFriendlyError(error);
+            return (
+              <div style={{
+                backgroundColor: '#fef7ed',
+                border: '1px solid #fed7aa',
+                borderRadius: '16px',
+                padding: '20px 24px',
+                marginBottom: '24px',
+                boxShadow: '0 4px 12px rgba(251, 146, 60, 0.1)',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+                  <span style={{ 
+                    fontSize: '32px', 
+                    lineHeight: 1,
+                    filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))'
+                  }}>
+                    {friendly.icon}
+                  </span>
+                  <div style={{ flex: 1 }}>
+                    <h4 style={{ 
+                      margin: '0 0 6px 0', 
+                      fontSize: '16px', 
+                      fontWeight: 700, 
+                      color: '#c2410c'
+                    }}>
+                      {friendly.title}
+                    </h4>
+                    <p style={{ 
+                      margin: 0, 
+                      fontSize: '14px', 
+                      color: '#ea580c',
+                      lineHeight: 1.5
+                    }}>
+                      {friendly.message}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setError(null)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '18px',
+                      cursor: 'pointer',
+                      padding: '4px',
+                      opacity: 0.6,
+                      transition: 'opacity 0.2s',
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
+                    onMouseLeave={(e) => e.currentTarget.style.opacity = '0.6'}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Customer Selection */}
           <div style={{ marginBottom: '28px' }}>

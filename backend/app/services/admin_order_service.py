@@ -49,17 +49,29 @@ def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> Admin
     
     # Validate products and check stock
     for item in payload.items:
-        product = fetch_one(db, "SELECT product_id, stock_quantity, price FROM product WHERE product_id = :pid", {"pid": item.product_id})
+        product = fetch_one(db, "SELECT product_id, name, stock_quantity, price FROM product WHERE product_id = :pid", {"pid": item.product_id})
         if not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Product {item.product_id} not found")
         if product["stock_quantity"] < item.quantity:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Insufficient stock for product {item.product_id}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, 
+                detail=f"Insufficient stock for '{product['name']}': requested {item.quantity}, only {product['stock_quantity']} available"
+            )
     
-    # Validate voucher if provided
+    # Validate voucher is assigned to this customer with quantity > 0
     if payload.voucher_id:
-        voucher = fetch_one(db, "SELECT voucher_id FROM voucher WHERE voucher_id = :vid", {"vid": payload.voucher_id})
-        if not voucher:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Voucher not found")
+        customer_voucher = fetch_one(
+            db, 
+            """
+            SELECT cv.voucher_id, cv.quantity 
+            FROM customer_voucher cv
+            JOIN voucher v ON v.voucher_id = cv.voucher_id
+            WHERE cv.voucher_id = :vid AND cv.customer_id = :cid AND cv.quantity > 0
+            """, 
+            {"vid": payload.voucher_id, "cid": payload.customer_id}
+        )
+        if not customer_voucher:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Voucher not available for this customer")
     
     # Determine initial status
     initial_status = "Completed" if payload.mark_completed else "Pending"
@@ -95,6 +107,22 @@ def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> Admin
             db,
             "UPDATE product SET stock_quantity = stock_quantity - :qty WHERE product_id = :pid",
             {"qty": item.quantity, "pid": item.product_id},
+        )
+    
+    # 2.5 Decrement voucher quantity for this customer if voucher was used
+    # Constraint: quantity > 0, so we must DELETE if quantity = 1, else decrement
+    if payload.voucher_id:
+        # First, delete if quantity is 1 (would become 0)
+        execute(
+            db,
+            "DELETE FROM customer_voucher WHERE voucher_id = :vid AND customer_id = :cid AND quantity = 1",
+            {"vid": payload.voucher_id, "cid": payload.customer_id},
+        )
+        # Then, decrement if quantity > 1 (row still exists)
+        execute(
+            db,
+            "UPDATE customer_voucher SET quantity = quantity - 1 WHERE voucher_id = :vid AND customer_id = :cid",
+            {"vid": payload.voucher_id, "cid": payload.customer_id},
         )
     
     # 3. Create payment record (trigger will calculate total_amount)
