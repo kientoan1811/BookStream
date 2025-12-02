@@ -131,19 +131,22 @@ def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> Admin
     
     # 5. Create shipping_record
     shipping_address = payload.shipping_address or customer["default_address"] or "N/A"
+    shipping_status = "Delivered" if payload.mark_completed else "Preparing"
+    arrival_date = datetime.now().date() if payload.mark_completed else None
     execute(
         db,
         """
-        INSERT INTO shipping_record (order_id, company_name, address, method, status, start_delivery_date)
-        VALUES (:order_id, :company, :address, :method, :status, :start_date)
+        INSERT INTO shipping_record (order_id, company_name, address, method, status, start_delivery_date, arrival_date)
+        VALUES (:order_id, :company, :address, :method, :status, :start_date, :arrival_date)
         """,
         {
             "order_id": order_id,
             "company": "Giao Hang Nhanh",
             "address": shipping_address,
             "method": payload.shipping_method,
-            "status": "Delivered" if payload.mark_completed else "Preparing",
+            "status": shipping_status,
             "start_date": datetime.now().date(),
+            "arrival_date": arrival_date,
         },
     )
     
