@@ -2,15 +2,20 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Generator
 
 import pytest
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.base import Base
 from app.models.entities import *  # noqa: F403, F401 - Import all models to register them
 
+# Load test environment variables
+env_path = Path(__file__).parent.parent / ".env.test"
+load_dotenv(env_path)
 
 # Test database configuration
 TEST_MYSQL_HOST = os.getenv("TEST_MYSQL_HOST", "localhost")
@@ -42,6 +47,38 @@ def test_engine():
     # Create all tables
     Base.metadata.create_all(engine)
     
+    # Create database functions
+    with engine.connect() as conn:
+        # Create get_sold_a_product_type function
+        conn.execute(text("""
+            DROP FUNCTION IF EXISTS get_sold_a_product_type
+        """))
+        conn.execute(text("""
+            CREATE FUNCTION get_sold_a_product_type(p_product_id BIGINT)
+            RETURNS INT
+            DETERMINISTIC
+            READS SQL DATA
+            BEGIN
+                DECLARE v_qty INT;
+                
+                IF p_product_id IS NULL OR p_product_id <= 0 THEN
+                    RETURN 0;
+                END IF;
+                
+                SELECT COALESCE(SUM(op.quantity), 0)
+                INTO v_qty
+                FROM order_product AS op
+                JOIN customer_order AS co ON co.order_id = op.order_id
+                JOIN payment AS pay ON pay.order_id = co.order_id
+                WHERE op.product_id = p_product_id
+                  AND co.order_status = 'Completed'
+                  AND pay.status = 'Completed';
+                
+                RETURN v_qty;
+            END
+        """))
+        conn.commit()
+    
     yield engine
     
     # Drop all tables after tests
@@ -70,7 +107,9 @@ def db_session(test_engine) -> Generator[Session, None, None]:
     yield session
     
     session.close()
-    transaction.rollback()
+    # Only rollback if transaction is still active
+    if transaction.is_active:
+        transaction.rollback()
     connection.close()
 
 
