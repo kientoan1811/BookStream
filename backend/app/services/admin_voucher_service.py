@@ -29,9 +29,14 @@ def query_vouchers(db: Session, params: VoucherQueryParams) -> List[dict]:
         query_params["search"] = f"%{params.search}%"
     
     if params.status_filter == "active":
+        # Active: date_issued has passed AND not expired
+        where_clauses.append("(date_issued IS NULL OR date_issued <= CURDATE())")
         where_clauses.append("(expiration_date IS NULL OR expiration_date >= CURDATE())")
     elif params.status_filter == "expired":
         where_clauses.append("expiration_date < CURDATE()")
+    elif params.status_filter == "pending":
+        # Pending: date_issued is in the future
+        where_clauses.append("date_issued > CURDATE()")
     
     sort_column = {
         'voucherId': 'voucher_id',
@@ -50,9 +55,9 @@ def query_vouchers(db: Session, params: VoucherQueryParams) -> List[dict]:
             discount_percentage, 
             date_issued,
             CASE 
-                WHEN expiration_date IS NULL THEN 'active'
-                WHEN expiration_date >= CURDATE() THEN 'active'
-                ELSE 'expired'
+                WHEN expiration_date IS NOT NULL AND expiration_date < CURDATE() THEN 'expired'
+                WHEN date_issued IS NOT NULL AND date_issued > CURDATE() THEN 'pending'
+                ELSE 'active'
             END AS status
         FROM voucher
         WHERE {' AND '.join(where_clauses)}
@@ -193,3 +198,88 @@ def list_vouchers_for_customer(db: Session, customer_id: int) -> List[VoucherRes
         )
         for row in rows
     ]
+
+
+def get_voucher_assignments(db: Session, voucher_id: int) -> List[dict]:
+    """Get all customers assigned to a voucher."""
+    rows = fetch_all(
+        db,
+        """
+        SELECT cv.customer_id, c.full_name, c.email, cv.quantity
+        FROM customer_voucher cv
+        JOIN customer c ON cv.customer_id = c.customer_id
+        WHERE cv.voucher_id = :voucher_id
+        ORDER BY c.full_name
+        """,
+        {"voucher_id": voucher_id},
+    )
+    return [
+        {
+            "customerId": row["customer_id"],
+            "fullName": row["full_name"],
+            "email": row["email"],
+            "quantity": row["quantity"],
+        }
+        for row in rows
+    ]
+
+
+def assign_voucher_to_customer(db: Session, voucher_id: int, customer_id: int, quantity: int = 1) -> dict:
+    """Assign a voucher to a customer or update quantity if already assigned."""
+    # Check voucher exists
+    voucher = fetch_one(db, "SELECT voucher_id FROM voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
+    if not voucher:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Voucher not found")
+    
+    # Check customer exists
+    customer = fetch_one(db, "SELECT customer_id, full_name, email FROM customer WHERE customer_id = :customer_id", {"customer_id": customer_id})
+    if not customer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    
+    # Check if already assigned
+    existing = fetch_one(
+        db,
+        "SELECT quantity FROM customer_voucher WHERE voucher_id = :voucher_id AND customer_id = :customer_id",
+        {"voucher_id": voucher_id, "customer_id": customer_id},
+    )
+    
+    if existing:
+        # Update quantity
+        execute(
+            db,
+            "UPDATE customer_voucher SET quantity = :quantity WHERE voucher_id = :voucher_id AND customer_id = :customer_id",
+            {"voucher_id": voucher_id, "customer_id": customer_id, "quantity": quantity},
+        )
+    else:
+        # Insert new assignment
+        execute(
+            db,
+            "INSERT INTO customer_voucher (voucher_id, customer_id, quantity) VALUES (:voucher_id, :customer_id, :quantity)",
+            {"voucher_id": voucher_id, "customer_id": customer_id, "quantity": quantity},
+        )
+    
+    db.commit()
+    return {
+        "customerId": customer_id,
+        "fullName": customer["full_name"],
+        "email": customer["email"],
+        "quantity": quantity,
+    }
+
+
+def unassign_voucher_from_customer(db: Session, voucher_id: int, customer_id: int) -> None:
+    """Remove a voucher assignment from a customer."""
+    existing = fetch_one(
+        db,
+        "SELECT 1 FROM customer_voucher WHERE voucher_id = :voucher_id AND customer_id = :customer_id",
+        {"voucher_id": voucher_id, "customer_id": customer_id},
+    )
+    if not existing:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+    
+    execute(
+        db,
+        "DELETE FROM customer_voucher WHERE voucher_id = :voucher_id AND customer_id = :customer_id",
+        {"voucher_id": voucher_id, "customer_id": customer_id},
+    )
+    db.commit()

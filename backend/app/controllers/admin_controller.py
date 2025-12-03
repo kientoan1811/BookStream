@@ -122,6 +122,31 @@ def delete_voucher(voucher_id: int, db: Session = Depends(get_db)):
     return None
 
 
+# Voucher-Customer Assignment endpoints
+@router.get("/vouchers/{voucher_id}/customers")
+def get_voucher_assignments(voucher_id: int, db: Session = Depends(get_db)):
+    """Get all customers assigned to a voucher."""
+    return admin_voucher_service.get_voucher_assignments(db, voucher_id)
+
+
+@router.post("/vouchers/{voucher_id}/customers/{customer_id}")
+def assign_voucher_to_customer(
+    voucher_id: int,
+    customer_id: int,
+    quantity: int = 1,
+    db: Session = Depends(get_db),
+):
+    """Assign a voucher to a customer."""
+    return admin_voucher_service.assign_voucher_to_customer(db, voucher_id, customer_id, quantity)
+
+
+@router.delete("/vouchers/{voucher_id}/customers/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)
+def unassign_voucher_from_customer(voucher_id: int, customer_id: int, db: Session = Depends(get_db)):
+    """Remove a voucher assignment from a customer."""
+    admin_voucher_service.unassign_voucher_from_customer(db, voucher_id, customer_id)
+    return None
+
+
 @router.get("/staff", response_model=list[StaffResponse])
 def list_staff(db: Session = Depends(get_db)):
     return admin_staff_service.list_staff(db)

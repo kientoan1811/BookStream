@@ -16,6 +16,7 @@ import {
   ManufacturerModal,
   VoucherModal,
   StaffModal,
+  VoucherAssignmentModal,
   type AuthorFormData,
   type PublisherFormData,
   type ManufacturerFormData,
@@ -113,6 +114,8 @@ const AdminDashboardPage = () => {
   const [editManufacturerData, setEditManufacturerData] = useState<{ taxIdNumber: string; data: ManufacturerFormData } | null>(null);
   const [isAddVoucherModalOpen, setIsAddVoucherModalOpen] = useState(false);
   const [editVoucherData, setEditVoucherData] = useState<{ voucherId: number; data: VoucherFormData } | null>(null);
+  const [voucherAssignmentData, setVoucherAssignmentData] = useState<{ voucherId: number; code: string } | null>(null);
+  const [voucherAssignments, setVoucherAssignments] = useState<Array<{ customerId: number; fullName: string; email: string; quantity: number }>>([]);
   const [isAddStaffModalOpen, setIsAddStaffModalOpen] = useState(false);
   const [editStaffData, setEditStaffData] = useState<{ staffId: string; data: StaffFormData } | null>(null);
   const [isCreateOrderModalOpen, setIsCreateOrderModalOpen] = useState(false);
@@ -258,6 +261,9 @@ const AdminDashboardPage = () => {
     [staffSearch, staffRoleFilter, staffSort, staffSortDir]
   );
 
+  // Customers - for voucher assignment
+  const customersState = useAsyncData(() => apiClient.getCustomers(), []);
+
   // =============================================================================
   // DATA - Already filtered/sorted from backend, just use directly
   // =============================================================================
@@ -269,6 +275,7 @@ const AdminDashboardPage = () => {
   const sortedVouchers = vouchersState.data ?? [];
   const sortedStaff = staffState.data ?? [];
   const sortedOrders = ordersState.data ?? [];
+  const allCustomers = customersState.data ?? [];
 
   const dashboardLoading = dashboardState.loading && !dashboardState.data;
   const kpis = dashboardState.data?.kpis ?? { revenue: 0, uniqueCustomers: 0, totalBooks: 0, totalOrders: 0 };
@@ -850,6 +857,51 @@ const AdminDashboardPage = () => {
         setDeleteConfirm(null);
       },
     });
+  };
+
+  // Voucher assignment handlers
+  const handleOpenVoucherAssignment = async (voucherId: number, code: string) => {
+    setVoucherAssignmentData({ voucherId, code });
+    try {
+      const assignments = await apiClient.getVoucherAssignments(voucherId);
+      setVoucherAssignments(assignments);
+    } catch (error) {
+      setVoucherAssignments([]);
+    }
+  };
+
+  const handleAssignVoucher = async (customerId: number, quantity: number): Promise<boolean> => {
+    if (!voucherAssignmentData) return false;
+    try {
+      await apiClient.assignVoucherToCustomer(voucherAssignmentData.voucherId, customerId, quantity);
+      showToast('Voucher assigned successfully');
+      return true;
+    } catch (error) {
+      showToast('Failed to assign voucher');
+      return false;
+    }
+  };
+
+  const handleUnassignVoucher = async (customerId: number): Promise<boolean> => {
+    if (!voucherAssignmentData) return false;
+    try {
+      await apiClient.unassignVoucherFromCustomer(voucherAssignmentData.voucherId, customerId);
+      showToast('Voucher unassigned successfully');
+      return true;
+    } catch (error) {
+      showToast('Failed to unassign voucher');
+      return false;
+    }
+  };
+
+  const refreshVoucherAssignments = async () => {
+    if (!voucherAssignmentData) return;
+    try {
+      const assignments = await apiClient.getVoucherAssignments(voucherAssignmentData.voucherId);
+      setVoucherAssignments(assignments);
+    } catch (error) {
+      setVoucherAssignments([]);
+    }
   };
 
   // Staff handlers
@@ -1981,6 +2033,7 @@ const AdminDashboardPage = () => {
               <select className="admin-select" value={voucherStatusFilter} onChange={(e) => setVoucherStatusFilter(e.target.value as any)} style={{ maxWidth: 130 }}>
                 <option value="all">All Status</option>
                 <option value="active">Active</option>
+                <option value="pending">Pending</option>
                 <option value="expired">Expired</option>
               </select>
               <select className="admin-select" value={voucherSort} onChange={(e) => setVoucherSort(e.target.value as any)} style={{ maxWidth: 160 }}>
@@ -2026,8 +2079,14 @@ const AdminDashboardPage = () => {
                         <td>{voucher.dateIssued || '—'}</td>
                         <td>{voucher.expirationDate || 'No expiry'}</td>
                         <td>
-                          <span className={`admin-badge ${voucher.status === 'active' ? 'admin-badge-success' : 'admin-badge-danger'}`}>
-                            {voucher.status === 'active' ? '✓ Active' : '✗ Expired'}
+                          <span className={`admin-badge ${
+                            voucher.status === 'active' ? 'admin-badge-success' : 
+                            voucher.status === 'pending' ? 'admin-badge-warning' : 
+                            'admin-badge-danger'
+                          }`}>
+                            {voucher.status === 'active' ? '✓ Active' : 
+                             voucher.status === 'pending' ? '⏳ Pending' : 
+                             '✗ Expired'}
                           </span>
                         </td>
                         <td>
@@ -2045,6 +2104,13 @@ const AdminDashboardPage = () => {
                               })}
                             >
                               Edit
+                            </button>
+                            <button
+                              className="admin-btn admin-btn-sm"
+                              style={{ background: '#dbeafe', color: '#1d4ed8' }}
+                              onClick={() => handleOpenVoucherAssignment(voucher.voucherId, voucher.code)}
+                            >
+                              Assign
                             </button>
                             <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => handleDeleteVoucher(voucher.voucherId, voucher.code)}>
                               Delete
@@ -2316,6 +2382,19 @@ const AdminDashboardPage = () => {
         onSubmit={handleEditVoucher}
         mode="edit"
         initialData={editVoucherData?.data}
+      />
+      <VoucherAssignmentModal
+        isOpen={voucherAssignmentData !== null}
+        onClose={() => {
+          setVoucherAssignmentData(null);
+          setVoucherAssignments([]);
+        }}
+        voucherCode={voucherAssignmentData?.code ?? ''}
+        assignments={voucherAssignments}
+        customers={allCustomers}
+        onAssign={handleAssignVoucher}
+        onUnassign={handleUnassignVoucher}
+        onRefresh={refreshVoucherAssignments}
       />
       <StaffModal
         isOpen={isAddStaffModalOpen}

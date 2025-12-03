@@ -47,6 +47,10 @@ class ApiClient {
       }
       throw new Error(errorMessage);
     }
+    // Handle 204 No Content responses (e.g., DELETE operations)
+    if (response.status === 204) {
+      return undefined as T;
+    }
     return (await response.json()) as T;
   }
 
@@ -403,7 +407,7 @@ class ApiClient {
 
   // Voucher CRUD
   createVoucher(data: { code: string; expirationDate: string; discountPercentage: number; dateIssued?: string }) {
-    return this.request<any>('/vouchers', {
+    return this.request<any>('/admin/vouchers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -422,7 +426,7 @@ class ApiClient {
   }
 
   updateVoucher(voucherId: number, data: { code?: string; expirationDate?: string; discountPercentage?: number; dateIssued?: string }) {
-    return this.request<any>(`/vouchers/${voucherId}`, {
+    return this.request<any>(`/admin/vouchers/${voucherId}`, {
       method: 'PUT',
       body: JSON.stringify({
         code: data.code,
@@ -440,12 +444,43 @@ class ApiClient {
   }
 
   deleteVoucher(voucherId: number) {
-    return this.request(`/vouchers/${voucherId}`, { method: 'DELETE' });
+    return this.request(`/admin/vouchers/${voucherId}`, { method: 'DELETE' });
+  }
+
+  // Voucher-Customer Assignment
+  getVoucherAssignments(voucherId: number) {
+    return this.request<Array<{ customerId: number; fullName: string; email: string; quantity: number }>>(
+      `/admin/vouchers/${voucherId}/customers`
+    );
+  }
+
+  assignVoucherToCustomer(voucherId: number, customerId: number, quantity: number = 1) {
+    return this.request<{ customerId: number; fullName: string; email: string; quantity: number }>(
+      `/admin/vouchers/${voucherId}/customers/${customerId}?quantity=${quantity}`,
+      { method: 'POST' }
+    );
+  }
+
+  unassignVoucherFromCustomer(voucherId: number, customerId: number) {
+    return this.request(`/admin/vouchers/${voucherId}/customers/${customerId}`, { method: 'DELETE' });
+  }
+
+  // Get customers for voucher assignment
+  getCustomers() {
+    return this.request<Array<{ customerId: number; fullName: string; email: string }>>(
+      '/admin/customers'
+    ).then((rows) =>
+      rows.map((row: any) => ({
+        customerId: row.customer_id ?? row.customerId,
+        fullName: row.full_name ?? row.fullName,
+        email: row.email,
+      }))
+    );
   }
 
   // Staff CRUD (admin)
   createStaff(data: { staffId: string; fullName: string; username: string; email: string; password: string; role: string; salary: number }) {
-    return this.request<any>('/staff', {
+    return this.request<any>('/admin/staff', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -468,7 +503,7 @@ class ApiClient {
   }
 
   updateStaffMember(staffId: string, data: { fullName?: string; email?: string; password?: string; role?: string; salary?: number }) {
-    return this.request<any>(`/staff/${staffId}`, {
+    return this.request<any>(`/admin/staff/${staffId}`, {
       method: 'PUT',
       body: JSON.stringify({
         full_name: data.fullName,
@@ -488,7 +523,7 @@ class ApiClient {
   }
 
   deleteStaffMember(staffId: string) {
-    return this.request(`/staff/${staffId}`, { method: 'DELETE' });
+    return this.request(`/admin/staff/${staffId}`, { method: 'DELETE' });
   }
 
   getBooks(params: {

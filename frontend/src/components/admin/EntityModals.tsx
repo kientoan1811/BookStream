@@ -720,20 +720,20 @@ export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: V
           />
         </div>
         <div>
+          <label style={labelStyle}>Date Issued (when voucher becomes active)</label>
+          <input
+            type="date"
+            value={formData.dateIssued}
+            onChange={(e) => setFormData({ ...formData, dateIssued: e.target.value })}
+            style={inputStyle}
+          />
+        </div>
+        <div>
           <label style={labelStyle}>Expiration Date *</label>
           <input
             type="date"
             value={formData.expirationDate}
             onChange={(e) => setFormData({ ...formData, expirationDate: e.target.value })}
-            style={inputStyle}
-          />
-        </div>
-        <div>
-          <label style={labelStyle}>Date Issued</label>
-          <input
-            type="date"
-            value={formData.dateIssued}
-            onChange={(e) => setFormData({ ...formData, dateIssued: e.target.value })}
             style={inputStyle}
           />
         </div>
@@ -944,6 +944,214 @@ export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Sta
             style={{ ...buttonStyle, background: '#3b82f6', color: '#fff', opacity: isSubmitting ? 0.7 : 1 }}
           >
             {isSubmitting ? 'Saving...' : mode === 'add' ? 'Add Staff' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+    </ModalContainer>
+  );
+};
+
+// ==================== VOUCHER ASSIGNMENT MODAL ====================
+interface VoucherAssignment {
+  customerId: number;
+  fullName: string;
+  email: string;
+  quantity: number;
+}
+
+interface CustomerOption {
+  customerId: number;
+  fullName: string;
+  email: string;
+}
+
+interface VoucherAssignmentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  voucherCode: string;
+  assignments: VoucherAssignment[];
+  customers: CustomerOption[];
+  onAssign: (customerId: number, quantity: number) => Promise<boolean>;
+  onUnassign: (customerId: number) => Promise<boolean>;
+  onRefresh: () => void;
+}
+
+export const VoucherAssignmentModal = ({
+  isOpen,
+  onClose,
+  voucherCode,
+  assignments,
+  customers,
+  onAssign,
+  onUnassign,
+  onRefresh,
+}: VoucherAssignmentModalProps) => {
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | ''>('');
+  const [quantity, setQuantity] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filter out already assigned customers
+  const availableCustomers = customers.filter(
+    (c) => !assignments.some((a) => a.customerId === c.customerId)
+  );
+
+  const handleAssign = async () => {
+    if (!selectedCustomerId) {
+      setError('Please select a customer');
+      return;
+    }
+    if (quantity < 1) {
+      setError('Quantity must be at least 1');
+      return;
+    }
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const success = await onAssign(selectedCustomerId, quantity);
+      if (success) {
+        setSelectedCustomerId('');
+        setQuantity(1);
+        onRefresh();
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to assign voucher');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUnassign = async (customerId: number) => {
+    setIsSubmitting(true);
+    try {
+      await onUnassign(customerId);
+      onRefresh();
+    } catch (err: any) {
+      setError(err.message || 'Failed to unassign voucher');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <ModalContainer isOpen={isOpen} onClose={onClose} title={`Assign Voucher: ${voucherCode}`}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {error && (
+          <div style={{ background: '#fef2f2', color: '#dc2626', padding: 12, borderRadius: 8, fontSize: 14 }}>
+            {error}
+          </div>
+        )}
+
+        {/* Assign new customer */}
+        <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+          <h4 style={{ margin: '0 0 12px 0', fontSize: 14, fontWeight: 600 }}>Assign to Customer</h4>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+            <div style={{ flex: 1 }}>
+              <label style={{ ...labelStyle, fontSize: 12 }}>Customer</label>
+              <select
+                value={selectedCustomerId}
+                onChange={(e) => setSelectedCustomerId(e.target.value ? Number(e.target.value) : '')}
+                style={inputStyle}
+              >
+                <option value="">Select a customer...</option>
+                {availableCustomers.map((c) => (
+                  <option key={c.customerId} value={c.customerId}>
+                    {c.fullName} ({c.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div style={{ width: 80 }}>
+              <label style={{ ...labelStyle, fontSize: 12 }}>Qty</label>
+              <input
+                type="number"
+                value={quantity}
+                onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                style={inputStyle}
+                min={1}
+              />
+            </div>
+            <button
+              onClick={handleAssign}
+              disabled={isSubmitting || !selectedCustomerId}
+              style={{
+                ...buttonStyle,
+                background: '#10b981',
+                color: '#fff',
+                opacity: isSubmitting || !selectedCustomerId ? 0.5 : 1,
+              }}
+            >
+              Assign
+            </button>
+          </div>
+          {availableCustomers.length === 0 && (
+            <p style={{ margin: '8px 0 0', fontSize: 12, color: '#64748b' }}>
+              All customers have been assigned this voucher.
+            </p>
+          )}
+        </div>
+
+        {/* Current assignments */}
+        <div>
+          <h4 style={{ margin: '0 0 12px 0', fontSize: 14, fontWeight: 600 }}>
+            Assigned Customers ({assignments.length})
+          </h4>
+          {assignments.length === 0 ? (
+            <p style={{ color: '#64748b', fontSize: 14 }}>No customers assigned to this voucher yet.</p>
+          ) : (
+            <div style={{ maxHeight: 300, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc' }}>
+                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>Customer</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>Email</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'center', borderBottom: '1px solid #e2e8f0', width: 60 }}>Qty</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'center', borderBottom: '1px solid #e2e8f0', width: 80 }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {assignments.map((a) => (
+                    <tr key={a.customerId}>
+                      <td style={{ padding: '8px 12px', borderBottom: '1px solid #e2e8f0' }}>{a.fullName}</td>
+                      <td style={{ padding: '8px 12px', borderBottom: '1px solid #e2e8f0', color: '#64748b' }}>{a.email}</td>
+                      <td style={{ padding: '8px 12px', borderBottom: '1px solid #e2e8f0', textAlign: 'center' }}>
+                        <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '2px 8px', borderRadius: 4, fontWeight: 600 }}>
+                          {a.quantity}
+                        </span>
+                      </td>
+                      <td style={{ padding: '8px 12px', borderBottom: '1px solid #e2e8f0', textAlign: 'center' }}>
+                        <button
+                          onClick={() => handleUnassign(a.customerId)}
+                          disabled={isSubmitting}
+                          style={{
+                            background: '#fee2e2',
+                            color: '#dc2626',
+                            border: 'none',
+                            padding: '4px 8px',
+                            borderRadius: 4,
+                            cursor: 'pointer',
+                            fontSize: 12,
+                            opacity: isSubmitting ? 0.5 : 1,
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ ...buttonStyle, background: '#f1f5f9', color: '#475569' }}
+          >
+            Close
           </button>
         </div>
       </div>
