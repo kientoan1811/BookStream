@@ -112,12 +112,18 @@ export interface BookDetail {
 export interface AdminProduct {
   productId: number;
   name: string;
+  description?: string;
   price: number;
   stockQuantity: number;
   productType?: string | null;
   publisher?: string | null;
+  publisherId?: number | null;
   manufacturer?: string | null;
   taxIdNumber?: string | null;
+  isbn?: string;
+  publicationDate?: string;
+  edition?: string;
+  authorIds?: number[];
   nonBookType?: string | null;
   nonBookBrand?: string | null;
   nonBookMaterial?: string | null;
@@ -125,6 +131,15 @@ export interface AdminProduct {
   authors: string[];
   stockStatus?: string | null;
   sold?: number;
+  // Hardcopy info
+  hasHardcopy?: boolean;
+  hardcopyPrintEdition?: string | null;
+  hardcopySize?: string | null;
+  hardcopyBinding?: string | null;
+  // Softcopy info
+  hasSoftcopy?: boolean;
+  softcopyFileFormat?: string | null;
+  softcopyLicenseKey?: string | null;
 }
 
 export interface AdminOrderItem {

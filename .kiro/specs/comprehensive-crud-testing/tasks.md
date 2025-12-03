@@ -34,6 +34,7 @@
 
 
   - [ ] 2.3 Implement author factory
+
     - Create `AuthorFactory` with valid names and biographies
     - _Requirements: 2.1, 2.4, 10.1_
 
@@ -61,23 +62,30 @@
 
 
 
-  - [ ] 2.6 Implement voucher factory
+  - [-] 2.6 Implement voucher factory
+
+
+
     - Create `VoucherFactory` with valid codes and discounts
     - _Requirements: 7.1_
 
   - [ ] 2.7 Implement order factory
+
     - Create `OrderFactory` with items, payment, and shipping
     - Handle stock reduction and voucher application
     - _Requirements: 5.1_
 
 - [ ] 3. Create Hypothesis strategies for property-based testing
+
   - [ ] 3.1 Implement basic data strategies
+
     - Create strategies for valid strings (names, emails, usernames)
     - Create strategies for valid numbers (prices, quantities, ratings)
     - Create strategies for valid dates (past, future, ranges)
     - _Requirements: All requirements_
 
   - [ ] 3.2 Implement entity-specific strategies
+
     - Create strategies for product data
     - Create strategies for customer data
     - Create strategies for order data
@@ -85,7 +93,9 @@
     - _Requirements: All requirements_
 
 - [ ] 4. Implement Product CRUD tests
+
   - [ ] 4.1 Write unit tests for product CRUD operations
+
     - Test create with valid data
     - Test create with missing required fields
     - Test create with duplicate name
@@ -96,38 +106,48 @@
     - _Requirements: 1.1, 1.2, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12_
 
   - [ ] 4.2 Write property test for Property 1: Create-Read Round Trip
+
     - **Property 1: Create-Read Round Trip**
     - **Validates: Requirements 1.1, 1.7**
 
   - [ ] 4.3 Write property test for Property 2: Missing Required Fields Rejection
+
     - **Property 2: Missing Required Fields Rejection**
     - **Validates: Requirements 1.2**
 
   - [ ] 4.4 Write property test for Property 3: Duplicate Name Rejection
+
     - **Property 3: Duplicate Name Rejection**
     - **Validates: Requirements 1.5**
 
   - [ ] 4.5 Write property test for Property 4: Invalid Foreign Key Rejection
+
     - **Property 4: Invalid Foreign Key Rejection**
     - **Validates: Requirements 1.6**
 
   - [ ] 4.6 Write property test for Property 5: Non-Existent ID Returns Not Found
+
     - **Property 5: Non-Existent ID Returns Not Found**
     - **Validates: Requirements 1.8**
 
   - [ ] 4.7 Write property test for Property 6: Update Persistence
+
     - **Property 6: Update Persistence**
     - **Validates: Requirements 1.9**
 
   - [ ] 4.8 Write property test for Property 7: Failed Update Preserves State
+
     - **Property 7: Failed Update Preserves State**
     - **Validates: Requirements 1.10**
 
   - [ ] 4.9 Write property test for Property 8: Delete Removes Product and Related Records
+
     - **Property 8: Delete Removes Product and Related Records**
     - **Validates: Requirements 1.11**
 
 - [ ] 5. Implement Book CRUD tests
+
+
   - [ ] 5.1 Write unit tests for book CRUD operations
     - Test create with valid ISBN, publisher, authors, formats
     - Test create without ISBN
@@ -142,8 +162,10 @@
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10_
 
   - [ ] 5.2 Write property test for Property 9: Book Creation Multi-Table
+
     - **Property 9: Book Creation Multi-Table**
     - **Validates: Requirements 2.1**
+
 
   - [ ] 5.3 Write property test for Property 10: Book Requires ISBN
     - **Property 10: Book Requires ISBN**

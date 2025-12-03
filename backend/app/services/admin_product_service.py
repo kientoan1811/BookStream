@@ -587,14 +587,20 @@ def query_books(db: Session, params: ProductQueryParams) -> List[dict]:
         SELECT
             p.product_id,
             p.name,
+            p.description,
             p.price,
             p.stock_quantity,
             p.tax_id_number,
             'book' AS product_type,
+            b.isbn,
+            b.publication_date,
+            b.publisher_id,
+            b.edition,
             pub.name AS publisher,
             m.company_name AS manufacturer,
             GROUP_CONCAT(DISTINCT pc.category) AS category_names,
             GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
+            GROUP_CONCAT(DISTINCT a.author_id) AS author_ids,
             COALESCE(get_sold_a_product_type(p.product_id), 0) AS sold_quantity,
             CASE
                 WHEN p.stock_quantity = 0 THEN 'out_of_stock'
@@ -621,7 +627,8 @@ def query_books(db: Session, params: ProductQueryParams) -> List[dict]:
         LEFT JOIN hardcopy hc ON hc.product_id = p.product_id
         LEFT JOIN softcopy sc ON sc.product_id = p.product_id
         WHERE {' AND '.join(where_clauses)}
-        GROUP BY p.product_id, p.name, p.price, p.stock_quantity, p.tax_id_number,
+        GROUP BY p.product_id, p.name, p.description, p.price, p.stock_quantity, p.tax_id_number,
+                 b.isbn, b.publication_date, b.publisher_id, b.edition,
                  pub.name, m.company_name, hc.product_id, hc.print_edition, hc.size, hc.binding_type,
                  sc.product_id, sc.file_format, sc.license_key
         {stock_filter_sql}
@@ -710,22 +717,30 @@ def _build_query_product_dict(row: dict) -> dict:
     """Build a product dictionary with all necessary fields for query results"""
     categories = str(row.get("category_names") or "").split(",") if row.get("category_names") else []
     authors = str(row.get("author_names") or "").split(",") if row.get("author_names") else []
+    author_ids_str = str(row.get("author_ids") or "").split(",") if row.get("author_ids") else []
+    author_ids = [int(aid) for aid in author_ids_str if aid and aid.isdigit()]
     
     result = {
         "productId": row["product_id"],
         "name": row["name"],
+        "description": row.get("description") or "",
         "price": float(row["price"]),
         "priceFormatted": format_currency_vnd(float(row["price"])),
         "stockQuantity": row["stock_quantity"],
         "productType": row.get("product_type"),
         "publisher": row.get("publisher"),
+        "publisherId": row.get("publisher_id"),
         "manufacturer": row.get("manufacturer"),
         "taxIdNumber": row.get("tax_id_number"),
+        "isbn": row.get("isbn") or "",
+        "publicationDate": str(row.get("publication_date") or "") if row.get("publication_date") else "",
+        "edition": row.get("edition") or "",
         "nonBookType": row.get("non_book_type"),
         "nonBookBrand": row.get("non_book_brand"),
         "nonBookMaterial": row.get("non_book_material"),
         "categories": [c for c in categories if c and c != "None"],
         "authors": [a for a in authors if a and a != "None"],
+        "authorIds": author_ids,
         "stockStatus": row.get("stock_status", "ok"),
         "sold": int(row.get("sold_quantity") or 0),
     }

@@ -69,6 +69,15 @@ const AdminDashboardPage = () => {
     authorNames: string[];
     edition: string;
     categories: string[];
+    // Hardcopy fields
+    isHardcopy: boolean;
+    hardcopyPrintEdition: string;
+    hardcopySize: string;
+    hardcopyBinding: string;
+    // Softcopy fields
+    hasSoftcopy: boolean;
+    softcopyFileFormat: string;
+    softcopyLicenseKey: string;
   } | null>(null);
   const [editNonBookModalData, setEditNonBookModalData] = useState<{
     productId: number;
@@ -423,23 +432,32 @@ const AdminDashboardPage = () => {
 
   const handleUpdateBook = async (product: AdminProduct) => {
     if (!staffProfile) return;
-    // Open edit modal with product data
+    // Open edit modal with product data - now includes all fields from query
     setEditBookModalData({
       productId: product.productId,
       name: product.name,
-      description: '', // Will be fetched from product detail if needed
+      description: product.description || '',
       price: product.price,
       stockQuantity: product.stockQuantity,
-      manufacturerId: product.manufacturer ?? null,
+      manufacturerId: product.taxIdNumber ?? null,
       manufacturerName: product.manufacturer ?? '',
-      isbn: '', // These fields need to be fetched from product detail
-      publicationDate: '',
-      publisherId: null,
+      isbn: product.isbn || '',
+      publicationDate: product.publicationDate || '',
+      publisherId: product.publisherId ?? null,
       publisherName: product.publisher ?? '',
-      authorIds: [],
+      authorIds: product.authorIds ?? [],
       authorNames: product.authors ?? [],
-      edition: '',
+      edition: product.edition || '',
       categories: product.categories ?? [],
+      // Hardcopy fields
+      isHardcopy: product.hasHardcopy ?? false,
+      hardcopyPrintEdition: product.hardcopyPrintEdition || '',
+      hardcopySize: product.hardcopySize || '',
+      hardcopyBinding: product.hardcopyBinding || '',
+      // Softcopy fields
+      hasSoftcopy: product.hasSoftcopy ?? false,
+      softcopyFileFormat: product.softcopyFileFormat || '',
+      softcopyLicenseKey: product.softcopyLicenseKey || '',
     });
   };
 
@@ -2207,6 +2225,15 @@ const AdminDashboardPage = () => {
           authorNames: editBookModalData.authorNames,
           edition: editBookModalData.edition,
           categories: editBookModalData.categories,
+          // Hardcopy fields
+          isHardcopy: editBookModalData.isHardcopy,
+          hardcopyPrintEdition: editBookModalData.hardcopyPrintEdition,
+          hardcopySize: editBookModalData.hardcopySize,
+          hardcopyBinding: editBookModalData.hardcopyBinding,
+          // Softcopy fields
+          hasSoftcopy: editBookModalData.hasSoftcopy,
+          softcopyFileFormat: editBookModalData.softcopyFileFormat,
+          softcopyLicenseKey: editBookModalData.softcopyLicenseKey,
         } : undefined}
       />
 
