@@ -1,11 +1,11 @@
 USE bookstream;
-DELIMITER $$    
 
 /* ============================================================
    1) sp_get_young_customers
       - Lọc khách hàng trẻ hơn min_age
       - Dùng func_calculate_age(birthdate)
    ============================================================ */
+DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_get_young_customers $$
 CREATE PROCEDURE sp_get_young_customers(IN min_age INT)
 BEGIN
@@ -27,6 +27,7 @@ BEGIN
     HAVING current_age < min_age
     ORDER BY current_age ASC;
 END$$
+DELIMITER ;
 
 
 /* ============================================================
@@ -35,6 +36,7 @@ END$$
       - Có kiểm tra order_id hợp lệ + order tồn tại
       - Có EXIT HANDLER để ROLLBACK nếu lỗi SQL
    ============================================================ */
+DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_complete_order $$
 CREATE PROCEDURE sp_complete_order(IN p_order_id BIGINT)
 BEGIN
@@ -96,6 +98,7 @@ BEGIN
     -- 4. Commit the changes
     COMMIT;
 END$$
+DELIMITER ;
 
 
 /* ============================================================
@@ -106,6 +109,7 @@ END$$
         các order Completed có bán product đó (sau voucher,
         nhưng tính theo cấp độ order, không phân bổ theo quantity)
    ============================================================ */
+DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_manager_sales_summary $$
 CREATE PROCEDURE sp_manager_sales_summary(
     IN p_start_date  DATE,
@@ -170,6 +174,7 @@ BEGIN
     HAVING gross_revenue >= p_min_revenue
     ORDER BY gross_revenue DESC;
 END$$
+DELIMITER ;
 
 
 
@@ -178,6 +183,7 @@ END$$
       - Phân nhóm khách hàng theo tổng chi tiêu & số đơn
       - Dùng payment.total_amount (sau voucher)
    ============================================================ */
+DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_manager_customer_segmentation $$
 CREATE PROCEDURE sp_manager_customer_segmentation(
     IN p_start_date DATE,
@@ -229,7 +235,9 @@ BEGIN
        AND total_spent  >= p_min_total
     ORDER BY total_spent DESC;
 END$$
+DELIMITER ;
 
+DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_get_top_n_best_selling_products $$
 
 CREATE PROCEDURE sp_get_top_n_best_selling_products(IN in_limit INT)
@@ -247,6 +255,5 @@ BEGIN
     -- Use the input parameter here
     LIMIT in_limit;
 END$$
-
 DELIMITER ;
 

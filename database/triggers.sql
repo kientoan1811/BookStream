@@ -1,9 +1,7 @@
 USE bookstream;
 
-DROP TRIGGER IF EXISTS trg_staff_id_prefix;
-
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_staff_id_prefix $$
 CREATE TRIGGER trg_staff_id_prefix 
 BEFORE INSERT ON staff
 FOR EACH ROW 
@@ -20,12 +18,10 @@ BEGIN
         SET NEW.staff_id = CONCAT('EMP', LPAD(NEW.staff_id, 3, '0'));
         END IF;
 END$$
+DELIMITER ;
 
-DELIMITER;
-
-DROP TRIGGER IF EXISTS trg_format_staff_id;
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_format_staff_id $$
 CREATE TRIGGER trg_format_staff_id
 BEFORE INSERT ON customer_order
 FOR EACH ROW
@@ -42,13 +38,10 @@ BEGIN
         SET NEW.staff_id = CONCAT('EMP', LPAD(NEW.staff_id, 3, '0'));
         END IF;
 END$$
-
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_staff_supervision_format;
-
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_staff_supervision_format $$
 CREATE TRIGGER trg_staff_supervision_format
 BEFORE INSERT ON staff_supervision
 FOR EACH ROW 
@@ -61,10 +54,10 @@ BEGIN
         SET NEW.supervisee_id = CONCAT('EMP', LPAD(NEW.supervisee_id, 3, '0'));
     END IF;
 END$$
+DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_prevent_supervision_cycle;
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_prevent_supervision_cycle $$
 CREATE TRIGGER trg_prevent_supervision_cycle
 BEFORE INSERT ON staff_supervision
 FOR EACH ROW
@@ -95,12 +88,10 @@ BEGIN
         SET MESSAGE_TEXT = 'Violation: Supervision cycle detected. A subordinate cannot supervise their superior.';
     END IF;
 END$$
-
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_check_supervisor_role_insert;
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_check_supervisor_role_insert $$
 CREATE TRIGGER trg_check_supervisor_role_insert
 BEFORE INSERT ON staff_supervision
 FOR EACH ROW
@@ -117,10 +108,10 @@ BEGIN
         SET MESSAGE_TEXT = 'Violation: Only staff with Manager role can be supervisors.';
     END IF;
 END$$
-
-DROP TRIGGER IF EXISTS trg_check_supervisor_role_update;
+DELIMITER ;
 
 DELIMITER $$
+DROP TRIGGER IF EXISTS trg_check_supervisor_role_update $$
 CREATE TRIGGER trg_check_supervisor_role_update
 BEFORE UPDATE ON staff_supervision
 FOR EACH ROW
@@ -136,11 +127,10 @@ BEGIN
         SET MESSAGE_TEXT = 'Violation: Only staff with Manager role can be supervisors.';
     END IF;
 END$$
-
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_book_pub_date_insert;
 DELIMITER $$
+DROP TRIGGER IF EXISTS trg_book_pub_date_insert $$
 CREATE TRIGGER trg_book_pub_date_insert
 BEFORE INSERT ON book
 FOR EACH ROW
@@ -150,12 +140,10 @@ BEGIN
         SET MESSAGE_TEXT = 'Violation: Publication date cannot be in the future.';
     END IF;
 END$$
-
 DELIMITER ;
-DROP TRIGGER IF EXISTS trg_book_pub_date_update;
 
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_book_pub_date_update $$
 CREATE TRIGGER trg_book_pub_date_update
 BEFORE UPDATE ON book
 FOR EACH ROW
@@ -165,24 +153,20 @@ BEGIN
         SET MESSAGE_TEXT = 'Violation: Publication date cannot be in the future.';
     END IF;
 END$$
-
 DELIMITER ;
-DROP TRIGGER IF EXISTS trg_calculate_payment_total;
 
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_calculate_payment_total $$
 CREATE TRIGGER trg_calculate_payment_total
 BEFORE INSERT ON payment
 FOR EACH ROW
 BEGIN
     SET NEW.total_amount = func_calculate_order_total(NEW.order_id);
 END$$
-
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_update_payment_on_product_insert;
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_update_payment_on_product_insert $$
 CREATE TRIGGER trg_update_payment_on_product_insert
 AFTER INSERT ON order_product
 FOR EACH ROW
@@ -191,13 +175,10 @@ BEGIN
     SET total_amount = func_calculate_order_total(NEW.order_id)
     WHERE order_id = NEW.order_id;
 END$$
-
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_update_payment_on_product_update;
-
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_update_payment_on_product_update $$
 CREATE TRIGGER trg_update_payment_on_product_update
 AFTER UPDATE ON order_product
 FOR EACH ROW
@@ -209,12 +190,10 @@ BEGIN
         WHERE order_id = NEW.order_id;
     END IF;
 END$$
-
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_update_payment_on_product_delete;
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_update_payment_on_product_delete $$
 CREATE TRIGGER trg_update_payment_on_product_delete
 AFTER DELETE ON order_product
 FOR EACH ROW
@@ -224,13 +203,10 @@ BEGIN
     SET total_amount = func_calculate_order_total(OLD.order_id)
     WHERE order_id = OLD.order_id;
 END$$
-
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_supervision_salary;
-
 DELIMITER $$
-
+DROP TRIGGER IF EXISTS trg_supervision_salary $$
 CREATE TRIGGER trg_supervision_salary
 BEFORE INSERT ON staff_supervision
 FOR EACH ROW
