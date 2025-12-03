@@ -1,7 +1,9 @@
 """
 Query Controller - API endpoints for filtering, sorting, searching.
-All business logic is in admin_query_service.py - this controller just routes requests.
-All Pydantic classes are in views/admin_query.py - clean separation of concerns.
+Business logic is distributed across service modules:
+  - admin_product_service: query_books, query_non_books
+  - admin_order_service: query_orders, calculate_order_totals
+  - catalog_service: query_authors, query_publishers, query_manufacturers, etc.
 Frontend calls these endpoints and ONLY displays the results.
 """
 from typing import Optional
@@ -10,25 +12,31 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..controllers.deps import get_db
-from ..views.admin_query import (
-    AuthorQueryParams,
-    HardcopyQueryParams,
-    ManufacturerQueryParams,
+from ..views.admin import (
     OrderCalculationRequest,
     OrderCalculationResponse,
     OrderQueryParams,
     ProductQueryParams,
+)
+from ..views.catalog import (
+    AuthorQueryParams,
+    HardcopyQueryParams,
+    ManufacturerQueryParams,
     PublisherQueryParams,
     SoftcopyQueryParams,
 )
-from ..services.admin_query_service import (
-    calculate_order_totals,
-    query_authors,
+from ..services.admin_product_service import (
     query_books,
+    query_non_books,
+)
+from ..services.admin_order_service import (
+    calculate_order_totals,
+    query_orders,
+)
+from ..services.catalog_service import (
+    query_authors,
     query_hardcopies,
     query_manufacturers,
-    query_non_books,
-    query_orders,
     query_publishers,
     query_softcopies,
 )

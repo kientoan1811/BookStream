@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import List
+from typing import List, Mapping, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -34,353 +34,255 @@ class CreateOrderRequest(BaseModel):
     mark_completed: bool = False  # If True, mark order+payment as Completed immediately
 
 
-def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> AdminOrderSummary:
-    """Create a new order on behalf of a customer (admin feature)."""
-    
-    # Validate customer exists
-    customer = fetch_one(db, "SELECT customer_id, full_name, default_address FROM customer WHERE customer_id = :cid", {"cid": payload.customer_id})
-    if not customer:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
-    
-    # Validate staff exists
-    staff = fetch_one(db, "SELECT staff_id FROM staff WHERE staff_id = :sid", {"sid": payload.staff_id})
-    if not staff:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
-    
-    # Validate products and check stock
-    for item in payload.items:
-        product = fetch_one(db, "SELECT product_id, name, stock_quantity, price FROM product WHERE product_id = :pid", {"pid": item.product_id})
-        if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Product {item.product_id} not found")
-        if product["stock_quantity"] < item.quantity:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, 
-                detail=f"Insufficient stock for '{product['name']}': requested {item.quantity}, only {product['stock_quantity']} available"
-            )
-    
-    # Validate voucher is assigned to this customer with quantity > 0
-    if payload.voucher_id:
-        customer_voucher = fetch_one(
-            db, 
-            """
-            SELECT cv.voucher_id, cv.quantity 
-            FROM customer_voucher cv
-            JOIN voucher v ON v.voucher_id = cv.voucher_id
-            WHERE cv.voucher_id = :vid AND cv.customer_id = :cid AND cv.quantity > 0
-            """, 
-            {"vid": payload.voucher_id, "cid": payload.customer_id}
-        )
-        if not customer_voucher:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Voucher not available for this customer")
-    
-    # Determine initial status
-    initial_status = "Completed" if payload.mark_completed else "Pending"
-    
-    # 1. Create customer_order
-    execute(
+# =============================================================================
+# STORED PROCEDURE CALLS
+# =============================================================================
+
+def _call_sp_list_orders(
+    db: Session,
+    search: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    sort_by: Optional[str] = None,
+    sort_dir: Optional[str] = None
+) -> List[Mapping]:
+    """
+    Call sp_list_orders stored procedure.
+    Handles search, status filter, and sorting for orders.
+    """
+    return fetch_all(
         db,
-        """
-        INSERT INTO customer_order (customer_id, staff_id, voucher_id, order_status, order_date)
-        VALUES (:customer_id, :staff_id, :voucher_id, :order_status, :order_date)
-        """,
+        "CALL sp_list_orders(:search, :status_filter, :sort_by, :sort_dir)",
         {
-            "customer_id": payload.customer_id,
-            "staff_id": payload.staff_id,
-            "voucher_id": payload.voucher_id,
-            "order_status": initial_status,
-            "order_date": datetime.now(),
-        },
+            "search": search or None,
+            "status_filter": status_filter or None,
+            "sort_by": sort_by or "orderId",
+            "sort_dir": sort_dir or "desc"
+        }
     )
-    
-    # Get the new order_id
-    order_id = fetch_value(db, "SELECT LAST_INSERT_ID()")
-    
-    # 2. Insert order_product items
-    for item in payload.items:
-        execute(
-            db,
-            "INSERT INTO order_product (order_id, product_id, quantity) VALUES (:order_id, :product_id, :quantity)",
-            {"order_id": order_id, "product_id": item.product_id, "quantity": item.quantity},
-        )
-        # Reduce stock
-        execute(
-            db,
-            "UPDATE product SET stock_quantity = stock_quantity - :qty WHERE product_id = :pid",
-            {"qty": item.quantity, "pid": item.product_id},
-        )
-    
-    # 2.5 Decrement voucher quantity for this customer if voucher was used
-    # Constraint: quantity > 0, so we must DELETE if quantity = 1, else decrement
-    if payload.voucher_id:
-        # First, delete if quantity is 1 (would become 0)
-        execute(
-            db,
-            "DELETE FROM customer_voucher WHERE voucher_id = :vid AND customer_id = :cid AND quantity = 1",
-            {"vid": payload.voucher_id, "cid": payload.customer_id},
-        )
-        # Then, decrement if quantity > 1 (row still exists)
-        execute(
-            db,
-            "UPDATE customer_voucher SET quantity = quantity - 1 WHERE voucher_id = :vid AND customer_id = :cid",
-            {"vid": payload.voucher_id, "cid": payload.customer_id},
-        )
-    
-    # 3. Create payment record (trigger will calculate total_amount)
-    payment_status = "Completed" if payload.mark_completed else "Pending"
-    transaction_ref = f"PAY{datetime.now().strftime('%Y%m%d%H%M%S')}{order_id}"
-    
-    execute(
+
+
+def _call_sp_get_order_details(db: Session, order_id: int) -> Optional[Mapping]:
+    """Call sp_get_order_details stored procedure."""
+    rows = fetch_all(
         db,
-        """
-        INSERT INTO payment (order_id, status, transaction_reference, total_amount)
-        VALUES (:order_id, :status, :transaction_ref, 0)
-        """,
-        {"order_id": order_id, "status": payment_status, "transaction_ref": transaction_ref},
+        "CALL sp_get_order_details(:order_id)",
+        {"order_id": order_id}
     )
-    
-    # Get payment_id
-    payment_id = fetch_value(db, "SELECT LAST_INSERT_ID()")
-    
-    # 4. Create online_payment or in_person_payment
-    if payload.payment_method == "online":
-        provider = payload.payment_provider or "Admin"
-        execute(
-            db,
-            "INSERT INTO online_payment (payment_id, provider, timestamp) VALUES (:pid, :provider, :ts)",
-            {"pid": payment_id, "provider": provider, "ts": datetime.now()},
-        )
-    else:
-        invoice_id = f"INV{datetime.now().strftime('%Y%m%d%H%M%S')}{order_id}"
-        execute(
-            db,
-            "INSERT INTO in_person_payment (payment_id, invoice_id, physical_address) VALUES (:pid, :inv, :addr)",
-            {"pid": payment_id, "inv": invoice_id, "addr": payload.shipping_address or customer["default_address"]},
-        )
-    
-    # 5. Create shipping_record
-    shipping_address = payload.shipping_address or customer["default_address"] or "N/A"
-    shipping_status = "Delivered" if payload.mark_completed else "Preparing"
-    arrival_date = datetime.now().date() if payload.mark_completed else None
-    execute(
+    return rows[0] if rows else None
+
+
+def _call_sp_get_order_items(db: Session, order_id: int) -> List[Mapping]:
+    """Call sp_get_order_items stored procedure."""
+    return fetch_all(
         db,
-        """
-        INSERT INTO shipping_record (order_id, company_name, address, method, status, start_delivery_date, arrival_date)
-        VALUES (:order_id, :company, :address, :method, :status, :start_date, :arrival_date)
-        """,
-        {
-            "order_id": order_id,
-            "company": "Giao Hang Nhanh",
-            "address": shipping_address,
-            "method": payload.shipping_method,
-            "status": shipping_status,
-            "start_date": datetime.now().date(),
-            "arrival_date": arrival_date,
-        },
+        "CALL sp_get_order_items(:order_id)",
+        {"order_id": order_id}
     )
-    
+
+
+def _call_sp_update_order_status(db: Session, order_id: int, new_status: str) -> Mapping:
+    """Call sp_update_order_status stored procedure."""
+    rows = fetch_all(
+        db,
+        "CALL sp_update_order_status(:order_id, :new_status)",
+        {"order_id": order_id, "new_status": new_status}
+    )
     db.commit()
-    
-    # Return the created order
-    return get_order_by_id(db, order_id)
+    return rows[0] if rows else None
 
 
-def get_order_by_id(db: Session, order_id: int) -> AdminOrderSummary:
-    """Get a single order by ID."""
-    order = fetch_one(
+def _call_sp_create_order(
+    db: Session,
+    customer_id: int,
+    staff_id: str,
+    voucher_id: Optional[int],
+    payment_method: str,
+    payment_provider: Optional[str],
+    shipping_address: Optional[str],
+    shipping_method: str,
+    mark_completed: bool
+) -> int:
+    """Call sp_create_order stored procedure and return new order_id."""
+    # MySQL OUT parameter handling
+    execute(db, "SET @new_order_id = 0")
+    execute(
         db,
-        """
-        SELECT
-            co.order_id,
-            co.order_status,
-            co.order_date,
-            co.customer_id,
-            c.full_name AS customer_name,
-            c.email AS customer_email,
-            c.default_address AS customer_address
-        FROM customer_order co
-        LEFT JOIN customer c ON c.customer_id = co.customer_id
-        WHERE co.order_id = :order_id
-        """,
-        {"order_id": order_id},
+        """CALL sp_create_order(
+            :customer_id, :staff_id, :voucher_id, :payment_method, 
+            :payment_provider, :shipping_address, :shipping_method, 
+            :mark_completed, @new_order_id
+        )""",
+        {
+            "customer_id": customer_id,
+            "staff_id": staff_id,
+            "voucher_id": voucher_id,
+            "payment_method": payment_method,
+            "payment_provider": payment_provider,
+            "shipping_address": shipping_address,
+            "shipping_method": shipping_method,
+            "mark_completed": mark_completed
+        }
     )
-    if not order:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    
-    items = fetch_all(
+    result = fetch_one(db, "SELECT @new_order_id AS order_id")
+    return int(result["order_id"]) if result else 0
+
+
+def _call_sp_add_order_item(db: Session, order_id: int, product_id: int, quantity: int) -> None:
+    """Call sp_add_order_item stored procedure."""
+    execute(
         db,
-        """
-        SELECT op.product_id, op.quantity, p.name, p.price
-        FROM order_product op
-        LEFT JOIN product p ON p.product_id = op.product_id
-        WHERE op.order_id = :order_id
-        """,
-        {"order_id": order_id},
+        "CALL sp_add_order_item(:order_id, :product_id, :quantity)",
+        {"order_id": order_id, "product_id": product_id, "quantity": quantity}
     )
-    
-    total = float(fetch_value(db, "SELECT func_calculate_order_total(:order_id)", {"order_id": order_id}) or 0)
-    
-    payment = fetch_one(
-        db,
-        """
-        SELECT p.payment_id, p.status, p.transaction_reference, op.provider AS online_provider, ip.invoice_id
-        FROM payment p
-        LEFT JOIN online_payment op ON op.payment_id = p.payment_id
-        LEFT JOIN in_person_payment ip ON ip.payment_id = p.payment_id
-        WHERE p.order_id = :order_id
-        """,
-        {"order_id": order_id},
-    )
-    
-    shipping = fetch_one(
-        db,
-        "SELECT address, method FROM shipping_record WHERE order_id = :order_id",
-        {"order_id": order_id},
-    )
-    
+
+
+def _build_order_summary_from_sp(order: Mapping, items: List[Mapping]) -> AdminOrderSummary:
+    """Build AdminOrderSummary from stored procedure results."""
+    # Determine payment provider type
     payment_provider = None
     payment_bank = None
-    payment_status = None
-    payment_reference = None
-    if payment:
-        payment_status = payment["status"]
-        payment_reference = payment["transaction_reference"]
-        if payment["online_provider"]:
-            payment_provider = "Online"
-            payment_bank = payment["online_provider"]
-        elif payment["invoice_id"]:
-            payment_provider = "In Person"
+    if order.get("online_provider"):
+        payment_provider = "Online"
+        payment_bank = order["online_provider"]
+    elif order.get("invoice_id"):
+        payment_provider = "In Person"
     
+    # Handle order_date
     order_date = order["order_date"]
     if hasattr(order_date, "date"):
         order_date = order_date.date()
+    
+    total = float(order.get("order_total") or 0)
     
     return AdminOrderSummary(
         order_id=order["order_id"],
         order_status=order["order_status"],
         order_date=order_date,
-        customer_name=order["customer_name"] or "Customer",
-        customer_email=order["customer_email"],
-        customer_address=order["customer_address"],
+        customer_name=order.get("customer_name") or "Customer",
+        customer_email=order.get("customer_email"),
+        customer_address=order.get("customer_address"),
         total=round(total, 2),
-        payment_status=payment_status,
+        payment_status=order.get("payment_status"),
         payment_provider=payment_provider,
-        payment_reference=payment_reference,
+        payment_reference=order.get("payment_reference"),
         payment_bank=payment_bank,
-        shipping_address=shipping["address"] if shipping else order["customer_address"],
-        shipping_method=shipping["method"] if shipping else None,
+        shipping_address=order.get("shipping_address") or order.get("customer_address"),
+        shipping_method=order.get("shipping_method"),
         item_count=sum(item["quantity"] for item in items),
         items_total=round(total, 2),
         items=[
             AdminOrderItem(
-                product_id=item["product_id"],
-                name=item["name"] or f"Product #{item['product_id']}",
+                product_id=item.get("product_id", 0),
+                name=item.get("name") or f"Product #{item.get('product_id', 0)}",
                 quantity=item["quantity"],
-                price=float(item["price"] or 0),
+                price=float(item.get("price") or 0),
             )
             for item in items
         ],
     )
 
 
-def list_orders(db: Session) -> List[AdminOrderSummary]:
-    orders = fetch_all(
-        db,
-        """
-        SELECT
-            co.order_id,
-            co.order_status,
-            co.order_date,
-            co.customer_id,
-            c.full_name AS customer_name,
-            c.email AS customer_email,
-            c.default_address AS customer_address
-        FROM customer_order co
-        LEFT JOIN customer c ON c.customer_id = co.customer_id
-        ORDER BY co.order_date DESC
-        """,
-    )
+def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> AdminOrderSummary:
+    """Create a new order on behalf of a customer (admin feature) using stored procedures."""
+    
+    try:
+        # 1. Create order using stored procedure
+        order_id = _call_sp_create_order(
+            db,
+            customer_id=payload.customer_id,
+            staff_id=payload.staff_id,
+            voucher_id=payload.voucher_id,
+            payment_method=payload.payment_method,
+            payment_provider=payload.payment_provider,
+            shipping_address=payload.shipping_address,
+            shipping_method=payload.shipping_method,
+            mark_completed=payload.mark_completed
+        )
+        
+        if not order_id:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create order")
+        
+        # 2. Add order items using stored procedure
+        for item in payload.items:
+            _call_sp_add_order_item(db, order_id, item.product_id, item.quantity)
+        
+        db.commit()
+        
+        # 3. Return the created order
+        return get_order_by_id(db, order_id)
+        
+    except Exception as e:
+        db.rollback()
+        error_msg = str(e)
+        if "Customer not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+        elif "Staff not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+        elif "Voucher not available" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Voucher not available for this customer")
+        elif "Insufficient stock" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
+        elif "Product not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error_msg)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to create order: {error_msg}")
 
+
+def get_order_by_id(db: Session, order_id: int) -> AdminOrderSummary:
+    """Get a single order by ID using stored procedures."""
+    order = _call_sp_get_order_details(db, order_id)
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    
+    items = _call_sp_get_order_items(db, order_id)
+    return _build_order_summary_from_sp(order, items)
+
+
+def list_orders(db: Session) -> List[AdminOrderSummary]:
+    """List all orders using stored procedure."""
+    orders = _call_sp_list_orders(db)
+    
     summaries: List[AdminOrderSummary] = []
     for order in orders:
-        items = fetch_all(
-            db,
-            """
-            SELECT
-                op.product_id,
-                op.quantity,
-                p.name,
-                p.price
-            FROM order_product op
-            LEFT JOIN product p ON p.product_id = op.product_id
-            WHERE op.order_id = :order_id
-            """,
-            {"order_id": order["order_id"]},
-        )
-        # Use SQL function to calculate order total (includes voucher discount)
-        total = float(fetch_value(db, "SELECT func_calculate_order_total(:order_id)", {"order_id": order["order_id"]}) or 0)
-        payment = fetch_one(
-            db,
-            """
-            SELECT
-                p.payment_id,
-                p.status,
-                p.transaction_reference,
-                op.provider AS online_provider,
-                ip.invoice_id
-            FROM payment p
-            LEFT JOIN online_payment op ON op.payment_id = p.payment_id
-            LEFT JOIN in_person_payment ip ON ip.payment_id = p.payment_id
-            WHERE p.order_id = :order_id
-            """,
-            {"order_id": order["order_id"]},
-        )
-        shipping = fetch_one(
-            db,
-            """
-            SELECT address, method
-            FROM shipping_record
-            WHERE order_id = :order_id
-            """,
-            {"order_id": order["order_id"]},
-        )
+        items = _call_sp_get_order_items(db, order["order_id"])
+        
+        # Determine payment provider type
         payment_provider = None
         payment_bank = None
-        payment_status = None
-        payment_reference = None
-        if payment:
-            payment_status = payment["status"]
-            payment_reference = payment["transaction_reference"]
-            if payment["online_provider"]:
-                payment_provider = "VNPAY"
-                payment_bank = payment["online_provider"]
-            elif payment["invoice_id"]:
-                payment_provider = "In Person"
+        if order.get("payment_provider"):
+            payment_provider = "VNPAY"
+            payment_bank = order["payment_provider"]
+        elif order.get("invoice_id"):
+            payment_provider = "In Person"
+        
         order_date = order["order_date"]
         if hasattr(order_date, "date"):
             order_date = order_date.date()
+        
+        total = float(order.get("order_total") or 0)
+        
         summaries.append(
             AdminOrderSummary(
                 order_id=order["order_id"],
-                order_status=payment_status or order["order_status"],
+                order_status=order.get("payment_status") or order["order_status"],
                 order_date=order_date,
-                customer_name=order["customer_name"] or "Customer",
-                customer_email=order["customer_email"],
-                customer_address=order["customer_address"],
+                customer_name=order.get("customer_name") or "Customer",
+                customer_email=order.get("customer_email"),
+                customer_address=order.get("customer_address"),
                 total=round(total, 2),
-                payment_status=payment_status,
+                payment_status=order.get("payment_status"),
                 payment_provider=payment_provider,
-                payment_reference=payment_reference,
+                payment_reference=order.get("payment_reference"),
                 payment_bank=payment_bank,
-                shipping_address=shipping["address"] if shipping else order["customer_address"],
-                shipping_method=shipping["method"] if shipping else None,
-                item_count=sum(item["quantity"] for item in items),
+                shipping_address=order.get("shipping_address") or order.get("customer_address"),
+                shipping_method=order.get("shipping_method"),
+                item_count=order.get("item_count") or sum(item["quantity"] for item in items),
                 items_total=round(total, 2),
                 items=[
                     AdminOrderItem(
-                        product_id=item["product_id"],
-                        name=item["name"] or f"Product #{item['product_id']}",
+                        product_id=item.get("product_id", 0),
+                        name=item.get("name") or f"Product #{item.get('product_id', 0)}",
                         quantity=item["quantity"],
-                        price=float(item["price"] or 0),
+                        price=float(item.get("price") or 0),
                     )
                     for item in items
                 ],
@@ -390,100 +292,23 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
 
 
 def update_order_status(db: Session, order_id: int, status_value: str) -> AdminOrderSummary:
-    allowed = {"Pending", "Processing", "Completed", "Cancelled"}
-    normalized = status_value.title()
-    if normalized not in allowed:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid status")
-    exists = fetch_one(db, "SELECT order_id FROM customer_order WHERE order_id = :order_id", {"order_id": order_id})
-    if not exists:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    execute(
-        db,
-        "UPDATE customer_order SET order_status = :status WHERE order_id = :order_id",
-        {"status": normalized, "order_id": order_id},
-    )
-    execute(
-        db,
-        """
-        UPDATE payment
-        SET status = CASE
-            WHEN :status = 'Cancelled' THEN 'Failed'
-            WHEN :status = 'Completed' THEN 'Completed'
-            ELSE status
-        END
-        WHERE order_id = :order_id
-        """,
-        {"status": normalized, "order_id": order_id},
-    )
-    db.commit()
-    refreshed = fetch_one(
-        db,
-        """
-        SELECT
-            co.order_id,
-            co.order_status,
-            co.order_date,
-            co.customer_id,
-            c.full_name AS customer_name,
-            c.email AS customer_email,
-            c.default_address AS customer_address
-        FROM customer_order co
-        LEFT JOIN customer c ON c.customer_id = co.customer_id
-        WHERE co.order_id = :order_id
-        """,
-        {"order_id": order_id},
-    )
-    if not refreshed:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found after update")
-    items = fetch_all(
-        db,
-        """
-            SELECT
-                op.product_id,
-                op.quantity,
-                p.name,
-                p.price
-            FROM order_product op
-            LEFT JOIN product p ON p.product_id = op.product_id
-            WHERE op.order_id = :order_id
-            """,
-            {"order_id": order_id},
-    )
-    total = sum(item["quantity"] * float(item["price"] or 0) for item in items)
-    
-    # Convert datetime to date if needed
-    order_date = refreshed["order_date"]
-    if hasattr(order_date, 'date'):  # It's a datetime object
-        order_date = order_date.date()
-    elif isinstance(order_date, str):  # It's a string
-        order_date = order_date.split('T')[0]  # Extract date part from ISO string
-    
-    return AdminOrderSummary(
-        order_id=refreshed["order_id"],
-        order_status=normalized,
-        order_date=order_date,
-        customer_name=refreshed["customer_name"] or "Customer",
-        customer_email=refreshed["customer_email"],
-        customer_address=refreshed["customer_address"],
-        total=round(total, 2),
-        payment_status=None,
-        payment_provider=None,
-        payment_reference=None,
-        payment_bank=None,
-        shipping_address=None,
-        shipping_method=None,
-        item_count=sum(item["quantity"] for item in items),
-        items_total=round(total, 2),
-        items=[
-            AdminOrderItem(
-                product_id=item["product_id"],
-                name=item["name"] or f"Product #{item['product_id']}",
-                quantity=item["quantity"],
-                price=float(item["price"] or 0),
-            )
-            for item in items
-        ],
-    )
+    """Update order status using stored procedure."""
+    try:
+        result = _call_sp_update_order_status(db, order_id, status_value)
+        if not result:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+        
+        # Return full order details
+        return get_order_by_id(db, order_id)
+        
+    except Exception as e:
+        db.rollback()
+        error_msg = str(e)
+        if "Invalid status" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid status")
+        elif "Order not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to update order: {error_msg}")
 
 
 def complete_order(db: Session, order_id: int) -> dict:
@@ -519,87 +344,35 @@ def complete_order(db: Session, order_id: int) -> dict:
 # =============================================================================
 
 def query_orders(db: Session, params: OrderQueryParams) -> List[dict]:
-    """Query orders with filtering and sorting - ALL in SQL"""
-    where_clauses = ["1=1"]
-    query_params = {}
+    """Query orders with filtering and sorting using stored procedure."""
+    orders = _call_sp_list_orders(
+        db,
+        search=params.search,
+        status_filter=params.status_filter,
+        sort_by=params.sort_by,
+        sort_dir=params.sort_dir
+    )
     
-    if params.search:
-        where_clauses.append("""
-            (LOWER(c.full_name) LIKE LOWER(:search)
-             OR CAST(co.order_id AS CHAR) LIKE :search
-             OR LOWER(c.email) LIKE LOWER(:search))
-        """)
-        query_params["search"] = f"%{params.search}%"
-    
-    if params.status_filter and params.status_filter != 'all':
-        where_clauses.append("co.order_status = :status")
-        query_params["status"] = params.status_filter
-    
-    order_clause = "co.order_id DESC"
-    if params.sort_by == 'orderId':
-        order_clause = f"co.order_id {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
-    elif params.sort_by == 'orderDate':
-        order_clause = f"co.order_date {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
-    elif params.sort_by == 'total':
-        order_clause = f"order_total {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
-    elif params.sort_by == 'customerName':
-        order_clause = f"c.full_name {'DESC' if params.sort_dir == 'desc' else 'ASC'}"
-    
-    sql = f"""
-        SELECT 
-            co.order_id,
-            co.order_status,
-            co.order_date,
-            c.full_name AS customer_name,
-            c.email AS customer_email,
-            c.default_address AS customer_address,
-            COALESCE(func_calculate_order_total(co.order_id), 0) AS order_total,
-            py.status AS payment_status,
-            op_pay.provider AS payment_provider,
-            py.transaction_reference AS payment_reference,
-            ip_pay.physical_address AS payment_address,
-            sr.address AS shipping_address,
-            sr.method AS shipping_method,
-            sr.status AS shipping_status,
-            (SELECT COUNT(*) FROM order_product op WHERE op.order_id = co.order_id) AS item_count,
-            COALESCE(func_calculate_order_total(co.order_id), 0) AS items_total
-        FROM customer_order co
-        JOIN customer c ON c.customer_id = co.customer_id
-        LEFT JOIN payment py ON py.order_id = co.order_id
-        LEFT JOIN online_payment op_pay ON op_pay.payment_id = py.payment_id
-        LEFT JOIN in_person_payment ip_pay ON ip_pay.payment_id = py.payment_id
-        LEFT JOIN shipping_record sr ON sr.order_id = co.order_id
-        WHERE {' AND '.join(where_clauses)}
-        ORDER BY {order_clause}
-    """
-    
-    rows = fetch_all(db, sql, query_params)
     result = []
-    
-    for row in rows:
-        items = fetch_all(
-            db,
-            """SELECT op.quantity, p.name, p.price
-               FROM order_product op
-               JOIN product p ON p.product_id = op.product_id
-               WHERE op.order_id = :oid""",
-            {"oid": row["order_id"]}
-        )
+    for row in orders:
+        items = _call_sp_get_order_items(db, row["order_id"])
         
         order_date = row["order_date"]
         if hasattr(order_date, 'date'):
             order_date = order_date.date()
+        
+        total = float(row.get("order_total") or 0)
         
         result.append({
             "orderId": row["order_id"],
             "orderStatus": row["order_status"],
             "orderDate": str(order_date),
             "orderDateFormatted": format_date_vn(row["order_date"]) if row["order_date"] else "",
-            "customerName": row["customer_name"] or "Customer",
+            "customerName": row.get("customer_name") or "Customer",
             "customerEmail": row.get("customer_email"),
             "customerAddress": row.get("customer_address"),
-            "total": float(row["order_total"]),
-            "totalFormatted": format_currency_vnd(float(row["order_total"])),
+            "total": total,
+            "totalFormatted": format_currency_vnd(total),
             "paymentStatus": row.get("payment_status"),
             "paymentProvider": row.get("payment_provider"),
             "paymentReference": row.get("payment_reference"),
@@ -607,15 +380,15 @@ def query_orders(db: Session, params: OrderQueryParams) -> List[dict]:
             "shippingAddress": row.get("shipping_address"),
             "shippingMethod": row.get("shipping_method"),
             "shippingStatus": row.get("shipping_status"),
-            "itemCount": row.get("item_count", 0),
-            "itemsTotal": float(row.get("items_total", 0)),
-            "itemsTotalFormatted": format_currency_vnd(float(row.get("items_total", 0))),
+            "itemCount": row.get("item_count") or 0,
+            "itemsTotal": total,
+            "itemsTotalFormatted": format_currency_vnd(total),
             "items": [{
-                "productId": 0,
-                "name": item["name"],
+                "productId": item.get("product_id", 0),
+                "name": item.get("name") or "",
                 "quantity": item["quantity"],
-                "price": float(item["price"]),
-                "priceFormatted": format_currency_vnd(float(item["price"]))
+                "price": float(item.get("price") or 0),
+                "priceFormatted": format_currency_vnd(float(item.get("price") or 0))
             } for item in items]
         })
     

@@ -80,6 +80,15 @@ The following stored procedures from `database/stored_procedures.sql` are integr
 | `sp_manager_sales_summary(start, end, min_rev)` | `admin_dashboard_service.py` - `get_sales_summary()` | Sales summary by product in date range |
 | `sp_manager_customer_segmentation(start, end, min_total, min_orders)` | `admin_customer_service.py` - `get_customer_segmentation()` | Customer segmentation (Gold/Silver/Bronze) |
 | `sp_get_top_n_best_selling_products(limit)` | `admin_dashboard_service.py` - `get_top_sellers()` | Get top N best selling products |
+| `sp_get_admin_product_details(product_id, filter_type)` | `admin_product_service.py` - `list_products()`, `list_books()`, `list_non_books()` | Get product details for admin with optional filtering |
+| `sp_search_books(search, category, stock_filter, sort_by, sort_dir)` | `admin_product_service.py` - `query_books()` | Search and filter books with sorting |
+| `sp_list_orders(search, status_filter, sort_by, sort_dir)` | `admin_order_service.py` - `list_orders()`, `query_orders()` | List orders with search, filter, and sort |
+| `sp_get_order_details(order_id)` | `admin_order_service.py` - `get_order_by_id()` | Get detailed order information |
+| `sp_get_order_items(order_id)` | `admin_order_service.py` - `get_order_by_id()` | Get order line items |
+| `sp_update_order_status(order_id, new_status)` | `admin_order_service.py` - `update_order_status()` | Update order and payment status |
+| `sp_create_order(customer_id, staff_id, voucher_id, ...)` | `admin_order_service.py` - `create_order_for_customer()` | Create new order with payment and shipping (transactional) |
+| `sp_add_order_item(order_id, product_id, quantity)` | `admin_order_service.py` - `create_order_for_customer()` | Add item to order with stock validation |
+| `sp_calculate_order_totals(voucher_id, product_ids, quantities)` | `admin_order_service.py` - `calculate_order_totals()` | Calculate order subtotal, discount, and total |
 
 ## 7. Running Tests
 
