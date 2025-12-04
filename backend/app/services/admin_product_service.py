@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -60,6 +60,132 @@ def _call_sp_search_books(
     )
 
 
+def _call_sp_create_product_full(
+    db: Session,
+    payload: "UpsertProductRequest"
+) -> int:
+    """
+    Call sp_create_product_full stored procedure.
+    Returns the new product_id.
+    """
+    # Convert lists to comma-separated strings
+    category_list = ",".join(payload.categories) if payload.categories else ""
+    author_id_list = ",".join(str(aid) for aid in payload.author_ids) if payload.author_ids else ""
+    
+    # Parse publication date
+    pub_date = None
+    if payload.publication_date:
+        pub_date = date.fromisoformat(payload.publication_date)
+    
+    result = execute(
+        db,
+        """
+        CALL sp_create_product_full(
+            :name, :description, :price, :stock_quantity, :tax_id_number, :product_type,
+            :isbn, :publication_date, :edition, :publisher_id,
+            :is_hardcopy, :hardcopy_binding, :hardcopy_size, :hardcopy_print_edition,
+            :has_softcopy, :softcopy_file_format, :softcopy_license_key,
+            :non_book_type, :non_book_material, :non_book_brand,
+            :category_list, :author_id_list,
+            @new_product_id
+        )
+        """,
+        {
+            "name": payload.name,
+            "description": payload.description,
+            "price": payload.price,
+            "stock_quantity": payload.stock_quantity,
+            "tax_id_number": payload.tax_id_number,
+            "product_type": payload.product_type,
+            "isbn": payload.isbn,
+            "publication_date": pub_date,
+            "edition": payload.edition,
+            "publisher_id": payload.publisher_id,
+            "is_hardcopy": payload.is_hardcopy or False,
+            "hardcopy_binding": payload.hardcopy_binding,
+            "hardcopy_size": payload.hardcopy_size,
+            "hardcopy_print_edition": payload.hardcopy_print_edition,
+            "has_softcopy": payload.has_softcopy or False,
+            "softcopy_file_format": payload.softcopy_file_format,
+            "softcopy_license_key": payload.softcopy_license_key,
+            "non_book_type": payload.non_book_type,
+            "non_book_material": payload.non_book_material,
+            "non_book_brand": payload.non_book_brand,
+            "category_list": category_list,
+            "author_id_list": author_id_list,
+        }
+    )
+    
+    # Get the output parameter
+    row = fetch_one(db, "SELECT @new_product_id AS new_product_id", {})
+    return int(row["new_product_id"])
+
+
+def _call_sp_update_product_full(
+    db: Session,
+    product_id: int,
+    payload: "UpsertProductRequest"
+) -> None:
+    """
+    Call sp_update_product_full stored procedure.
+    """
+    # Convert lists to comma-separated strings
+    category_list = ",".join(payload.categories) if payload.categories else ""
+    author_id_list = ",".join(str(aid) for aid in payload.author_ids) if payload.author_ids else ""
+    
+    # Parse publication date
+    pub_date = None
+    if payload.publication_date:
+        pub_date = date.fromisoformat(payload.publication_date)
+    
+    execute(
+        db,
+        """
+        CALL sp_update_product_full(
+            :product_id,
+            :name, :description, :price, :stock_quantity, :tax_id_number, :product_type,
+            :isbn, :publication_date, :edition, :publisher_id,
+            :is_hardcopy, :hardcopy_binding, :hardcopy_size, :hardcopy_print_edition,
+            :has_softcopy, :softcopy_file_format, :softcopy_license_key,
+            :non_book_type, :non_book_material, :non_book_brand,
+            :category_list, :author_id_list
+        )
+        """,
+        {
+            "product_id": product_id,
+            "name": payload.name,
+            "description": payload.description,
+            "price": payload.price,
+            "stock_quantity": payload.stock_quantity,
+            "tax_id_number": payload.tax_id_number,
+            "product_type": payload.product_type,
+            "isbn": payload.isbn,
+            "publication_date": pub_date,
+            "edition": payload.edition,
+            "publisher_id": payload.publisher_id,
+            "is_hardcopy": payload.is_hardcopy or False,
+            "hardcopy_binding": payload.hardcopy_binding,
+            "hardcopy_size": payload.hardcopy_size,
+            "hardcopy_print_edition": payload.hardcopy_print_edition,
+            "has_softcopy": payload.has_softcopy or False,
+            "softcopy_file_format": payload.softcopy_file_format,
+            "softcopy_license_key": payload.softcopy_license_key,
+            "non_book_type": payload.non_book_type,
+            "non_book_material": payload.non_book_material,
+            "non_book_brand": payload.non_book_brand,
+            "category_list": category_list,
+            "author_id_list": author_id_list,
+        }
+    )
+
+
+def _call_sp_delete_product(db: Session, product_id: int) -> None:
+    """
+    Call sp_delete_product stored procedure.
+    """
+    execute(db, "CALL sp_delete_product(:product_id)", {"product_id": product_id})
+
+
 def _build_admin_product(row: Mapping[str, object]) -> AdminProduct:
     """Build AdminProduct from stored procedure result row."""
     categories = str(row["category_names"]).split(",") if row["category_names"] else []
@@ -114,423 +240,150 @@ def list_non_books(db: Session) -> List[AdminProduct]:
     return [_build_admin_product(row) for row in rows]
 
 
-def _apply_categories(db: Session, product_id: int, categories: Sequence[str]) -> None:
-    execute(db, "DELETE FROM product_category WHERE product_id = :product_id", {"product_id": product_id})
-    for category in categories:
-        execute(
-            db,
-            "INSERT INTO product_category (product_id, category) VALUES (:product_id, :category)",
-            {"product_id": product_id, "category": category},
-        )
-
-
-def _apply_authors(db: Session, product_id: int, author_ids: Sequence[int]) -> None:
-    execute(db, "DELETE FROM book_author WHERE product_id = :product_id", {"product_id": product_id})
-    for author_id in author_ids:
-        execute(
-            db,
-            "INSERT INTO book_author (product_id, author_id) VALUES (:product_id, :author_id)",
-            {"product_id": product_id, "author_id": author_id},
-        )
-
-
 def create_product(db: Session, payload: UpsertProductRequest) -> AdminProduct:
-    # Validate required fields per schema
-    if not payload.tax_id_number:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
-    
-    # Validate price must be greater than 0
-    if payload.price is None or payload.price <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="Price must be greater than 0"
-        )
-    
-    # Validate stock quantity must be non-negative
-    if payload.stock_quantity is None or payload.stock_quantity < 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="Stock quantity cannot be negative"
-        )
-    
-    if payload.product_type == "book":
-        if not payload.isbn:
+    """
+    Create a new product using sp_create_product_full stored procedure.
+    All validation, business logic, and transaction management is handled in the stored procedure.
+    """
+    try:
+        new_product_id = _call_sp_create_product_full(db, payload)
+        return _fetch_admin_product(db, new_product_id)
+    except Exception as e:
+        error_msg = str(e)
+        # Extract MySQL error message from the exception
+        if "Product name is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Product name is required")
+        elif "Price must be greater than 0" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Price must be greater than 0")
+        elif "Stock quantity cannot be negative" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Stock quantity cannot be negative")
+        elif "Manufacturer" in error_msg and "required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
+        elif "Manufacturer not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer not found")
+        elif "category is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one category is required")
+        elif "ISBN is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
-        if not payload.author_ids or len(payload.author_ids) == 0:
+        elif "Publisher is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher is required for books")
+        elif "Publisher not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher not found")
+        elif "author is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one author is required for books")
-        if not payload.is_hardcopy and not payload.has_softcopy:
+        elif "Author not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Author not found")
+        elif "format" in error_msg.lower() and "required" in error_msg.lower():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one format (Hardcopy or Softcopy) is required for books")
-        
-        # Validate publication date is not in the future
-        if payload.publication_date:
-            try:
-                pub_date = date.fromisoformat(payload.publication_date)
-                if pub_date > date.today():
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="Publication date cannot be in the future"
-                    )
-            except ValueError:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Invalid publication date format"
-                )
-        
-        # Validate hardcopy fields if enabled
-        if payload.is_hardcopy:
-            if not payload.hardcopy_print_edition:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Print Edition is required for Hardcopy format")
-            if not payload.hardcopy_size:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Size is required for Hardcopy format")
-            if not payload.hardcopy_binding:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Binding Type is required for Hardcopy format")
-        # Validate softcopy fields if enabled
-        if payload.has_softcopy:
-            if not payload.softcopy_file_format:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File Format is required for Softcopy format")
-            if not payload.softcopy_license_key:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="License Key is required for Softcopy format")
-    else:
-        # Non-book validations
-        if not payload.non_book_brand:
+        elif "Print Edition is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Print Edition is required for Hardcopy format")
+        elif "Size is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Size is required for Hardcopy format")
+        elif "Binding Type is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Binding Type is required for Hardcopy format")
+        elif "File Format is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File Format is required for Softcopy format")
+        elif "License Key is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="License Key is required for Softcopy format")
+        elif "Publication date cannot be in the future" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publication date cannot be in the future")
+        elif "Brand is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Brand is required for non-books")
-        if not payload.non_book_material:
+        elif "Material is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Material is required for non-books")
-    # Validate categories
-    if not payload.categories or len(payload.categories) == 0:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one category is required")
-    
-    result = execute(
-        db,
-        """
-        INSERT INTO product (name, description, price, stock_quantity, tax_id_number)
-        VALUES (:name, :description, :price, :stock_quantity, :tax_id_number)
-        """,
-        {
-            "name": payload.name,
-            "description": payload.description,
-            "price": payload.price,
-            "stock_quantity": payload.stock_quantity,
-            "tax_id_number": payload.tax_id_number,
-        },
-    )
-    product_id = int(result.lastrowid)
-
-    if payload.product_type == "book":
-        if not payload.publisher_id:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher required")
-        publication_date = date.fromisoformat(payload.publication_date) if payload.publication_date else date.today()
-        execute(
-            db,
-            """
-            INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id)
-            VALUES (:product_id, :isbn, :publication_date, :edition, :publisher_id)
-            """,
-            {
-                "product_id": product_id,
-                "isbn": payload.isbn,
-                "publication_date": publication_date,
-                "edition": payload.edition,
-                "publisher_id": payload.publisher_id,
-            },
-        )
-        if payload.is_hardcopy:
-            execute(
-                db,
-                """
-                INSERT INTO hardcopy (product_id, binding_type, size, print_edition)
-                VALUES (:product_id, :binding_type, :size, :print_edition)
-                """,
-                {
-                    "product_id": product_id,
-                    "binding_type": payload.hardcopy_binding,
-                    "size": payload.hardcopy_size,
-                    "print_edition": payload.hardcopy_print_edition,
-                },
-            )
-        if payload.has_softcopy:
-            execute(
-                db,
-                """
-                INSERT INTO softcopy (product_id, license_key, file_format)
-                VALUES (:product_id, :license_key, :file_format)
-                """,
-                {
-                    "product_id": product_id,
-                    "license_key": payload.softcopy_license_key,
-                    "file_format": payload.softcopy_file_format,
-                },
-            )
-        _apply_authors(db, product_id, payload.author_ids)
-    else:
-        execute(
-            db,
-            """
-            INSERT INTO non_book (product_id, item_type, material, brand)
-            VALUES (:product_id, :item_type, :material, :brand)
-            """,
-            {
-                "product_id": product_id,
-                "item_type": payload.non_book_type,
-                "material": payload.non_book_material,
-                "brand": payload.non_book_brand,
-            },
-        )
-
-    _apply_categories(db, product_id, payload.categories)
-    db.commit()
-    return _fetch_admin_product(db, product_id)
+        elif "Invalid product type" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid product type")
+        elif "Duplicate entry" in error_msg:
+            if "name" in error_msg.lower():
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Product name already exists")
+            elif "isbn" in error_msg.lower():
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN already exists")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Duplicate entry")
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 def update_product(db: Session, product_id: int, payload: UpsertProductRequest) -> AdminProduct:
-    # Validate required fields per schema
-    if not payload.tax_id_number:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
-    
-    # Validate price must be greater than 0
-    if payload.price is None or payload.price <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="Price must be greater than 0"
-        )
-    
-    # Validate stock quantity must be non-negative
-    if payload.stock_quantity is None or payload.stock_quantity < 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="Stock quantity cannot be negative"
-        )
-    
-    if payload.product_type == "book":
-        if not payload.isbn:
+    """
+    Update an existing product using sp_update_product_full stored procedure.
+    All validation, business logic, and transaction management is handled in the stored procedure.
+    """
+    try:
+        _call_sp_update_product_full(db, product_id, payload)
+        return _fetch_admin_product(db, product_id)
+    except Exception as e:
+        error_msg = str(e)
+        # Extract MySQL error message from the exception
+        if "Product not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+        elif "Product name is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Product name is required")
+        elif "Price must be greater than 0" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Price must be greater than 0")
+        elif "Stock quantity cannot be negative" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Stock quantity cannot be negative")
+        elif "Manufacturer" in error_msg and "required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer is required")
+        elif "Manufacturer not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Manufacturer not found")
+        elif "category is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one category is required")
+        elif "ISBN is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN is required for books")
-        if not payload.author_ids or len(payload.author_ids) == 0:
+        elif "Publisher is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher is required for books")
+        elif "Publisher not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher not found")
+        elif "author is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one author is required for books")
-        if not payload.is_hardcopy and not payload.has_softcopy:
+        elif "Author not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Author not found")
+        elif "format" in error_msg.lower() and "required" in error_msg.lower():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one format (Hardcopy or Softcopy) is required for books")
-        
-        # Validate publication date is not in the future
-        if payload.publication_date:
-            try:
-                pub_date = date.fromisoformat(payload.publication_date)
-                if pub_date > date.today():
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="Publication date cannot be in the future"
-                    )
-            except ValueError:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Invalid publication date format"
-                )
-        
-        # Validate hardcopy fields if enabled
-        if payload.is_hardcopy:
-            if not payload.hardcopy_print_edition:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Print Edition is required for Hardcopy format")
-            if not payload.hardcopy_size:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Size is required for Hardcopy format")
-            if not payload.hardcopy_binding:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Binding Type is required for Hardcopy format")
-        # Validate softcopy fields if enabled
-        if payload.has_softcopy:
-            if not payload.softcopy_file_format:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File Format is required for Softcopy format")
-            if not payload.softcopy_license_key:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="License Key is required for Softcopy format")
-    else:
-        # Non-book validations
-        if not payload.non_book_brand:
+        elif "Print Edition is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Print Edition is required for Hardcopy format")
+        elif "Size is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Size is required for Hardcopy format")
+        elif "Binding Type is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Binding Type is required for Hardcopy format")
+        elif "File Format is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File Format is required for Softcopy format")
+        elif "License Key is required" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="License Key is required for Softcopy format")
+        elif "Publication date cannot be in the future" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publication date cannot be in the future")
+        elif "Brand is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Brand is required for non-books")
-        if not payload.non_book_material:
+        elif "Material is required" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Material is required for non-books")
-    # Validate categories
-    if not payload.categories or len(payload.categories) == 0:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one category is required")
-    
-    product = fetch_one(
-        db,
-        "SELECT product_id FROM product WHERE product_id = :product_id",
-        {"product_id": product_id},
-    )
-    if not product:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
-    execute(
-        db,
-        """
-        UPDATE product
-        SET name = :name,
-            description = :description,
-            price = :price,
-            stock_quantity = :stock_quantity,
-            tax_id_number = :tax_id_number
-        WHERE product_id = :product_id
-        """,
-        {
-            "name": payload.name,
-            "description": payload.description,
-            "price": payload.price,
-            "stock_quantity": payload.stock_quantity,
-            "tax_id_number": payload.tax_id_number,
-            "product_id": product_id,
-        },
-    )
-
-    if payload.product_type == "book":
-        if not payload.publisher_id:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Publisher required")
-        publication_date = date.fromisoformat(payload.publication_date) if payload.publication_date else date.today()
-        exists = fetch_one(db, "SELECT product_id FROM book WHERE product_id = :product_id", {"product_id": product_id})
-        if exists:
-            execute(
-                db,
-                """
-                UPDATE book
-                SET isbn = :isbn,
-                    publication_date = :publication_date,
-                    edition = :edition,
-                    publisher_id = :publisher_id
-                WHERE product_id = :product_id
-                """,
-                {
-                    "isbn": payload.isbn,
-                    "publication_date": publication_date,
-                    "edition": payload.edition,
-                    "publisher_id": payload.publisher_id,
-                    "product_id": product_id,
-                },
-            )
+        elif "Invalid product type" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid product type")
+        elif "Duplicate entry" in error_msg:
+            if "name" in error_msg.lower():
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Product name already exists")
+            elif "isbn" in error_msg.lower():
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ISBN already exists")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Duplicate entry")
         else:
-            execute(
-                db,
-                """
-                INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id)
-                VALUES (:product_id, :isbn, :publication_date, :edition, :publisher_id)
-                """,
-                {
-                    "product_id": product_id,
-                    "isbn": payload.isbn,
-                    "publication_date": publication_date,
-                    "edition": payload.edition,
-                    "publisher_id": payload.publisher_id,
-                },
-            )
-        if payload.is_hardcopy:
-            hardcopy = fetch_one(
-                db, "SELECT product_id FROM hardcopy WHERE product_id = :product_id", {"product_id": product_id}
-            )
-            if hardcopy:
-                execute(
-                    db,
-                    """
-                    UPDATE hardcopy
-                    SET binding_type = :binding_type,
-                        size = :size,
-                        print_edition = :print_edition
-                    WHERE product_id = :product_id
-                    """,
-                    {
-                        "binding_type": payload.hardcopy_binding,
-                        "size": payload.hardcopy_size,
-                        "print_edition": payload.hardcopy_print_edition,
-                        "product_id": product_id,
-                    },
-                )
-            else:
-                execute(
-                    db,
-                    """
-                    INSERT INTO hardcopy (product_id, binding_type, size, print_edition)
-                    VALUES (:product_id, :binding_type, :size, :print_edition)
-                    """,
-                    {
-                        "product_id": product_id,
-                        "binding_type": payload.hardcopy_binding,
-                        "size": payload.hardcopy_size,
-                        "print_edition": payload.hardcopy_print_edition,
-                    },
-                )
-        if payload.has_softcopy:
-            softcopy = fetch_one(
-                db, "SELECT product_id FROM softcopy WHERE product_id = :product_id", {"product_id": product_id}
-            )
-            if softcopy:
-                execute(
-                    db,
-                    """
-                    UPDATE softcopy
-                    SET license_key = :license_key,
-                        file_format = :file_format
-                    WHERE product_id = :product_id
-                    """,
-                    {
-                        "license_key": payload.softcopy_license_key,
-                        "file_format": payload.softcopy_file_format,
-                        "product_id": product_id,
-                    },
-                )
-            else:
-                execute(
-                    db,
-                    """
-                    INSERT INTO softcopy (product_id, license_key, file_format)
-                    VALUES (:product_id, :license_key, :file_format)
-                    """,
-                    {
-                        "product_id": product_id,
-                        "license_key": payload.softcopy_license_key,
-                        "file_format": payload.softcopy_file_format,
-                    },
-                )
-        _apply_authors(db, product_id, payload.author_ids)
-    else:
-        exists = fetch_one(
-            db, "SELECT product_id FROM non_book WHERE product_id = :product_id", {"product_id": product_id}
-        )
-        if exists:
-            execute(
-                db,
-                """
-                UPDATE non_book
-                SET item_type = :item_type,
-                    material = :material,
-                    brand = :brand
-                WHERE product_id = :product_id
-                """,
-                {
-                    "item_type": payload.non_book_type,
-                    "material": payload.non_book_material,
-                    "brand": payload.non_book_brand,
-                    "product_id": product_id,
-                },
-            )
-        else:
-            execute(
-                db,
-                """
-                INSERT INTO non_book (product_id, item_type, material, brand)
-                VALUES (:product_id, :item_type, :material, :brand)
-                """,
-                {
-                    "product_id": product_id,
-                    "item_type": payload.non_book_type,
-                    "material": payload.non_book_material,
-                    "brand": payload.non_book_brand,
-                },
-            )
-    _apply_categories(db, product_id, payload.categories)
-    db.commit()
-    return _fetch_admin_product(db, product_id)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 def delete_product(db: Session, product_id: int) -> None:
-    product = fetch_one(
-        db, "SELECT product_id FROM product WHERE product_id = :product_id", {"product_id": product_id}
-    )
-    if not product:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
-    execute(db, "DELETE FROM product WHERE product_id = :product_id", {"product_id": product_id})
-    db.commit()
+    """
+    Delete a product using sp_delete_product stored procedure.
+    CASCADE in schema handles child table cleanup.
+    Transaction is managed by the stored procedure.
+    """
+    try:
+        _call_sp_delete_product(db, product_id)
+    except Exception as e:
+        error_msg = str(e)
+        if "Product not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+        elif "Invalid product_id" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid product_id")
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 # =============================================================================

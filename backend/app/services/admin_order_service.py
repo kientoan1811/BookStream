@@ -80,18 +80,7 @@ def _call_sp_get_order_items(db: Session, order_id: int) -> List[Mapping]:
     )
 
 
-def _call_sp_update_order_status(db: Session, order_id: int, new_status: str) -> Mapping:
-    """Call sp_update_order_status stored procedure."""
-    rows = fetch_all(
-        db,
-        "CALL sp_update_order_status(:order_id, :new_status)",
-        {"order_id": order_id, "new_status": new_status}
-    )
-    db.commit()
-    return rows[0] if rows else None
-
-
-def _call_sp_create_order(
+def _call_sp_create_order_full(
     db: Session,
     customer_id: int,
     staff_id: str,
@@ -100,17 +89,26 @@ def _call_sp_create_order(
     payment_provider: Optional[str],
     shipping_address: Optional[str],
     shipping_method: str,
-    mark_completed: bool
+    mark_completed: bool,
+    item_list: str
 ) -> int:
-    """Call sp_create_order stored procedure and return new order_id."""
-    # MySQL OUT parameter handling
+    """
+    Call sp_create_order_full stored procedure.
+    Creates order, items, payment, shipping in a single atomic transaction.
+    
+    Args:
+        item_list: string format "product_id:quantity,product_id:quantity"
+    
+    Returns:
+        new order_id
+    """
     execute(db, "SET @new_order_id = 0")
     execute(
         db,
-        """CALL sp_create_order(
+        """CALL sp_create_order_full(
             :customer_id, :staff_id, :voucher_id, :payment_method, 
             :payment_provider, :shipping_address, :shipping_method, 
-            :mark_completed, @new_order_id
+            :mark_completed, :item_list, @new_order_id
         )""",
         {
             "customer_id": customer_id,
@@ -120,19 +118,58 @@ def _call_sp_create_order(
             "payment_provider": payment_provider,
             "shipping_address": shipping_address,
             "shipping_method": shipping_method,
-            "mark_completed": mark_completed
+            "mark_completed": mark_completed,
+            "item_list": item_list
         }
     )
     result = fetch_one(db, "SELECT @new_order_id AS order_id")
     return int(result["order_id"]) if result else 0
 
 
-def _call_sp_add_order_item(db: Session, order_id: int, product_id: int, quantity: int) -> None:
-    """Call sp_add_order_item stored procedure."""
+def _call_sp_update_order_full(
+    db: Session,
+    order_id: int,
+    new_status: Optional[str] = None,
+    shipping_address: Optional[str] = None,
+    shipping_method: Optional[str] = None,
+    item_list: Optional[str] = None
+) -> Optional[Mapping]:
+    """
+    Call sp_update_order_full stored procedure.
+    Updates order status, shipping details, and/or items atomically.
+    
+    Args:
+        item_list: optional string format "product_id:quantity,..."
+                   If provided, replaces all existing items (restores old stock, deducts new)
+    
+    Returns:
+        Updated order info mapping
+    """
+    rows = fetch_all(
+        db,
+        """CALL sp_update_order_full(
+            :order_id, :new_status, :shipping_address, :shipping_method, :item_list
+        )""",
+        {
+            "order_id": order_id,
+            "new_status": new_status,
+            "shipping_address": shipping_address,
+            "shipping_method": shipping_method,
+            "item_list": item_list
+        }
+    )
+    return rows[0] if rows else None
+
+
+def _call_sp_delete_order(db: Session, order_id: int) -> None:
+    """
+    Call sp_delete_order stored procedure.
+    Deletes order and restores stock for all items atomically.
+    """
     execute(
         db,
-        "CALL sp_add_order_item(:order_id, :product_id, :quantity)",
-        {"order_id": order_id, "product_id": product_id, "quantity": quantity}
+        "CALL sp_delete_order(:order_id)",
+        {"order_id": order_id}
     )
 
 
@@ -183,11 +220,24 @@ def _build_order_summary_from_sp(order: Mapping, items: List[Mapping]) -> AdminO
 
 
 def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> AdminOrderSummary:
-    """Create a new order on behalf of a customer (admin feature) using stored procedures."""
+    """
+    Create a new order on behalf of a customer (admin feature).
+    Uses stored procedure: sp_create_order_full (atomic transaction in SQL)
+    """
+    # Build item list string: "product_id:quantity,product_id:quantity"
+    item_list = ",".join(
+        f"{item.product_id}:{item.quantity}" for item in payload.items
+    )
+    
+    if not item_list:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Order must have at least one item"
+        )
     
     try:
-        # 1. Create order using stored procedure
-        order_id = _call_sp_create_order(
+        # Create order with all items in single atomic transaction
+        order_id = _call_sp_create_order_full(
             db,
             customer_id=payload.customer_id,
             staff_id=payload.staff_id,
@@ -196,23 +246,22 @@ def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> Admin
             payment_provider=payload.payment_provider,
             shipping_address=payload.shipping_address,
             shipping_method=payload.shipping_method,
-            mark_completed=payload.mark_completed
+            mark_completed=payload.mark_completed,
+            item_list=item_list
         )
         
         if not order_id:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create order")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
+                detail="Failed to create order"
+            )
         
-        # 2. Add order items using stored procedure
-        for item in payload.items:
-            _call_sp_add_order_item(db, order_id, item.product_id, item.quantity)
-        
-        db.commit()
-        
-        # 3. Return the created order
+        # Return the created order
         return get_order_by_id(db, order_id)
         
+    except HTTPException:
+        raise
     except Exception as e:
-        db.rollback()
         error_msg = str(e)
         if "Customer not found" in error_msg:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
@@ -224,6 +273,8 @@ def create_order_for_customer(db: Session, payload: CreateOrderRequest) -> Admin
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
         elif "Product not found" in error_msg:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error_msg)
+        elif "Item list cannot be empty" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order must have at least one item")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to create order: {error_msg}")
 
 
@@ -292,29 +343,123 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
 
 
 def update_order_status(db: Session, order_id: int, status_value: str) -> AdminOrderSummary:
-    """Update order status using stored procedure."""
+    """
+    Update order status using stored procedure.
+    Uses sp_update_order_full (atomic transaction in SQL)
+    """
     try:
-        result = _call_sp_update_order_status(db, order_id, status_value)
+        result = _call_sp_update_order_full(db, order_id, new_status=status_value)
         if not result:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
         
         # Return full order details
         return get_order_by_id(db, order_id)
         
+    except HTTPException:
+        raise
     except Exception as e:
-        db.rollback()
         error_msg = str(e)
         if "Invalid status" in error_msg:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid status")
         elif "Order not found" in error_msg:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+        elif "Cannot edit items of a completed order" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
+        elif "Cannot edit items of a cancelled order" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to update order: {error_msg}")
+
+
+def update_order_full(
+    db: Session,
+    order_id: int,
+    new_status: Optional[str] = None,
+    shipping_address: Optional[str] = None,
+    shipping_method: Optional[str] = None,
+    items: Optional[List[OrderItemInput]] = None
+) -> AdminOrderSummary:
+    """
+    Update an order with full edit capability.
+    Uses stored procedure: sp_update_order_full (atomic transaction in SQL)
+    
+    Args:
+        order_id: ID of the order to update
+        new_status: New order status (optional)
+        shipping_address: New shipping address (optional)
+        shipping_method: New shipping method (optional)
+        items: New list of items (optional). If provided, replaces all existing items.
+    
+    Returns:
+        Updated order summary
+    """
+    # Build item list string if items provided
+    item_list = None
+    if items:
+        item_list = ",".join(f"{item.product_id}:{item.quantity}" for item in items)
+    
+    try:
+        result = _call_sp_update_order_full(
+            db,
+            order_id=order_id,
+            new_status=new_status,
+            shipping_address=shipping_address,
+            shipping_method=shipping_method,
+            item_list=item_list
+        )
+        
+        if not result:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+        
+        # Return full order details
+        return get_order_by_id(db, order_id)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        error_msg = str(e)
+        if "Invalid status" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid status")
+        elif "Order not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+        elif "Cannot edit items of a completed order" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
+        elif "Cannot edit items of a cancelled order" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
+        elif "Insufficient stock" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
+        elif "Product not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error_msg)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to update order: {error_msg}")
+
+
+def delete_order(db: Session, order_id: int) -> dict:
+    """
+    Delete an order and restore stock for all items.
+    Uses stored procedure: sp_delete_order (atomic transaction in SQL)
+    
+    Args:
+        order_id: ID of the order to delete
+    
+    Returns:
+        Success message dict
+    """
+    try:
+        _call_sp_delete_order(db, order_id)
+        return {"status": "success", "message": f"Order {order_id} deleted successfully"}
+        
+    except Exception as e:
+        error_msg = str(e)
+        if "Order not found" in error_msg:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+        elif "Invalid order_id" in error_msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid order ID")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to delete order: {error_msg}")
 
 
 def complete_order(db: Session, order_id: int) -> dict:
     """
     Complete an order using stored procedure.
-    Uses stored procedure: sp_complete_order
+    Uses stored procedure: sp_complete_order (has internal transaction handling)
     - Validates order status
     - Deducts stock quantities
     - Updates order status to Completed
@@ -327,10 +472,8 @@ def complete_order(db: Session, order_id: int) -> dict:
     
     try:
         execute(db, "CALL sp_complete_order(:order_id)", {"order_id": order_id})
-        db.commit()
         return {"status": "success", "message": f"Order {order_id} completed successfully"}
     except Exception as e:
-        db.rollback()
         error_msg = str(e)
         if "already completed" in error_msg.lower():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order is already completed")
