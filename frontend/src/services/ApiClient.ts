@@ -896,7 +896,9 @@ class ApiClient {
     kpis: {
       revenue: Number(raw.kpis?.revenue ?? raw.revenue ?? 0),
       totalOrders: Number(raw.kpis?.totalOrders ?? raw.kpis?.total_orders ?? raw.total_orders ?? 0),
+      totalProducts: Number(raw.kpis?.totalProducts ?? raw.kpis?.total_products ?? raw.total_products ?? 0),
       totalBooks: Number(raw.kpis?.totalBooks ?? raw.kpis?.total_books ?? raw.total_books ?? 0),
+      totalNonBooks: Number(raw.kpis?.totalNonBooks ?? raw.kpis?.total_non_books ?? raw.total_non_books ?? 0),
       uniqueCustomers: Number(raw.kpis?.uniqueCustomers ?? raw.kpis?.unique_customers ?? raw.unique_customers ?? 0),
     },
     monthlyRevenue: (raw.monthlyRevenue ?? raw.monthly_revenue ?? []).map((item: any) => ({

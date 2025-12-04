@@ -47,6 +47,18 @@ def get_total_products(db: Session) -> int:
     return row["cnt"]
 
 
+def get_total_books(db: Session) -> int:
+    """Get total number of books."""
+    row = fetch_one(db, "SELECT COUNT(*) AS cnt FROM book")
+    return row["cnt"]
+
+
+def get_total_non_books(db: Session) -> int:
+    """Get total number of non-book products."""
+    row = fetch_one(db, "SELECT COUNT(*) AS cnt FROM non_book")
+    return row["cnt"]
+
+
 def get_total_customers(db: Session) -> int:
     """Get total number of unique customers."""
     row = fetch_one(db, "SELECT COUNT(*) AS cnt FROM customer")
@@ -58,7 +70,9 @@ def get_kpi_summary(db: Session) -> AdminKpiSummary:
     return AdminKpiSummary(
         revenue=get_total_revenue(db),
         total_orders=get_total_orders(db),
-        total_books=get_total_products(db),
+        total_products=get_total_products(db),
+        total_books=get_total_books(db),
+        total_non_books=get_total_non_books(db),
         unique_customers=get_total_customers(db),
     )
 

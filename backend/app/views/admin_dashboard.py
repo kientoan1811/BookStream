@@ -8,7 +8,9 @@ from pydantic import BaseModel
 class AdminKpiSummary(BaseModel):
     revenue: float
     total_orders: int
+    total_products: int
     total_books: int
+    total_non_books: int
     unique_customers: int
 
 

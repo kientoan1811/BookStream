@@ -278,7 +278,7 @@ const AdminDashboardPage = () => {
   const allCustomers = customersState.data ?? [];
 
   const dashboardLoading = dashboardState.loading && !dashboardState.data;
-  const kpis = dashboardState.data?.kpis ?? { revenue: 0, uniqueCustomers: 0, totalBooks: 0, totalOrders: 0 };
+  const kpis = dashboardState.data?.kpis ?? { revenue: 0, uniqueCustomers: 0, totalProducts: 0, totalBooks: 0, totalNonBooks: 0, totalOrders: 0 };
   const monthlyRevenue = dashboardState.data?.monthlyRevenue ?? [];
   const topSellers = dashboardState.data?.topSellers ?? [];
   const maxMonthlyRevenue = monthlyRevenue.length ? Math.max(...monthlyRevenue.map((point) => point.revenue)) : 1;
@@ -1076,11 +1076,13 @@ const AdminDashboardPage = () => {
               <div className="admin-stat-card products">
                 <div className="admin-stat-header">
                   <div>
-                    <div className="admin-stat-label">Total Books</div>
-                    <div className="admin-stat-value">{dashboardLoading ? '...' : kpis.totalBooks}</div>
+                    <div className="admin-stat-label">Total Products</div>
+                    <div className="admin-stat-value">{dashboardLoading ? '...' : kpis.totalProducts}</div>
                   </div>
                 </div>
-                <div className="admin-stat-trend up">In catalog</div>
+                <div className="admin-stat-trend up">
+                  {dashboardLoading ? 'Loading...' : `${kpis.totalBooks} books • ${kpis.totalNonBooks} non-books`}
+                </div>
               </div>
             </div>
 

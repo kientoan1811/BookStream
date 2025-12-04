@@ -171,7 +171,9 @@ export interface AdminOrderSummary {
 export interface AdminKpiSummary {
   revenue: number;
   totalOrders: number;
+  totalProducts: number;
   totalBooks: number;
+  totalNonBooks: number;
   uniqueCustomers: number;
 }
 
