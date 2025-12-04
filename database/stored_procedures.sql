@@ -2,8 +2,8 @@ USE bookstream;
 
 /* ============================================================
    1) sp_get_young_customers
-      - Lọc khách hàng trẻ hơn min_age
-      - Dùng func_calculate_age(birthdate)
+      - Filter customers younger than min_age
+      - Uses func_calculate_age(birthdate)
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_get_young_customers $$
@@ -32,9 +32,9 @@ DELIMITER ;
 
 /* ============================================================
    2) sp_complete_order
-      - Hoàn tất 1 đơn hàng an toàn (trừ stock + đổi trạng thái)
-      - Có kiểm tra order_id hợp lệ + order tồn tại
-      - Có EXIT HANDLER để ROLLBACK nếu lỗi SQL
+      - Safely complete an order (deduct stock + update status)
+      - Validates order_id and existence
+      - EXIT HANDLER to ROLLBACK on SQL errors
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_complete_order $$
@@ -43,7 +43,7 @@ BEGIN
     DECLARE v_current_status VARCHAR(20);
     DECLARE v_order_exists   INT DEFAULT 0;
 
-    -- Nếu có bất kỳ lỗi SQL nào sau khi START TRANSACTION, sẽ ROLLBACK
+    -- Rollback if any SQL error occurs after START TRANSACTION
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -55,7 +55,7 @@ BEGIN
             SET MESSAGE_TEXT = 'Invalid order_id.';
     END IF;
 
-    -- 1. Kiểm tra order có tồn tại không
+    -- 1. Check order existence
     SELECT COUNT(*)
     INTO v_order_exists
     FROM customer_order
@@ -72,7 +72,7 @@ BEGIN
     FROM customer_order
     WHERE order_id = p_order_id;
 
-    -- Chỉ được complete nếu đang Pending / Processing
+    -- Only allow complete if currently Pending / Processing
     IF v_current_status = 'Completed' THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Order is already completed.';
@@ -84,7 +84,7 @@ BEGIN
     -- 3. START TRANSACTION (all-or-nothing)
     START TRANSACTION;
 
-    -- A. Deduct Stock (sẽ fail nếu stock < 0 do CHECK constraint)
+    -- A. Deduct Stock (will fail if stock < 0 due to constraint)
     UPDATE product p
     JOIN order_product op ON p.product_id = op.product_id
     SET p.stock_quantity = p.stock_quantity - op.quantity
@@ -103,11 +103,10 @@ DELIMITER ;
 
 /* ============================================================
    3) sp_manager_sales_summary
-      - Báo cáo doanh thu theo product trong khoảng ngày
-      - gross_revenue: tổng quantity * price (trước giảm giá)
-      - associated_net_revenue: tổng payment.total_amount của
-        các order Completed có bán product đó (sau voucher,
-        nhưng tính theo cấp độ order, không phân bổ theo quantity)
+      - Sales report by product within a date range
+      - gross_revenue: total quantity * price (before discount)
+      - associated_net_revenue: payment.total_amount for Completed orders containing the product
+        (after voucher, at order level)
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_manager_sales_summary $$
@@ -180,8 +179,8 @@ DELIMITER ;
 
 /* ============================================================
    4) sp_manager_customer_segmentation
-      - Phân nhóm khách hàng theo tổng chi tiêu & số đơn
-      - Dùng payment.total_amount (sau voucher)
+      - Segment customers by total spending & order count
+      - Uses payment.total_amount (after voucher)
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_manager_customer_segmentation $$
@@ -260,13 +259,13 @@ DELIMITER ;
 
 /* ============================================================
    6) sp_get_admin_product_details
-      - Lấy thông tin chi tiết sản phẩm cho admin
-      - Thay thế: list_products, list_books, list_non_books, _fetch_admin_product
+      - Get product details for admin
+      - Replacement for: list_products, list_books, list_non_books, _fetch_admin_product
       - Logic:
-        + Nếu p_product_id được cung cấp -> trả về 1 sản phẩm
-        + Nếu p_filter_type = 'book' -> chỉ trả về sách
-        + Nếu p_filter_type = 'non_book' -> chỉ trả về non-book
-        + Nếu cả hai NULL -> trả về tất cả
+        + If p_product_id provided -> return that product only
+        + If p_filter_type = 'book' -> return books only
+        + If p_filter_type = 'non_book' -> return non-books only
+        + If both NULL -> return all
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_get_admin_product_details $$
@@ -308,9 +307,9 @@ BEGIN
     LEFT JOIN book_author ba ON ba.product_id = p.product_id
     LEFT JOIN authors a ON a.author_id = ba.author_id
     WHERE
-        -- Nếu p_product_id được cung cấp, lọc theo product_id
+        -- If p_product_id provided, filter by product_id
         (p_product_id IS NULL OR p.product_id = p_product_id)
-        -- Nếu p_filter_type = 'book', chỉ lấy sách
+        -- If p_filter_type = 'book', only include books
         AND (p_filter_type IS NULL OR p_filter_type = '' 
              OR (p_filter_type = 'book' AND b.product_id IS NOT NULL)
              OR (p_filter_type = 'non_book' AND nb.product_id IS NOT NULL))
@@ -334,15 +333,15 @@ DELIMITER ;
 
 /* ============================================================
    7) sp_search_books
-      - Tìm kiếm và lọc sách cho admin
-      - Thay thế: query_books trong Python
-      - Hỗ trợ: Search, Category Filter, Stock Filter, Sorting
+      - Search and filter books for admin
+      - Replaces: query_books in Python
+      - Supports: Search, Category Filter, Stock Filter, Sorting
       - Parameters:
-        + p_search: tìm theo tên sản phẩm (LIKE)
-        + p_category: lọc theo category (LIKE)
-        + p_stock_filter: 'in' (còn hàng), 'low' (sắp hết), 'out' (hết hàng), NULL (tất cả)
+        + p_search: filter by product name (LIKE)
+        + p_category: filter by category (LIKE)
+        + p_stock_filter: 'in' (in stock), 'low' (low stock), 'out' (out of stock), NULL (all)
         + p_sort_by: 'name', 'price', 'stock', 'sold'
-        + p_sort_dir: 'asc' hoặc 'desc'
+        + p_sort_dir: 'asc' or 'desc'
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_search_books $$
@@ -354,7 +353,7 @@ CREATE PROCEDURE sp_search_books(
     IN p_sort_dir VARCHAR(4)
 )
 BEGIN
-    -- Tạo bảng tạm để lưu kết quả trước khi lọc stock
+    -- Create temp table to hold results before applying stock filter
     DROP TEMPORARY TABLE IF EXISTS temp_books;
     
     CREATE TEMPORARY TABLE temp_books AS
@@ -416,11 +415,11 @@ BEGIN
         hc.product_id, hc.print_edition, hc.size, hc.binding_type,
         sc.product_id, sc.file_format, sc.license_key;
 
-    -- Trả về kết quả với stock filter và sorting
-    -- Sử dụng prepared statement để xử lý dynamic ORDER BY
+    -- Return results with stock filter and sorting
+    -- Use prepared statement to handle dynamic ORDER BY
     SET @sql = 'SELECT * FROM temp_books WHERE 1=1';
     
-    -- Áp dụng stock filter
+    -- Apply stock filter
     IF p_stock_filter = 'in' THEN
         SET @sql = CONCAT(@sql, ' AND stock_status NOT IN (''out_of_stock'', ''low_stock'')');
     ELSEIF p_stock_filter = 'low' THEN
@@ -429,7 +428,7 @@ BEGIN
         SET @sql = CONCAT(@sql, ' AND stock_status = ''out_of_stock''');
     END IF;
     
-    -- Áp dụng sorting
+    -- Apply sorting
     SET @sort_col = CASE 
         WHEN p_sort_by = 'price' THEN 'price'
         WHEN p_sort_by = 'stock' THEN 'stock_quantity'
@@ -448,7 +447,7 @@ BEGIN
     EXECUTE stmt;
     DEALLOCATE PREPARE stmt;
     
-    -- Dọn dẹp
+    -- Cleanup
     DROP TEMPORARY TABLE IF EXISTS temp_books;
 END$$
 DELIMITER ;
@@ -456,13 +455,13 @@ DELIMITER ;
 
 /* ============================================================
    8) sp_list_orders
-      - Liệt kê đơn hàng với filter, search, sort
-      - Thay thế: list_orders, query_orders trong Python
+      - List orders with filter, search, sort
+      - Replaces: list_orders, query_orders in Python
       - Parameters:
-        + p_search: tìm theo tên khách hàng, order_id, email
-        + p_status_filter: 'Pending', 'Processing', 'Completed', 'Cancelled', NULL (tất cả)
+        + p_search: by customer name, order_id, email
+        + p_status_filter: 'Pending', 'Processing', 'Completed', 'Cancelled', NULL (all)
         + p_sort_by: 'orderId', 'orderDate', 'total', 'customerName'
-        + p_sort_dir: 'asc' hoặc 'desc'
+        + p_sort_dir: 'asc' or 'desc'
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_list_orders $$
@@ -473,7 +472,7 @@ CREATE PROCEDURE sp_list_orders(
     IN p_sort_dir VARCHAR(4)
 )
 BEGIN
-    -- Tạo bảng tạm để lưu kết quả
+    -- Create temp table to store results
     DROP TEMPORARY TABLE IF EXISTS temp_orders;
     
     CREATE TEMPORARY TABLE temp_orders AS
@@ -511,7 +510,7 @@ BEGIN
         AND (p_status_filter IS NULL OR p_status_filter = '' OR p_status_filter = 'all'
              OR co.order_status = p_status_filter COLLATE utf8mb4_unicode_ci);
 
-    -- Dynamic ORDER BY với prepared statement
+    -- Dynamic ORDER BY with prepared statement
     SET @sql = 'SELECT * FROM temp_orders';
     
     SET @sort_col = CASE 
@@ -539,9 +538,9 @@ DELIMITER ;
 
 /* ============================================================
    9) sp_get_order_details
-      - Lấy chi tiết đơn hàng theo order_id
-      - Thay thế: get_order_by_id trong Python
-      - Trả về thông tin order, customer, payment, shipping
+      - Get order details by order_id
+      - Replaces: get_order_by_id in Python
+      - Returns order, customer, payment, shipping info
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_get_order_details $$
@@ -553,7 +552,7 @@ BEGIN
             SET MESSAGE_TEXT = 'Invalid order_id';
     END IF;
 
-    -- Trả về thông tin order chính
+    -- Return main order info
     SELECT 
         co.order_id,
         co.order_status,
@@ -592,8 +591,8 @@ DELIMITER ;
 
 /* ============================================================
    10) sp_get_order_items
-       - Lấy danh sách sản phẩm trong đơn hàng
-       - Dùng kèm với sp_get_order_details
+       - Get line items for an order
+       - Use together with sp_get_order_details
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_get_order_items $$
@@ -614,9 +613,9 @@ DELIMITER ;
 
 /* ============================================================
    11) sp_update_order_status
-       - Cập nhật trạng thái đơn hàng
-       - Thay thế: update_order_status trong Python
-       - Tự động cập nhật payment status tương ứng
+       - Update order status
+       - Replaces: update_order_status in Python
+       - Auto-updates payment status accordingly
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_update_order_status $$
@@ -685,10 +684,10 @@ DELIMITER ;
 
 /* ============================================================
    12) sp_create_order
-       - Tạo đơn hàng mới (admin tạo cho customer)
-       - Thay thế: create_order_for_customer trong Python
-       - Transaction: tạo order, order_product, payment, shipping
-       - Có EXIT HANDLER để ROLLBACK nếu lỗi
+       - Create a new order (admin creates on behalf of customer)
+       - Replaces: create_order_for_customer in Python
+       - Transaction: create order, order_product, payment, shipping
+       - EXIT HANDLER to ROLLBACK on error
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_create_order $$
@@ -816,9 +815,9 @@ DELIMITER ;
 
 /* ============================================================
    13) sp_add_order_item
-       - Thêm sản phẩm vào đơn hàng
-       - Kiểm tra stock và trừ stock
-       - Dùng sau khi gọi sp_create_order
+       - Add a product to an order
+       - Check stock and deduct stock
+       - Use after calling sp_create_order
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_add_order_item $$
@@ -860,8 +859,8 @@ DELIMITER ;
 
 /* ============================================================
    14) sp_calculate_order_totals
-       - Tính tổng đơn hàng với voucher
-       - Thay thế: calculate_order_totals trong Python
+       - Calculate order totals with voucher
+       - Replaces: calculate_order_totals in Python
    ============================================================ */
 DELIMITER $$
 DROP PROCEDURE IF EXISTS sp_calculate_order_totals $$
@@ -879,14 +878,14 @@ BEGIN
     DECLARE v_item_count INT DEFAULT 0;
     DECLARE v_unit_count INT DEFAULT 0;
     
-    -- Tạo bảng tạm từ danh sách products
+    -- Create temp table from product list
     DROP TEMPORARY TABLE IF EXISTS temp_items;
     CREATE TEMPORARY TABLE temp_items (
         product_id BIGINT,
         quantity INT
     );
     
-    -- Parse product_ids và quantities (comma-separated)
+    -- Parse product_ids and quantities (comma-separated)
     SET @i = 1;
     SET @prod_list = p_product_ids;
     SET @qty_list = p_quantities;

@@ -2,7 +2,7 @@ USE bookstream;
 
 DELIMITER $$
 DROP FUNCTION IF EXISTS func_calculate_age $$
-CREATE FUNCTION func_calculate_age(p_customer_id BIGINT) -- Tính tuổi dựa trên customerID
+CREATE FUNCTION func_calculate_age(p_customer_id BIGINT) -- Calculate age based on customer_id
     RETURNS INT
     NOT DETERMINISTIC
     READS SQL DATA
@@ -10,24 +10,24 @@ BEGIN
     DECLARE v_birthdate DATE;
     DECLARE v_age       INT DEFAULT 0;
 
-    -- Tham số không hợp lệ -> trả 0
+    -- Invalid parameter -> return 0
     IF p_customer_id IS NULL OR p_customer_id <= 0 THEN
         RETURN 0;
     END IF;
 
-    -- Lấy birthdate từ bảng customer
+    -- Get birthdate from customer table
     SELECT c.birthdate
     INTO v_birthdate
     FROM customer AS c
     WHERE c.customer_id = p_customer_id
     LIMIT 1;
 
-    -- Nếu không tìm thấy customer hoặc vì lý do gì đó không có birthdate -> trả 0
+    -- If customer not found or birthdate missing -> return 0
     IF v_birthdate IS NULL THEN
         RETURN 0;
     END IF;
 
-    -- Tính tuổi hiện tại
+    -- Calculate age in years
     SET v_age = TIMESTAMPDIFF(YEAR, v_birthdate, CURDATE());
 
     RETURN v_age;
@@ -83,23 +83,23 @@ DELIMITER ;
 
 /* ============================================================
    1) get_customer_spending(customer_id)
-      - Tính tổng tiền đã chi cho tất cả đơn Completed & thanh toán Completed
-      - Dùng CURSOR + LOOP + IF + kiểm tra tham số
+      - Sum total spent for Completed orders with Completed payments
+      - Uses CURSOR + LOOP + IF + input validation
    ============================================================ */
 DELIMITER $$
 DROP FUNCTION IF EXISTS get_customer_spending $$
-CREATE FUNCTION get_customer_spending(p_customer_id BIGINT) -- Tính tổng số tiền 1 customerID đã chi
+CREATE FUNCTION get_customer_spending(p_customer_id BIGINT) -- Total amount a customer has spent
     RETURNS DECIMAL(12,2)
     DETERMINISTIC
     READS SQL DATA
 BEGIN
-    -- Biến dùng trong tính toán
+    -- Working variables
     DECLARE v_total   DECIMAL(12,2) DEFAULT 0;
     DECLARE v_amount  DECIMAL(12,2);
     DECLARE v_exists  INT DEFAULT 0;
     DECLARE done      INT DEFAULT 0;
 
-    -- Cursor duyệt qua các khoản thanh toán của customer
+    -- Cursor over customer's payments
     DECLARE cur_pay CURSOR FOR
         SELECT pay.total_amount
         FROM customer_order AS co
@@ -111,14 +111,14 @@ BEGIN
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;
 
 
-    -- 1) Kiểm tra tham số đầu vào
+    -- 1) Validate input
 
     IF p_customer_id IS NULL OR p_customer_id <= 0 THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Invalid customer_id';
     END IF;
 
-    -- Có tồn tại customer không? nếu không, trả về 0
+    -- Check existence of customer; if missing, return 0
     SELECT COUNT(*)
     INTO v_exists
     FROM customer
@@ -128,7 +128,7 @@ BEGIN
         RETURN 0.00;
     END IF;
 
-    -- 2) Tính tổng chi tiêu bằng CURSOR + LOOP
+    -- 2) Sum spending via CURSOR + LOOP
 
     OPEN cur_pay;
     read_loop: LOOP
@@ -146,9 +146,9 @@ DELIMITER ;
 
 /* ============================================================
    2) get_monthly_revenue_for_product(product_id, year, month)
-      - Doanh thu (gross) của 1 product trong 1 tháng (số lượng * price)
-      - Chỉ tính đơn + payment Completed
-      - Dùng CURSOR + LOOP + IF + kiểm tra tham số
+      - Gross revenue for all products in a given month (quantity * price)
+      - Only includes orders and payments with status Completed
+      - Uses CURSOR + LOOP + IF + input validation
    ============================================================ */
 DELIMITER $$
 DROP FUNCTION IF EXISTS get_monthly_revenue $$
@@ -160,11 +160,11 @@ CREATE FUNCTION get_monthly_revenue(
     DETERMINISTIC
     READS SQL DATA
 BEGIN
-    DECLARE v_total   DECIMAL(12,2) DEFAULT 0;  -- tổng doanh thu của tháng
-    DECLARE v_amount  DECIMAL(12,2);           -- từng total_amount của order
+    DECLARE v_total   DECIMAL(12,2) DEFAULT 0;  -- monthly revenue total
+    DECLARE v_amount  DECIMAL(12,2);           -- each order total_amount
     DECLARE done      INT DEFAULT 0;
 
-    -- Cursor: duyệt qua tất cả payment của các order Completed trong tháng
+    -- Cursor: iterate all payments of Completed orders in the month
     DECLARE cur_pay CURSOR FOR
         SELECT pay.total_amount
         FROM customer_order AS co
@@ -176,7 +176,7 @@ BEGIN
 
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;
 
-    -- 1) Kiểm tra tham số đầu vào
+    -- 1) Validate input params
 
 
 
@@ -190,7 +190,7 @@ BEGIN
             SET MESSAGE_TEXT = 'Invalid month parameter';
     END IF;
 
-    -- 2) Tính tổng doanh thu tháng bằng CURSOR + LOOP
+    -- 2) Sum monthly revenue via CURSOR + LOOP
     OPEN cur_pay;
     read_loop: LOOP
         FETCH cur_pay INTO v_amount;
@@ -207,8 +207,8 @@ DELIMITER ;
 
 /* ============================================================
    3) get_avg_rating(product_id)
-      - Điểm rating trung bình 1–5 cho product, COALESCE về 0.00
-      - Dùng aggregate AVG + tham số trong WHERE
+      - Average rating 1–5 for a product, COALESCE to 0.00
+      - Uses AVG aggregate with input parameter in WHERE
    ============================================================ */
 DELIMITER $$
 DROP FUNCTION IF EXISTS get_avg_rating $$
@@ -240,8 +240,8 @@ DELIMITER ;
 
 /* ============================================================
    4) get_sold_a_product_type(product_id)
-      - Tổng số lượng đã bán của 1 product
-      - Chỉ tính đơn + payment Completed
+      - Total quantity sold for a product
+      - Only counts orders/payments with status Completed
    ============================================================ */
 DELIMITER $$
 DROP FUNCTION IF EXISTS get_sold_a_product_type $$
