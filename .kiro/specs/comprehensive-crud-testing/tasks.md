@@ -285,6 +285,9 @@
 
   - [x] 8.1 Write unit tests for customer CRUD operations
 
+
+
+
     - Test create with valid data and password hashing
     - Test create with duplicate username
     - Test create with duplicate email
@@ -292,6 +295,10 @@
     - Test read includes phone numbers
     - Test update with new phone numbers
     - Test delete with cascade
+
+
+
+
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 4.7, 4.8, 4.9_
 
   - [x] 8.2 Write property test for Property 24: Customer Creation with Password Hash

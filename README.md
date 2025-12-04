@@ -90,7 +90,19 @@ The following stored procedures from `database/stored_procedures.sql` are integr
 | `sp_add_order_item(order_id, product_id, quantity)` | `admin_order_service.py` - `create_order_for_customer()` | Add item to order with stock validation |
 | `sp_calculate_order_totals(voucher_id, product_ids, quantities)` | `admin_order_service.py` - `calculate_order_totals()` | Calculate order subtotal, discount, and total |
 
-## 7. Running Tests
+## 7. Database Indexes
+
+The following indexes are defined in `database/schema.sql` to optimize query performance:
+
+| Index | Table.Column(s) | UI Trigger | Query Optimized |
+|-------|-----------------|------------|-----------------|
+| `idx_product_name` | `product.name` | Admin → Books/Non-Books → 🔍 Search box, Sort by "Name" | `WHERE name LIKE '%...%'`, `ORDER BY name` |
+| `idx_product_price` | `product.price` | Admin → Books/Non-Books → Sort by "Price" | `ORDER BY price ASC/DESC` |
+| `idx_order_customer` | `customer_order(customer_id, order_status)` | Admin → Orders → 🔍 Search, Status filter dropdown | `WHERE customer_id = ? AND order_status = ?` |
+| `idx_order_staff` | `customer_order.staff_id` | Admin → Orders → (staff who created order) | `WHERE staff_id = ?` |
+
+
+## 8. Running Tests
 
 ### Setup Test Environment
 
