@@ -660,8 +660,9 @@ class ApiClient {
     });
   }
 
-  deleteAdminProduct(productId: number) {
-    return this.request(`/admin/products/${productId}`, { method: 'DELETE' });
+  deleteAdminProduct(productId: number, force: boolean = false) {
+    const query = force ? '?force=true' : '';
+    return this.request(`/admin/products/${productId}${query}`, { method: 'DELETE' });
   }
 
   getAdminOrders() {
@@ -751,6 +752,12 @@ class ApiClient {
     }).then(this.mapAdminOrderSummary);
   }
 
+  deleteAdminOrder(orderId: number) {
+    return this.request<void>(`/admin/orders/${orderId}`, {
+      method: 'DELETE',
+    });
+  }
+
   getAdminVouchers() {
     return this.request<any[]>('/admin/vouchers', {}).then((rows) =>
       rows.map((row) => ({
@@ -809,27 +816,27 @@ class ApiClient {
   private transformProductPayload(payload: UpsertProductPayload) {
     return {
       name: payload.name,
-      description: payload.description,
-      price: payload.price,
-      stock_quantity: payload.stockQuantity,
-      tax_id_number: payload.taxIdNumber,
-      product_type: payload.productType,
-      publisher_id: payload.publisherId,
-      isbn: payload.isbn,
-      publication_date: payload.publicationDate,
-      edition: payload.edition,
-      author_ids: payload.authorIds,
-      categories: payload.categories,
-      is_hardcopy: payload.isHardcopy,
-      hardcopy_binding: payload.hardcopyBinding,
-      hardcopy_size: payload.hardcopySize,
-      hardcopy_print_edition: payload.hardcopyPrintEdition,
-      has_softcopy: payload.hasSoftcopy,
-      softcopy_license_key: payload.softcopyLicenseKey,
-      softcopy_file_format: payload.softcopyFileFormat,
-      non_book_type: payload.nonBookType,
-      non_book_material: payload.nonBookMaterial,
-      non_book_brand: payload.nonBookBrand,
+      description: payload.description || null,
+      price: payload.price ?? 0,
+      stock_quantity: payload.stockQuantity ?? 0,
+      tax_id_number: payload.taxIdNumber || null,
+      product_type: payload.productType || 'book',
+      publisher_id: payload.publisherId || null,
+      isbn: payload.isbn || null,
+      publication_date: payload.publicationDate || null,
+      edition: payload.edition || null,
+      author_ids: payload.authorIds || [],
+      categories: payload.categories || [],
+      is_hardcopy: payload.isHardcopy ?? false,
+      hardcopy_binding: payload.hardcopyBinding || null,
+      hardcopy_size: payload.hardcopySize || null,
+      hardcopy_print_edition: payload.hardcopyPrintEdition || null,
+      has_softcopy: payload.hasSoftcopy ?? false,
+      softcopy_license_key: payload.softcopyLicenseKey || null,
+      softcopy_file_format: payload.softcopyFileFormat || null,
+      non_book_type: payload.nonBookType || null,
+      non_book_material: payload.nonBookMaterial || null,
+      non_book_brand: payload.nonBookBrand || null,
     };
   }
   private mapAdminProduct = (raw: any): AdminProduct => {
@@ -881,9 +888,10 @@ class ApiClient {
       customerAddress: raw.customerAddress ?? raw.customer_address ?? raw.shipping_address ?? null,
       total: Number(raw.total ?? raw.order_total ?? raw.grand_total ?? 0),
       paymentStatus: raw.paymentStatus ?? raw.payment_status ?? raw.payment?.status ?? null,
-      paymentProvider: raw.paymentProvider ?? raw.payment_provider ?? raw.payment?.provider ?? null,
+      paymentMethod: raw.paymentMethod ?? raw.payment_method ?? null,
+      paymentProvider: raw.paymentProvider ?? raw.payment_provider ?? raw.online_provider ?? raw.payment?.provider ?? null,
       paymentBank: raw.paymentBank ?? raw.payment_bank ?? raw.payment?.bank ?? null,
-      transactionReference: raw.transactionReference ?? raw.transaction_reference ?? raw.payment?.transaction_reference ?? null,
+      transactionReference: raw.transactionReference ?? raw.transaction_reference ?? raw.payment_reference ?? raw.payment?.transaction_reference ?? null,
       shippingAddress: raw.shippingAddress ?? raw.shipping_address ?? raw.shipping?.address ?? null,
       shippingMethod: raw.shippingMethod ?? raw.shipping_method ?? raw.shipping?.method ?? null,
       itemCount: Number(raw.itemCount ?? raw.item_count ?? raw.items?.length ?? 0),
@@ -1093,7 +1101,7 @@ class ApiClient {
       sort_by: params.sortBy,
       sort_dir: params.sortDir,
     });
-    return this.request<AdminOrderSummary[]>(`/query/orders${query}`);
+    return this.request<any[]>(`/query/orders${query}`).then((rows) => rows.map(this.mapAdminOrderSummary));
   }
 
   /**

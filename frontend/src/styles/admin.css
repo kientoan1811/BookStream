@@ -36,7 +36,7 @@
 /* Admin Layout Container */
 .admin-layout {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 160px 1fr;
   min-height: calc(100vh - 80px);
   background: var(--admin-bg);
 }
@@ -145,7 +145,7 @@
 
 /* Main Content */
 .admin-main {
-  padding: 24px;
+  padding: 12px;
   overflow-y: auto;
 }
 
@@ -472,7 +472,7 @@
 /* Toast Notification */
 .admin-toast {
   position: fixed;
-  top: 20px;
+  top: 80px;
   left: 50%;
   transform: translateX(-50%);
   background: white;
@@ -486,6 +486,12 @@
   align-items: center;
   gap: 10px;
   animation: toastSlideIn 0.2s ease;
+}
+
+.admin-toast-error {
+  color: var(--admin-danger);
+  border-color: #fecaca;
+  background: #fef2f2;
 }
 
 @keyframes toastSlideIn {

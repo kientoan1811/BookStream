@@ -42,7 +42,8 @@ class AdminOrderSummary(ORMModel):
     customer_address: Optional[str] = None
     total: float
     payment_status: Optional[str] = None
-    payment_provider: Optional[str] = None
+    payment_method: Optional[str] = None  # "Online Payment" or "In-person"
+    payment_provider: Optional[str] = None  # Momo, VNPay, etc.
     payment_reference: Optional[str] = None
     payment_bank: Optional[str] = None
     shipping_address: Optional[str] = None

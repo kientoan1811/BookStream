@@ -368,12 +368,38 @@ def update_product(db: Session, product_id: int, payload: UpsertProductRequest) 
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
-def delete_product(db: Session, product_id: int) -> None:
+def delete_product(db: Session, product_id: int, force: bool = False) -> None:
     """
     Delete a product using sp_delete_product stored procedure.
     CASCADE in schema handles child table cleanup.
     Transaction is managed by the stored procedure.
+    
+    If force=False and product is in orders, raise an error with order info.
+    If force=True, delete anyway (CASCADE will remove order_product records).
     """
+    # Check if product is in any orders
+    order_check = fetch_all(
+        db,
+        """
+        SELECT DISTINCT op.order_id 
+        FROM order_product op 
+        WHERE op.product_id = :product_id
+        ORDER BY op.order_id
+        LIMIT 10
+        """,
+        {"product_id": product_id}
+    )
+    
+    if order_check and not force:
+        order_ids = [str(row["order_id"]) for row in order_check]
+        order_list = ", ".join(order_ids)
+        if len(order_check) >= 10:
+            order_list += "..."
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Product is in orders #{order_list}"
+        )
+    
     try:
         _call_sp_delete_product(db, product_id)
     except Exception as e:

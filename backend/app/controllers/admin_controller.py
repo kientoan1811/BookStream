@@ -60,8 +60,8 @@ def update_product(
 
 
 @router.delete("/products/{product_id}")
-def delete_product(product_id: int, db: Session = Depends(get_db)):
-    admin_product_service.delete_product(db, product_id)
+def delete_product(product_id: int, force: bool = False, db: Session = Depends(get_db)):
+    admin_product_service.delete_product(db, product_id, force=force)
     return {"status": "deleted"}
 
 
@@ -92,6 +92,12 @@ def update_order_status(
     if not status_value:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Status is required")
     return admin_order_service.update_order_status(db, order_id, status_value)
+
+
+@router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_order(order_id: int, db: Session = Depends(get_db)):
+    """Delete an order and restore product stock."""
+    admin_order_service.delete_order(db, order_id)
 
 
 @router.get("/customers/{customer_id}/vouchers", response_model=list[VoucherResponse])

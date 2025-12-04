@@ -947,136 +947,136 @@ INSERT INTO product_category (product_id, category) VALUES
 (125, 'Thiết bị điện tử'),
 (126, 'Bảo quản sách');
 
-INSERT INTO customer_order (order_id, customer_id, staff_id, voucher_id, order_status, order_date) VALUES
--- July 2024
-(8, 2, 'STF002', NULL, 'Completed', '2024-07-10'),
-(9, 4, 'STF003', NULL, 'Completed', '2024-07-22'),
--- August 2024
-(10, 1, 'STF004', 2, 'Completed', '2024-08-05'),
-(11, 5, 'STF002', NULL, 'Completed', '2024-08-18'),
-(12, 3, 'STF006', NULL, 'Completed', '2024-08-28'),
--- September 2024
-(13, 6, 'STF003', 1, 'Completed', '2024-09-08'),
-(14, 2, 'STF005', NULL, 'Completed', '2024-09-20'),
--- October 2024
-(15, 4, 'STF004', 3, 'Completed', '2024-10-05'),
-(16, 1, 'STF002', NULL, 'Completed', '2024-10-15'),
-(17, 5, 'STF003', 4, 'Completed', '2024-10-28'),
--- December 2024 (more completed)
-(18, 3, 'STF005', NULL, 'Completed', '2024-12-03'),
-(19, 2, 'STF004', 2, 'Completed', '2024-12-04'),
-(20, 6, 'STF006', NULL, 'Completed', '2024-12-04'),
-(21, 4, 'STF002', 1, 'Completed', '2024-12-04');
-
-INSERT INTO order_product (order_id, product_id, quantity) VALUES
--- Order 8 (July)
-(8, 12, 1),
-(8, 15, 2),
-(8, 62, 1),
--- Order 9 (July)
-(9, 20, 1),
-(9, 25, 1),
--- Order 10 (August)
-(10, 30, 2),
-(10, 35, 1),
-(10, 70, 3),
--- Order 11 (August)
-(11, 40, 1),
-(11, 45, 2),
--- Order 12 (August)
-(12, 50, 1),
-(12, 55, 1),
-(12, 75, 2),
--- Order 13 (September)
-(13, 18, 2),
-(13, 22, 1),
-(13, 80, 1),
--- Order 14 (September)
-(14, 28, 1),
-(14, 33, 2),
--- Order 15 (October)
-(15, 38, 1),
-(15, 42, 1),
-(15, 85, 2),
--- Order 16 (October)
-(16, 48, 2),
-(16, 52, 1),
--- Order 17 (October)
-(17, 56, 1),
-(17, 58, 1),
-(17, 90, 1),
--- Order 18 (December)
-(18, 14, 1),
-(18, 19, 2),
-(18, 95, 1),
--- Order 19 (December)
-(19, 24, 1),
-(19, 29, 1),
-(19, 100, 2),
--- Order 20 (December)
-(20, 34, 2),
-(20, 39, 1),
--- Order 21 (December)
-(21, 44, 1),
-(21, 49, 1),
-(21, 105, 3);
-
-INSERT INTO shipping_record (shipping_id, order_id, company_name, address, method, status, start_delivery_date, arrival_date) VALUES
--- July 2024
-(7, 8, 'Viettel Post', '17 Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-07-11', '2024-07-14'),
-(8, 9, 'Giao Hàng Nhanh', '9 Phạm Văn Đồng, Cầu Giấy, Hà Nội', 'Express', 'Delivered', '2024-07-23', '2024-07-24'),
--- August 2024
-(9, 10, 'J&T Express', '28 Nguyễn Hữu Cảnh, Phường 22, Bình Thạnh, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-08-06', '2024-08-07'),
-(10, 11, 'Shopee Express', '245 Lý Thường Kiệt, Tân Bình, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-08-19', '2024-08-22'),
-(11, 12, 'Viettel Post', '56 Trần Phú, Hải Châu, Đà Nẵng', 'Express', 'Delivered', '2024-08-29', '2024-08-30'),
--- September 2024
-(12, 13, 'Giao Hàng Nhanh', '102 Võ Văn Tần, Phường 6, Quận 3, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-09-09', '2024-09-12'),
-(13, 14, 'J&T Express', '17 Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-09-21', '2024-09-22'),
--- October 2024
-(14, 15, 'Shopee Express', '9 Phạm Văn Đồng, Cầu Giấy, Hà Nội', 'Express', 'Delivered', '2024-10-06', '2024-10-07'),
-(15, 16, 'Viettel Post', '28 Nguyễn Hữu Cảnh, Phường 22, Bình Thạnh, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-10-16', '2024-10-19'),
-(16, 17, 'Giao Hàng Nhanh', '245 Lý Thường Kiệt, Tân Bình, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-10-29', '2024-10-30'),
--- December 2024
-(17, 18, 'J&T Express', '56 Trần Phú, Hải Châu, Đà Nẵng', 'Express', 'Delivered', '2024-12-03', '2024-12-04'),
-(18, 19, 'Viettel Post', '17 Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-12-04', '2024-12-04'),
-(19, 20, 'Giao Hàng Nhanh', '102 Võ Văn Tần, Phường 6, Quận 3, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-12-04', '2024-12-04'),
-(20, 21, 'Shopee Express', '9 Phạm Văn Đồng, Cầu Giấy, Hà Nội', 'Express', 'Delivered', '2024-12-04', '2024-12-04');
-
-INSERT INTO payment (payment_id, order_id, status, transaction_reference, total_amount) VALUES
--- July 2024
-(8, 8, 'Completed', 'PAY20240710001', 524500),
-(9, 9, 'Completed', 'PAY20240722001', 385000),
--- August 2024
-(10, 10, 'Completed', 'PAY20240805001', 892000),
-(11, 11, 'Completed', 'PAY20240818001', 675500),
-(12, 12, 'Completed', 'PAY20240828001', 548750),
--- September 2024
-(13, 13, 'Completed', 'PAY20240908001', 725000),
-(14, 14, 'Completed', 'PAY20240920001', 468500),
--- October 2024
-(15, 15, 'Completed', 'PAY20241005001', 612000),
-(16, 16, 'Completed', 'PAY20241015001', 485000),
-(17, 17, 'Completed', 'PAY20241028001', 758500),
--- December 2024
-(18, 18, 'Completed', 'PAY20241203001', 562000),
-(19, 19, 'Completed', 'PAY20241204001', 695500),
-(20, 20, 'Completed', 'PAY20241204002', 425000),
-(21, 21, 'Completed', 'PAY20241204003', 875000);
-
-INSERT INTO online_payment (payment_id, provider, timestamp) VALUES
-(8, 'Momo', '2024-07-10 14:30:00'),
-(10, 'VNPay', '2024-08-05 11:15:00'),
-(11, 'ZaloPay', '2024-08-18 16:20:00'),
-(14, 'Momo', '2024-09-20 09:45:00'),
-(16, 'VNPay', '2024-10-15 13:00:00'),
-(18, 'ZaloPay', '2024-12-03 10:30:00'),
-(20, 'Momo', '2024-12-04 11:45:00');
-
-INSERT INTO in_person_payment (payment_id, invoice_id, physical_address) VALUES
-(9, 'INV20240722001', 'BookStream Store - 9 Phạm Văn Đồng, Cầu Giấy, Hà Nội'),
-(12, 'INV20240828001', 'BookStream Store - 56 Trần Phú, Hải Châu, Đà Nẵng'),
-(13, 'INV20240908001', 'BookStream Store - 102 Võ Văn Tần, Quận 3, TP. Hồ Chí Minh'),
-(15, 'INV20241005001', 'BookStream Store - 9 Phạm Văn Đồng, Cầu Giấy, Hà Nội'),
-(17, 'INV20241028001', 'BookStream Store - 245 Lý Thường Kiệt, Tân Bình'),
-(19, 'INV20241204001', 'BookStream Store - 17 Lê Duẩn, Quận 1, TP. Hồ Chí Minh'),
-(21, 'INV20241204003', 'BookStream Store - 9 Phạm Văn Đồng, Cầu Giấy, Hà Nội');
+# INSERT INTO customer_order (order_id, customer_id, staff_id, voucher_id, order_status, order_date) VALUES
+# -- July 2024
+# (8, 2, 'STF002', NULL, 'Completed', '2024-07-10'),
+# (9, 4, 'STF003', NULL, 'Completed', '2024-07-22'),
+# -- August 2024
+# (10, 1, 'STF004', 2, 'Completed', '2024-08-05'),
+# (11, 5, 'STF002', NULL, 'Completed', '2024-08-18'),
+# (12, 3, 'STF006', NULL, 'Completed', '2024-08-28'),
+# -- September 2024
+# (13, 6, 'STF003', 1, 'Completed', '2024-09-08'),
+# (14, 2, 'STF005', NULL, 'Completed', '2024-09-20'),
+# -- October 2024
+# (15, 4, 'STF004', 3, 'Completed', '2024-10-05'),
+# (16, 1, 'STF002', NULL, 'Completed', '2024-10-15'),
+# (17, 5, 'STF003', 4, 'Completed', '2024-10-28'),
+# -- December 2024 (more completed)
+# (18, 3, 'STF005', NULL, 'Completed', '2024-12-03'),
+# (19, 2, 'STF004', 2, 'Completed', '2024-12-04'),
+# (20, 6, 'STF006', NULL, 'Completed', '2024-12-04'),
+# (21, 4, 'STF002', 1, 'Completed', '2024-12-04');
+#
+# INSERT INTO order_product (order_id, product_id, quantity) VALUES
+# -- Order 8 (July)
+# (8, 12, 1),
+# (8, 15, 2),
+# (8, 62, 1),
+# -- Order 9 (July)
+# (9, 20, 1),
+# (9, 25, 1),
+# -- Order 10 (August)
+# (10, 30, 2),
+# (10, 35, 1),
+# (10, 70, 3),
+# -- Order 11 (August)
+# (11, 40, 1),
+# (11, 45, 2),
+# -- Order 12 (August)
+# (12, 50, 1),
+# (12, 55, 1),
+# (12, 75, 2),
+# -- Order 13 (September)
+# (13, 18, 2),
+# (13, 22, 1),
+# (13, 80, 1),
+# -- Order 14 (September)
+# (14, 28, 1),
+# (14, 33, 2),
+# -- Order 15 (October)
+# (15, 38, 1),
+# (15, 42, 1),
+# (15, 85, 2),
+# -- Order 16 (October)
+# (16, 48, 2),
+# (16, 52, 1),
+# -- Order 17 (October)
+# (17, 56, 1),
+# (17, 58, 1),
+# (17, 90, 1),
+# -- Order 18 (December)
+# (18, 14, 1),
+# (18, 19, 2),
+# (18, 95, 1),
+# -- Order 19 (December)
+# (19, 24, 1),
+# (19, 29, 1),
+# (19, 100, 2),
+# -- Order 20 (December)
+# (20, 34, 2),
+# (20, 39, 1),
+# -- Order 21 (December)
+# (21, 44, 1),
+# (21, 49, 1),
+# (21, 105, 3);
+#
+# INSERT INTO shipping_record (shipping_id, order_id, company_name, address, method, status, start_delivery_date, arrival_date) VALUES
+# -- July 2024
+# (7, 8, 'Viettel Post', '17 Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-07-11', '2024-07-14'),
+# (8, 9, 'Giao Hàng Nhanh', '9 Phạm Văn Đồng, Cầu Giấy, Hà Nội', 'Express', 'Delivered', '2024-07-23', '2024-07-24'),
+# -- August 2024
+# (9, 10, 'J&T Express', '28 Nguyễn Hữu Cảnh, Phường 22, Bình Thạnh, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-08-06', '2024-08-07'),
+# (10, 11, 'Shopee Express', '245 Lý Thường Kiệt, Tân Bình, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-08-19', '2024-08-22'),
+# (11, 12, 'Viettel Post', '56 Trần Phú, Hải Châu, Đà Nẵng', 'Express', 'Delivered', '2024-08-29', '2024-08-30'),
+# -- September 2024
+# (12, 13, 'Giao Hàng Nhanh', '102 Võ Văn Tần, Phường 6, Quận 3, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-09-09', '2024-09-12'),
+# (13, 14, 'J&T Express', '17 Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-09-21', '2024-09-22'),
+# -- October 2024
+# (14, 15, 'Shopee Express', '9 Phạm Văn Đồng, Cầu Giấy, Hà Nội', 'Express', 'Delivered', '2024-10-06', '2024-10-07'),
+# (15, 16, 'Viettel Post', '28 Nguyễn Hữu Cảnh, Phường 22, Bình Thạnh, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-10-16', '2024-10-19'),
+# (16, 17, 'Giao Hàng Nhanh', '245 Lý Thường Kiệt, Tân Bình, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-10-29', '2024-10-30'),
+# -- December 2024
+# (17, 18, 'J&T Express', '56 Trần Phú, Hải Châu, Đà Nẵng', 'Express', 'Delivered', '2024-12-03', '2024-12-04'),
+# (18, 19, 'Viettel Post', '17 Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'Standard', 'Delivered', '2024-12-04', '2024-12-04'),
+# (19, 20, 'Giao Hàng Nhanh', '102 Võ Văn Tần, Phường 6, Quận 3, TP. Hồ Chí Minh', 'Express', 'Delivered', '2024-12-04', '2024-12-04'),
+# (20, 21, 'Shopee Express', '9 Phạm Văn Đồng, Cầu Giấy, Hà Nội', 'Express', 'Delivered', '2024-12-04', '2024-12-04');
+#
+# INSERT INTO payment (payment_id, order_id, status, transaction_reference, total_amount) VALUES
+# -- July 2024
+# (8, 8, 'Completed', 'PAY20240710001', 524500),
+# (9, 9, 'Completed', 'PAY20240722001', 385000),
+# -- August 2024
+# (10, 10, 'Completed', 'PAY20240805001', 892000),
+# (11, 11, 'Completed', 'PAY20240818001', 675500),
+# (12, 12, 'Completed', 'PAY20240828001', 548750),
+# -- September 2024
+# (13, 13, 'Completed', 'PAY20240908001', 725000),
+# (14, 14, 'Completed', 'PAY20240920001', 468500),
+# -- October 2024
+# (15, 15, 'Completed', 'PAY20241005001', 612000),
+# (16, 16, 'Completed', 'PAY20241015001', 485000),
+# (17, 17, 'Completed', 'PAY20241028001', 758500),
+# -- December 2024
+# (18, 18, 'Completed', 'PAY20241203001', 562000),
+# (19, 19, 'Completed', 'PAY20241204001', 695500),
+# (20, 20, 'Completed', 'PAY20241204002', 425000),
+# (21, 21, 'Completed', 'PAY20241204003', 875000);
+#
+# INSERT INTO online_payment (payment_id, provider, timestamp) VALUES
+# (8, 'Momo', '2024-07-10 14:30:00'),
+# (10, 'VNPay', '2024-08-05 11:15:00'),
+# (11, 'ZaloPay', '2024-08-18 16:20:00'),
+# (14, 'Momo', '2024-09-20 09:45:00'),
+# (16, 'VNPay', '2024-10-15 13:00:00'),
+# (18, 'ZaloPay', '2024-12-03 10:30:00'),
+# (20, 'Momo', '2024-12-04 11:45:00');
+#
+# INSERT INTO in_person_payment (payment_id, invoice_id, physical_address) VALUES
+# (9, 'INV20240722001', 'BookStream Store - 9 Phạm Văn Đồng, Cầu Giấy, Hà Nội'),
+# (12, 'INV20240828001', 'BookStream Store - 56 Trần Phú, Hải Châu, Đà Nẵng'),
+# (13, 'INV20240908001', 'BookStream Store - 102 Võ Văn Tần, Quận 3, TP. Hồ Chí Minh'),
+# (15, 'INV20241005001', 'BookStream Store - 9 Phạm Văn Đồng, Cầu Giấy, Hà Nội'),
+# (17, 'INV20241028001', 'BookStream Store - 245 Lý Thường Kiệt, Tân Bình'),
+# (19, 'INV20241204001', 'BookStream Store - 17 Lê Duẩn, Quận 1, TP. Hồ Chí Minh'),
+# (21, 'INV20241204003', 'BookStream Store - 9 Phạm Văn Đồng, Cầu Giấy, Hà Nội');

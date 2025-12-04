@@ -44,11 +44,11 @@ const AdminDashboardPage = () => {
   const { staffProfile } = useAuth();
 
   const toastTimer = useRef<number | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (message: string) => {
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    setToastMessage(message);
-    toastTimer.current = window.setTimeout(() => setToastMessage(null), 2400);
+    setToastMessage({ text: message, type });
+    toastTimer.current = window.setTimeout(() => setToastMessage(null), type === 'error' ? 4000 : 2400);
   };
 
   const [activeSection, setActiveSection] = useState<Section>('overview');
@@ -129,6 +129,14 @@ const AdminDashboardPage = () => {
     title: string;
     message: string;
     onConfirm: () => Promise<void>;
+  } | null>(null);
+
+  // Force delete warning modal state
+  const [forceDeleteWarning, setForceDeleteWarning] = useState<{
+    isOpen: boolean;
+    productId: number;
+    productName: string;
+    warningMessage: string;
   } | null>(null);
 
   // New section states
@@ -475,12 +483,43 @@ const AdminDashboardPage = () => {
       title: 'Delete Book',
       message: `Are you sure you want to delete "${productName}"? This action cannot be undone.`,
       onConfirm: async () => {
-        await apiClient.deleteAdminProduct(productId);
-        await bookProductsState.refresh();
-        showToast('Book deleted successfully');
-        setDeleteConfirm(null);
+        try {
+          await apiClient.deleteAdminProduct(productId);
+          await bookProductsState.refresh();
+          showToast('Book deleted successfully');
+          setDeleteConfirm(null);
+        } catch (error: any) {
+          setDeleteConfirm(null);
+          const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete book';
+          // Check if error contains order IDs - show warning modal with force delete option
+          if (errorMessage.includes('orders #') || errorMessage.includes('order') || errorMessage.includes('referenced')) {
+            setForceDeleteWarning({
+              isOpen: true,
+              productId,
+              productName,
+              warningMessage: errorMessage,
+            });
+          } else {
+            showToast(`Cannot delete "${productName}": ${errorMessage}`, 'error');
+          }
+        }
       },
     });
+  };
+
+  const handleForceDelete = async () => {
+    if (!forceDeleteWarning) return;
+    const { productId, productName } = forceDeleteWarning;
+    try {
+      await apiClient.deleteAdminProduct(productId, true); // force = true
+      await bookProductsState.refresh();
+      showToast('Book deleted successfully');
+      setForceDeleteWarning(null);
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete book';
+      showToast(`Cannot delete "${productName}": ${errorMessage}`, 'error');
+      setForceDeleteWarning(null);
+    }
   };
 
   const handleAddNonBookFromModal = async (formData: any): Promise<boolean> => {
@@ -606,7 +645,7 @@ const AdminDashboardPage = () => {
       description: '',
       price: product.price,
       stockQuantity: product.stockQuantity,
-      manufacturerId: product.manufacturer ?? null,
+      manufacturerId: product.taxIdNumber ?? null,
       manufacturerName: product.manufacturer ?? '',
       taxIdNumber: product.taxIdNumber ?? '',
       nonBookBrand: product.nonBookBrand ?? '',
@@ -623,10 +662,23 @@ const AdminDashboardPage = () => {
       title: 'Delete Non-Book',
       message: `Are you sure you want to delete "${productName}"? This action cannot be undone.`,
       onConfirm: async () => {
-        await apiClient.deleteAdminProduct(productId);
-        await nonBookProductsState.refresh();
-        showToast('Non-book deleted successfully');
-        setDeleteConfirm(null);
+        try {
+          await apiClient.deleteAdminProduct(productId);
+          await nonBookProductsState.refresh();
+          showToast('Non-book deleted successfully');
+          setDeleteConfirm(null);
+        } catch (error: any) {
+          setDeleteConfirm(null);
+          const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete non-book';
+          // Check if error contains order IDs
+          if (errorMessage.includes('orders #')) {
+            showToast(`Cannot delete "${productName}": ${errorMessage}`, 'error');
+          } else if (errorMessage.includes('order') || errorMessage.includes('referenced')) {
+            showToast(`Cannot delete "${productName}": This product is part of existing orders.`, 'error');
+          } else {
+            showToast(`Cannot delete "${productName}": ${errorMessage}`, 'error');
+          }
+        }
       },
     });
   };
@@ -644,7 +696,7 @@ const AdminDashboardPage = () => {
           await authorsState.refresh();
           showToast('Author deleted successfully');
         } catch (error) {
-          showToast('Failed to delete author');
+          showToast('Failed to delete author', 'error');
         }
         setDeleteConfirm(null);
       },
@@ -697,6 +749,20 @@ const AdminDashboardPage = () => {
       showToast(`Order #${orderId} updated to ${newStatus}`);
     } catch (error) {
       showToast('Failed to update order status');
+    }
+  };
+
+  const handleDeleteOrder = async (orderId: number) => {
+    if (!staffProfile) return;
+    if (!confirm(`Are you sure you want to delete Order #${orderId}? This will restore product quantities.`)) {
+      return;
+    }
+    try {
+      await apiClient.deleteAdminOrder(orderId);
+      await ordersState.refresh();
+      showToast(`Order #${orderId} deleted successfully`);
+    } catch (error) {
+      showToast('Failed to delete order');
     }
   };
 
@@ -976,9 +1042,9 @@ const AdminDashboardPage = () => {
     <div className="admin-layout">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="admin-toast">
-          <span style={{ fontSize: 18 }}>✓</span>
-          <span style={{ fontWeight: 600 }}>{toastMessage}</span>
+        <div className={`admin-toast ${toastMessage.type === 'error' ? 'admin-toast-error' : ''}`}>
+          <span style={{ fontSize: 18 }}>{toastMessage.type === 'error' ? '✕' : '✓'}</span>
+          <span style={{ fontWeight: 600 }}>{toastMessage.text}</span>
         </div>
       )}
 
@@ -1613,13 +1679,14 @@ const AdminDashboardPage = () => {
                 <table className="admin-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '8%' }}>ID</th>
-                      <th style={{ width: '10%' }}>Date</th>
-                      <th style={{ width: '22%' }}>Customer</th>
-                      <th style={{ width: '12%' }}>Total</th>
-                      <th style={{ width: '12%' }}>Status</th>
-                      <th style={{ width: '12%' }}>Payment</th>
-                      <th style={{ width: '24%' }}>Update Status</th>
+                      <th style={{ width: '4%' }}>ID</th>
+                      <th style={{ width: '8%' }}>Date</th>
+                      <th style={{ width: '15%' }}>Customer</th>
+                      <th style={{ width: '9%' }}>Total</th>
+                      <th style={{ width: '14%' }}>Status</th>
+                      <th style={{ width: '13%' }}>Payment</th>
+                      <th style={{ width: '25%' }}>Update Status</th>
+                      <th style={{ width: '12%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1696,11 +1763,32 @@ const AdminDashboardPage = () => {
                             <option value="Cancelled">Cancelled</option>
                           </select>
                         </td>
+                        <td>
+                          <button
+                            className="admin-btn admin-btn-danger"
+                            onClick={() => handleDeleteOrder(order.orderId)}
+                            style={{
+                              padding: '6px 12px',
+                              fontSize: '12px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="3 6 5 6 21 6"></polyline>
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                              <line x1="10" y1="11" x2="10" y2="17"></line>
+                              <line x1="14" y1="11" x2="14" y2="17"></line>
+                            </svg>
+                            Delete
+                          </button>
+                        </td>
                       </tr>
                     ))}
                     {sortedOrders.length === 0 && (
                       <tr>
-                        <td colSpan={7}>
+                        <td colSpan={8}>
                           <div className="admin-empty">
                             <h4>No orders found</h4>
                             <p>Orders will appear here once customers make purchases</p>
@@ -1767,7 +1855,7 @@ const AdminDashboardPage = () => {
                             </div>
                           </div>
                         </td>
-                        <td style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <td style={{ maxWidth: 300, wordWrap: 'break-word', whiteSpace: 'normal', wordBreak: 'break-word' }}>
                           {author.biography ?? '—'}
                         </td>
                         <td>
@@ -2448,6 +2536,46 @@ const AdminDashboardPage = () => {
         </div>
       )}
 
+      {/* Force Delete Warning Modal */}
+      {forceDeleteWarning?.isOpen && (
+        <div className="admin-confirm-overlay" onClick={() => setForceDeleteWarning(null)}>
+          <div className="admin-confirm-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 450 }}>
+            <div className="admin-confirm-icon" style={{ background: '#fee2e2', color: '#dc2626' }}>⚠</div>
+            <h3 className="admin-confirm-title" style={{ color: '#dc2626' }}>Warning: Product in Orders</h3>
+            <p className="admin-confirm-message" style={{ 
+              background: '#fef2f2', 
+              padding: '12px 16px', 
+              borderRadius: 8, 
+              border: '1px solid #fecaca',
+              color: '#991b1b',
+              fontSize: 13,
+              lineHeight: 1.5,
+              textAlign: 'left'
+            }}>
+              Cannot delete "<strong>{forceDeleteWarning.productName}</strong>":<br/>
+              {forceDeleteWarning.warningMessage}
+            </p>
+            <p style={{ fontSize: 12, color: '#6b7280', marginTop: 8 }}>
+              Deleting will remove this product from all associated orders.
+            </p>
+            <div className="admin-confirm-actions" style={{ marginTop: 20 }}>
+              <button
+                className="admin-btn admin-btn-secondary"
+                onClick={() => setForceDeleteWarning(null)}
+              >
+                Return
+              </button>
+              <button
+                className="admin-btn admin-btn-danger-solid"
+                onClick={handleForceDelete}
+              >
+                Delete Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Order Detail Modal */}
       {selectedOrderDetail && createPortal(
         <div className="order-detail-overlay" onClick={() => setSelectedOrderDetail(null)}>
@@ -2512,12 +2640,12 @@ const AdminDashboardPage = () => {
                   </div>
                   <div className="order-detail-item">
                     <label>Payment Method</label>
-                    <span>{selectedOrderDetail.paymentProvider || 'N/A'}</span>
+                    <span>{selectedOrderDetail.paymentMethod || 'N/A'}</span>
                   </div>
-                  {selectedOrderDetail.paymentBank && (
+                  {selectedOrderDetail.paymentProvider && (
                     <div className="order-detail-item">
                       <label>Provider</label>
-                      <span>{selectedOrderDetail.paymentBank}</span>
+                      <span>{selectedOrderDetail.paymentProvider}</span>
                     </div>
                   )}
                   {selectedOrderDetail.transactionReference && (

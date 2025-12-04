@@ -198,10 +198,88 @@ CREATE TRIGGER trg_update_payment_on_product_delete
 AFTER DELETE ON order_product
 FOR EACH ROW
 BEGIN
-    -- We must use OLD.order_id to know which order the item was removed from
+    DECLARE v_new_total DECIMAL(12,2);
+    
+    -- Calculate new total after product removal
+    SET v_new_total = func_calculate_order_total(OLD.order_id);
+    
+    -- Update payment total
     UPDATE payment 
-    SET total_amount = func_calculate_order_total(OLD.order_id)
+    SET total_amount = v_new_total
     WHERE order_id = OLD.order_id;
+    
+    -- If total becomes 0, set payment to Refunded and order to Cancelled
+    IF v_new_total = 0 OR v_new_total IS NULL THEN
+        UPDATE payment 
+        SET status = 'Refunded'
+        WHERE order_id = OLD.order_id;
+        
+        UPDATE customer_order 
+        SET order_status = 'Cancelled'
+        WHERE order_id = OLD.order_id;
+        
+        -- Shipping: use 'Failed' since 'Cancelled' is not in ENUM
+        UPDATE shipping_record
+        SET status = 'Failed'
+        WHERE order_id = OLD.order_id;
+    END IF;
+END$$
+DELIMITER ;
+
+-- Trigger to handle order cancellation BEFORE product delete (CASCADE doesn't fire AFTER DELETE triggers)
+DELIMITER $$
+DROP TRIGGER IF EXISTS trg_before_product_delete $$
+CREATE TRIGGER trg_before_product_delete
+BEFORE DELETE ON product
+FOR EACH ROW
+BEGIN
+    DECLARE done INT DEFAULT FALSE;
+    DECLARE v_order_id BIGINT UNSIGNED;
+    DECLARE v_new_total DECIMAL(12,2);
+    
+    -- Cursor for all orders containing this product
+    DECLARE order_cursor CURSOR FOR 
+        SELECT DISTINCT order_id FROM order_product WHERE product_id = OLD.product_id;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+    
+    OPEN order_cursor;
+    
+    read_loop: LOOP
+        FETCH order_cursor INTO v_order_id;
+        IF done THEN
+            LEAVE read_loop;
+        END IF;
+        
+        -- Calculate what the new total will be AFTER this product is removed
+        SELECT COALESCE(SUM(p.price * op.quantity), 0)
+        INTO v_new_total
+        FROM order_product op
+        JOIN product p ON op.product_id = p.product_id
+        WHERE op.order_id = v_order_id
+        AND op.product_id != OLD.product_id;  -- Exclude the product being deleted
+        
+        -- Update payment total
+        UPDATE payment 
+        SET total_amount = v_new_total
+        WHERE order_id = v_order_id;
+        
+        -- If total becomes 0, cancel the order
+        IF v_new_total = 0 THEN
+            UPDATE payment 
+            SET status = 'Refunded'
+            WHERE order_id = v_order_id AND status NOT IN ('Refunded', 'Failed');
+            
+            UPDATE customer_order 
+            SET order_status = 'Cancelled'
+            WHERE order_id = v_order_id AND order_status != 'Cancelled';
+            
+            UPDATE shipping_record
+            SET status = 'Failed'
+            WHERE order_id = v_order_id AND status != 'Failed';
+        END IF;
+    END LOOP;
+    
+    CLOSE order_cursor;
 END$$
 DELIMITER ;
 

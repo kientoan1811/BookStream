@@ -95,8 +95,17 @@ const AdminProductsPage = () => {
     if (!staffProfile) return;
     const confirmed = window.confirm('Delete this product?');
     if (!confirmed) return;
-    await apiClient.deleteAdminProduct(productId);
-    await inventoryState.refresh();
+    try {
+      await apiClient.deleteAdminProduct(productId);
+      await inventoryState.refresh();
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete product';
+      if (errorMessage.includes('order') || errorMessage.includes('referenced')) {
+        alert('Cannot delete this product: It is part of existing orders and cannot be deleted.');
+      } else {
+        alert(`Cannot delete product: ${errorMessage}`);
+      }
+    }
   };
 
   if (!staffProfile) {

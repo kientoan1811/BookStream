@@ -207,7 +207,7 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
 
     try {
       const payload: CreateOrderPayload = {
-        customerId,
+        customerId: customerId!,
         staffId,
         voucherId: voucherId,
         items: selectedItems,
@@ -795,7 +795,7 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
               <div>
                 <div style={{ fontWeight: 600, color: markCompleted ? '#166534' : '#374151' }}>Mark as Completed</div>
                 <div style={{ fontSize: '13px', color: markCompleted ? '#15803d' : '#6b7280', marginTop: '2px' }}>
-                  Payment received and order ready for delivery
+                  Order ready for delivery
                 </div>
               </div>
             </label>

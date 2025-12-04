@@ -175,15 +175,6 @@ def _call_sp_delete_order(db: Session, order_id: int) -> None:
 
 def _build_order_summary_from_sp(order: Mapping, items: List[Mapping]) -> AdminOrderSummary:
     """Build AdminOrderSummary from stored procedure results."""
-    # Determine payment provider type
-    payment_provider = None
-    payment_bank = None
-    if order.get("online_provider"):
-        payment_provider = "Online"
-        payment_bank = order["online_provider"]
-    elif order.get("invoice_id"):
-        payment_provider = "In Person"
-    
     # Handle order_date
     order_date = order["order_date"]
     if hasattr(order_date, "date"):
@@ -200,9 +191,10 @@ def _build_order_summary_from_sp(order: Mapping, items: List[Mapping]) -> AdminO
         customer_address=order.get("customer_address"),
         total=round(total, 2),
         payment_status=order.get("payment_status"),
-        payment_provider=payment_provider,
+        payment_method=order.get("payment_method"),
+        payment_provider=order.get("online_provider"),
         payment_reference=order.get("payment_reference"),
-        payment_bank=payment_bank,
+        payment_bank=None,
         shipping_address=order.get("shipping_address") or order.get("customer_address"),
         shipping_method=order.get("shipping_method"),
         item_count=sum(item["quantity"] for item in items),
@@ -296,15 +288,6 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
     for order in orders:
         items = _call_sp_get_order_items(db, order["order_id"])
         
-        # Determine payment provider type
-        payment_provider = None
-        payment_bank = None
-        if order.get("payment_provider"):
-            payment_provider = "VNPAY"
-            payment_bank = order["payment_provider"]
-        elif order.get("invoice_id"):
-            payment_provider = "In Person"
-        
         order_date = order["order_date"]
         if hasattr(order_date, "date"):
             order_date = order_date.date()
@@ -314,16 +297,17 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
         summaries.append(
             AdminOrderSummary(
                 order_id=order["order_id"],
-                order_status=order.get("payment_status") or order["order_status"],
+                order_status=order.get("order_status") or "Pending",
                 order_date=order_date,
                 customer_name=order.get("customer_name") or "Customer",
                 customer_email=order.get("customer_email"),
                 customer_address=order.get("customer_address"),
                 total=round(total, 2),
                 payment_status=order.get("payment_status"),
-                payment_provider=payment_provider,
+                payment_method=order.get("payment_method"),
+                payment_provider=order.get("payment_provider"),
                 payment_reference=order.get("payment_reference"),
-                payment_bank=payment_bank,
+                payment_bank=None,
                 shipping_address=order.get("shipping_address") or order.get("customer_address"),
                 shipping_method=order.get("shipping_method"),
                 item_count=order.get("item_count") or sum(item["quantity"] for item in items),
@@ -517,6 +501,7 @@ def query_orders(db: Session, params: OrderQueryParams) -> List[dict]:
             "total": total,
             "totalFormatted": format_currency_vnd(total),
             "paymentStatus": row.get("payment_status"),
+            "paymentMethod": row.get("payment_method"),
             "paymentProvider": row.get("payment_provider"),
             "paymentReference": row.get("payment_reference"),
             "paymentAddress": row.get("payment_address"),

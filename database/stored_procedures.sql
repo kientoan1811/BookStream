@@ -487,9 +487,11 @@ BEGIN
         COALESCE(func_calculate_order_total(co.order_id), 0) AS order_total,
         py.status AS payment_status,
         py.transaction_reference AS payment_reference,
-        op_pay.provider AS payment_provider,
-        ip_pay.invoice_id AS invoice_id,
-        ip_pay.physical_address AS payment_address,
+        CASE 
+            WHEN EXISTS (SELECT 1 FROM online_payment WHERE payment_id = py.payment_id) THEN 'Online Payment' 
+            WHEN EXISTS (SELECT 1 FROM in_person_payment WHERE payment_id = py.payment_id) THEN 'In-person'
+            ELSE NULL
+        END AS payment_method,
         sr.address AS shipping_address,
         sr.method AS shipping_method,
         sr.status AS shipping_status,
@@ -497,8 +499,6 @@ BEGIN
     FROM customer_order co
     LEFT JOIN customer c ON c.customer_id = co.customer_id
     LEFT JOIN payment py ON py.order_id = co.order_id
-    LEFT JOIN online_payment op_pay ON op_pay.payment_id = py.payment_id
-    LEFT JOIN in_person_payment ip_pay ON ip_pay.payment_id = py.payment_id
     LEFT JOIN shipping_record sr ON sr.order_id = co.order_id
     WHERE
         -- Search filter (use COLLATE to avoid collation mismatch)
@@ -565,9 +565,11 @@ BEGIN
         py.payment_id,
         py.status AS payment_status,
         py.transaction_reference AS payment_reference,
-        op_pay.provider AS online_provider,
-        ip_pay.invoice_id,
-        ip_pay.physical_address AS payment_address,
+        CASE 
+            WHEN EXISTS (SELECT 1 FROM online_payment WHERE payment_id = py.payment_id) THEN 'Online Payment' 
+            WHEN EXISTS (SELECT 1 FROM in_person_payment WHERE payment_id = py.payment_id) THEN 'In-person'
+            ELSE NULL
+        END AS payment_method,
         sr.address AS shipping_address,
         sr.method AS shipping_method,
         sr.status AS shipping_status,
@@ -580,8 +582,6 @@ BEGIN
     FROM customer_order co
     LEFT JOIN customer c ON c.customer_id = co.customer_id
     LEFT JOIN payment py ON py.order_id = co.order_id
-    LEFT JOIN online_payment op_pay ON op_pay.payment_id = py.payment_id
-    LEFT JOIN in_person_payment ip_pay ON ip_pay.payment_id = py.payment_id
     LEFT JOIN shipping_record sr ON sr.order_id = co.order_id
     LEFT JOIN voucher v ON v.voucher_id = co.voucher_id
     WHERE co.order_id = p_order_id;
@@ -949,8 +949,14 @@ BEGIN
             END IF;
         END IF;
         
+        -- Validate publication date is required for books
+        IF p_publication_date IS NULL THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Publication date is required for books';
+        END IF;
+        
         -- Validate publication date not in future
-        IF p_publication_date IS NOT NULL AND p_publication_date > CURDATE() THEN
+        IF p_publication_date > CURDATE() THEN
             SIGNAL SQLSTATE '45000'
                 SET MESSAGE_TEXT = 'Publication date cannot be in the future';
         END IF;
@@ -1224,7 +1230,13 @@ BEGIN
             END IF;
         END IF;
         
-        IF p_publication_date IS NOT NULL AND p_publication_date > CURDATE() THEN
+        -- Validate publication date is required for books
+        IF p_publication_date IS NULL THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Publication date is required for books';
+        END IF;
+        
+        IF p_publication_date > CURDATE() THEN
             SIGNAL SQLSTATE '45000'
                 SET MESSAGE_TEXT = 'Publication date cannot be in the future';
         END IF;
@@ -1531,9 +1543,14 @@ BEGIN
     END IF;
     
     -- Determine statuses
-    SET v_initial_status = IF(p_mark_completed, 'Completed', 'Pending');
-    SET v_payment_status = IF(p_mark_completed, 'Completed', 'Pending');
-    SET v_shipping_status = IF(p_mark_completed, 'Delivered', 'Preparing');
+    -- Mark Completed: status=Processing (ready for delivery)
+    -- Not Mark Completed: status=Pending
+    SET v_initial_status = IF(p_mark_completed, 'Processing', 'Pending');
+    -- Online payment: always Completed upfront
+    -- In-person payment: Pending until order is completed (trigger handles this)
+    SET v_payment_status = IF(p_payment_method = 'online', 'Completed', 'Pending');
+    -- Shipping: Shipped if mark completed, otherwise Preparing
+    SET v_shipping_status = IF(p_mark_completed, 'Shipped', 'Preparing');
     
     -- ========== START TRANSACTION ==========
     START TRANSACTION;
@@ -1770,7 +1787,7 @@ BEGIN
         -- Update shipping status accordingly
         UPDATE shipping_record
         SET status = CASE
-            WHEN v_normalized_status = 'Cancelled' THEN 'Cancelled'
+            WHEN v_normalized_status = 'Cancelled' THEN 'Failed'
             WHEN v_normalized_status = 'Completed' THEN 'Delivered'
             ELSE status
         END,

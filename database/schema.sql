@@ -196,6 +196,7 @@ CREATE TABLE order_product (
                                    ON DELETE CASCADE,
                                CONSTRAINT fk_order_product_product FOREIGN KEY (product_id)
                                    REFERENCES product (product_id)
+                                   ON DELETE CASCADE
 );
 
 CREATE TABLE shipping_record (

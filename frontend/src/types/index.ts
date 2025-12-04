@@ -158,7 +158,8 @@ export interface AdminOrderSummary {
   customerAddress?: string | null;
   total: number;
   paymentStatus?: string | null;
-  paymentProvider?: string | null;
+  paymentMethod?: string | null;  // "Online Payment" or "In-person"
+  paymentProvider?: string | null;  // Momo, VNPay, etc. (only for online)
   paymentBank?: string | null;
   transactionReference?: string | null;
   shippingAddress?: string | null;
