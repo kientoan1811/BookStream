@@ -92,3 +92,39 @@ class TestAuthErrorHandling:
         response = client.get("/api/auth/staff/profile/INVALID")
         
         assert response.status_code == 404
+    
+    def test_change_password_wrong_old_password(self, client, db: Session):
+        """Test changing password with wrong old password."""
+        staff = StaffFactory.create(db)
+        
+        payload = {
+            "old_password": "wrongpassword",
+            "new_password": "newpassword456"
+        }
+        
+        response = client.post(f"/api/auth/staff/password/{staff.staff_id}", json=payload)
+        
+        # Should fail with 400 or 401
+        assert response.status_code in [400, 401]
+    
+    def test_update_profile_nonexistent_staff(self, client):
+        """Test updating profile for non-existent staff."""
+        payload = {
+            "full_name": "Updated Name",
+            "email": "updated@example.com"
+        }
+        
+        response = client.put("/api/auth/staff/profile/INVALID", json=payload)
+        
+        assert response.status_code == 404
+    
+    def test_change_password_nonexistent_staff(self, client):
+        """Test changing password for non-existent staff."""
+        payload = {
+            "old_password": "password123",
+            "new_password": "newpassword456"
+        }
+        
+        response = client.post("/api/auth/staff/password/INVALID", json=payload)
+        
+        assert response.status_code == 404

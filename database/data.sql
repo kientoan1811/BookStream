@@ -317,9 +317,7 @@ INSERT INTO softcopy (product_id, file_format, license_key) VALUES
                                                                 (31, 'PDF', 'Professional License'),
                                                                 (32, 'PDF', 'Team License');
 
--- ============================================================
--- MORE AUTHORS (Realistic Vietnamese and international authors)
--- ============================================================
+
 INSERT INTO authors (author_id, full_name, biography, genre) VALUES
 (6, 'Nguyễn Hải Đăng', 'Nhà văn trẻ chuyên viết truyện trinh thám và phiêu lưu, từng đoạt giải Văn học trẻ năm 2022.', 'Trinh thám'),
 (7, 'Trần Minh Khoa', 'Chuyên gia khoa học dữ liệu tại FPT Software, diễn giả thường xuyên tại các hội thảo CNTT quốc tế.', 'Công nghệ'),
@@ -345,7 +343,38 @@ INSERT INTO authors (author_id, full_name, biography, genre) VALUES
 (27, 'Võ Thanh Tâm', 'Chuyên gia hướng nghiệp với 20 năm kinh nghiệm tư vấn tại các trường THPT.', 'Hướng nghiệp'),
 (28, 'Nguyễn Mỹ Linh', 'Họa sĩ mỹ thuật ứng dụng, giảng viên tại Đại học Mỹ thuật TP.HCM.', 'Mỹ thuật'),
 (29, 'Phạm Bích Thảo', 'Đầu bếp thuần chay chuyên nghiệp, chủ nhà hàng chay cao cấp tại Hà Nội.', 'Ẩm thực'),
-(30, 'Đỗ Hoài Lam', 'Họa sĩ tranh phong cảnh, nổi tiếng với bộ tranh ký ức Đà Lạt xưa.', 'Artbook');
+(30, 'Đỗ Hoài Lam', 'Họa sĩ tranh phong cảnh, nổi tiếng với bộ tranh ký ức Đà Lạt xưa.', 'Artbook'),
+-- More international and Vietnamese authors
+(31, 'Nguyễn Du', 'Đại thi hào dân tộc Việt Nam, tác giả Truyện Kiều - kiệt tác văn học cổ điển Việt Nam.', 'Thơ ca'),
+(32, 'Nam Cao', 'Nhà văn hiện thực xuất sắc của văn học Việt Nam, tác giả Chí Phèo, Lão Hạc.', 'Văn học hiện thực'),
+(33, 'Haruki Murakami', 'Nhà văn Nhật Bản nổi tiếng thế giới với phong cách siêu thực, tác giả Rừng Na-uy, Kafka Bên Bờ Biển.', 'Tiểu thuyết'),
+(34, 'Tô Hoài', 'Nhà văn lớn của Việt Nam, tác giả Dế Mèn Phiêu Lưu Ký - tác phẩm kinh điển dành cho thiếu nhi.', 'Thiếu nhi'),
+(35, 'Vũ Trọng Phụng', 'Nhà văn hiện thực phê phán xuất sắc, tác giả Số Đỏ, Giông Tố.', 'Văn học hiện thực'),
+(36, 'Stephen Hawking', 'Nhà vật lý lý thuyết người Anh, tác giả Lược Sử Thời Gian - sách khoa học bán chạy nhất mọi thời đại.', 'Khoa học'),
+(37, 'Ngô Tất Tố', 'Nhà văn hiện thực phê phán, tác giả Tắt Đèn - tiểu thuyết kinh điển về nông thôn Việt Nam.', 'Văn học hiện thực'),
+(38, 'Thạch Lam', 'Nhà văn lãng mạn với văn phong nhẹ nhàng, tinh tế, tác giả Gió Đầu Mùa, Hà Nội Ba Mươi Sáu Phố Phường.', 'Văn học'),
+(39, 'Yuval Noah Harari', 'Nhà sử học và giáo sư người Israel, tác giả bộ ba Sapiens, Homo Deus, 21 Lessons.', 'Lịch sử'),
+(40, 'Xuân Diệu', 'Nhà thơ lớn của Việt Nam, được mệnh danh là Ông hoàng thơ tình với tập thơ Thơ Thơ.', 'Thơ ca'),
+(41, 'Hồ Chí Minh', 'Lãnh tụ vĩ đại của dân tộc Việt Nam, tác giả Nhật Ký Trong Tù, Tuyên Ngôn Độc Lập.', 'Chính trị'),
+(42, 'Antoine de Saint-Exupéry', 'Nhà văn và phi công người Pháp, tác giả Hoàng Tử Bé - tác phẩm được dịch nhiều nhất thế giới.', 'Văn học'),
+(43, 'Victor Hugo', 'Đại văn hào Pháp, tác giả Những Người Khốn Khổ, Nhà Thờ Đức Bà Paris.', 'Văn học'),
+(44, 'Fyodor Dostoevsky', 'Nhà văn Nga vĩ đại, tác giả Tội Ác và Trừng Phạt, Anh Em Nhà Karamazov.', 'Văn học'),
+(45, 'Gabriel García Márquez', 'Nhà văn Colombia đoạt giải Nobel, tác giả Trăm Năm Cô Đơn - kiệt tác văn học Mỹ Latin.', 'Văn học'),
+(46, 'Albert Camus', 'Nhà văn và triết gia Pháp đoạt giải Nobel, tác giả Người Xa Lạ, Dịch Hạch.', 'Triết học'),
+(47, 'Franz Kafka', 'Nhà văn Do Thái viết tiếng Đức, tác giả Hóa Thân, Vụ Án - những tác phẩm siêu thực kinh điển.', 'Văn học'),
+(48, 'Ernest Hemingway', 'Nhà văn Mỹ đoạt giải Nobel, tác giả Ông Già và Biển Cả, Giã Từ Vũ Khí.', 'Văn học'),
+(49, 'Leo Tolstoy', 'Đại văn hào Nga, tác giả Chiến Tranh và Hòa Bình, Anna Karenina.', 'Văn học'),
+(50, 'Jane Austen', 'Nhà văn Anh nổi tiếng với tiểu thuyết lãng mạn, tác giả Kiêu Hãnh và Định Kiến.', 'Văn học'),
+(51, 'Mark Twain', 'Nhà văn hài hước Mỹ, tác giả Tom Sawyer, Huckleberry Finn.', 'Văn học'),
+(52, 'J.K. Rowling', 'Nhà văn Anh, tác giả series Harry Potter - bộ truyện phép thuật bán chạy nhất lịch sử.', 'Fantasy'),
+(53, 'George Orwell', 'Nhà văn Anh nổi tiếng với tiểu thuyết dystopia, tác giả 1984, Trại Súc Vật.', 'Chính trị'),
+(54, 'Agatha Christie', 'Nữ hoàng truyện trinh thám, tác giả series Hercule Poirot và Miss Marple.', 'Trinh thám'),
+(55, 'Dan Brown', 'Nhà văn Mỹ chuyên thể loại thriller, tác giả Mật Mã Da Vinci, Thiên Thần và Ác Quỷ.', 'Thriller'),
+(56, 'Khaled Hosseini', 'Nhà văn Mỹ gốc Afghanistan, tác giả Người Đua Diều, Ngàn Mặt Trời Rực Rỡ.', 'Văn học'),
+(57, 'Mitch Albom', 'Nhà văn và nhà báo Mỹ, tác giả Thứ Ba Cuối Cùng, Năm Người Bạn Gặp Trên Thiên Đường.', 'Văn học'),
+(58, 'Robin Sharma', 'Tác giả và diễn giả người Canada, chuyên gia về leadership và self-help.', 'Self-help'),
+(59, 'Robert Kiyosaki', 'Doanh nhân và tác giả người Mỹ, tác giả Cha Giàu Cha Nghèo.', 'Tài chính'),
+(60, 'Napoleon Hill', 'Tác giả người Mỹ, cha đẻ cuốn Nghĩ Giàu Làm Giàu - sách self-help kinh điển.', 'Self-help');
 
 
 INSERT INTO book_author (product_id, author_id) VALUES
@@ -402,3 +431,517 @@ INSERT INTO product_category (product_id, category) VALUES
                                                         (35, 'Ẩm thực'),
                                                         (36, 'Artbook');
 
+
+INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
+-- BOOKS
+(37, 'Rừng Na-uy', 'Tiểu thuyết kinh điển của Haruki Murakami về tình yêu, mất mát và sự trưởng thành. Bản dịch tiếng Việt được đánh giá cao.', 175000, 120, '0323456789'),
+(38, 'Lược Sử Thời Gian', 'Stephen Hawking giải thích vũ trụ từ Big Bang đến lỗ đen. Sách khoa học bán chạy nhất mọi thời đại.', 195000, 85, '0301234567'),
+(39, 'Sapiens - Lược Sử Loài Người', 'Yuval Noah Harari viết về hành trình 70.000 năm của nhân loại từ người vượn đến thời đại công nghệ.', 235000, 150, '0312345678'),
+(40, 'Harry Potter và Hòn Đá Phù Thủy', 'Tập 1 series phép thuật huyền thoại của J.K. Rowling. Phiên bản bìa cứng kỷ niệm 25 năm.', 185000, 200, '0323456789'),
+(41, '1984', 'Tiểu thuyết dystopia kinh điển của George Orwell về chế độ toàn trị. Bản dịch mới nhất 2024.', 125000, 90, '0334567890'),
+-- NON-BOOKS (Stationery & Office)
+(42, 'Bút Máy Parker IM Premium', 'Bút máy cao cấp thương hiệu Parker, thân nhôm anodized, ngòi thép không gỉ. Phù hợp làm quà tặng.', 850000, 45, '0345678901'),
+(43, 'Bình Giữ Nhiệt Lock&Lock 500ml', 'Bình giữ nhiệt inox 304, giữ nóng 12h/lạnh 24h. Nắp thông minh, thiết kế gọn nhẹ.', 320000, 60, '0334567890'),
+(44, 'Bộ Bút Màu Faber-Castell 48 Màu', 'Bộ bút chì màu cao cấp từ Đức, chống nước, lên màu mịn. Dành cho học sinh và họa sĩ.', 295000, 80, '0323456789'),
+(45, 'Đèn Đọc Sách LED Xiaomi', 'Đèn bàn LED bảo vệ mắt, 3 chế độ ánh sáng, pin sạc USB-C. Thiết kế tối giản hiện đại.', 285000, 100, '0345678901'),
+(46, 'Giá Đỡ Sách Gỗ Tre Tự Nhiên', 'Book stand gỗ tre organic, điều chỉnh được góc nghiêng. Thân thiện môi trường, bền đẹp.', 145000, 75, '0334567890');
+
+INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
+(37, '9786049999026', '2023-05-15', 'Lần 3', 1),
+(38, '9786049999027', '2024-01-20', 'Lần 2', 3),
+(39, '9786049999028', '2024-03-10', 'Lần 1', 5),
+(40, '9786049999029', '2024-06-01', 'Lần 2', 2),
+(41, '9786049999030', '2024-04-15', 'Lần 1', 4);
+
+INSERT INTO hardcopy (product_id, print_edition, size, binding_type) VALUES
+(37, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(38, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(39, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(40, 'Bìa cứng', '19x27cm', 'Gáy chỉ'),
+(41, 'Bìa mềm', '14x20cm', 'Gáy keo');
+
+INSERT INTO softcopy (product_id, file_format, license_key) VALUES
+(39, 'EPUB', 'Multi-Device License'),
+(40, 'PDF', 'Personal Use License');
+
+INSERT INTO non_book (product_id, item_type, material, brand) VALUES
+(42, 'Bút viết', 'Kim loại cao cấp', 'Parker'),
+(43, 'Bình giữ nhiệt', 'Thép không gỉ 304', 'Lock&Lock'),
+(44, 'Dụng cụ vẽ', 'Gỗ và chì màu', 'Faber-Castell'),
+(45, 'Đèn đọc sách', 'Nhựa ABS + LED', 'Xiaomi'),
+(46, 'Giá đỡ sách', 'Gỗ tre tự nhiên', 'Eco Bamboo');
+
+INSERT INTO book_author (product_id, author_id) VALUES
+(37, 33),  -- Haruki Murakami (đã có trong authors, ID 33 giả định)
+(38, 36),  -- Stephen Hawking
+(39, 39),  -- Yuval Noah Harari
+(40, 52),  -- J.K. Rowling
+(41, 53);  -- George Orwell
+
+INSERT INTO product_category (product_id, category) VALUES
+(37, 'Văn học'),
+(37, 'Tiểu thuyết'),
+(38, 'Khoa học'),
+(38, 'Vật lý'),
+(39, 'Lịch sử'),
+(39, 'Khoa học xã hội'),
+(40, 'Fantasy'),
+(40, 'Thiếu nhi'),
+(41, 'Văn học'),
+(41, 'Kinh điển'),
+(42, 'Văn phòng phẩm'),
+(43, 'Văn phòng phẩm'),
+(43, 'Quà tặng'),
+(44, 'Dụng cụ mỹ thuật'),
+(45, 'Phụ kiện công nghệ'),
+(46, 'Phụ kiện đọc sách');
+
+INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
+-- BOOKS (47-56) - UNIQUE TITLES (not duplicating products 1-11)
+(47, 'Tội Ác và Trừng Phạt', 'Tiểu thuyết kinh điển của Dostoevsky về tội lỗi, cứu rỗi và bản chất con người. Bản dịch mới nhất.', 185000, 80, '0301234567'),
+(48, 'Hoàng Tử Bé', 'Câu chuyện triết lý về tình bạn và ý nghĩa cuộc sống. Tác phẩm được dịch ra nhiều ngôn ngữ nhất thế giới.', 85000, 200, '0312345678'),
+(49, 'Tắt Đèn', 'Tiểu thuyết hiện thực phê phán nổi tiếng của Ngô Tất Tố về cuộc sống nông thôn Việt Nam trước Cách mạng.', 75000, 120, '0323456789'),
+(50, 'Dế Mèn Phiêu Lưu Ký', 'Tác phẩm kinh điển của Tô Hoài về cuộc phiêu lưu của chú Dế Mèn. Sách thiếu nhi được yêu thích nhất Việt Nam.', 78000, 180, '0334567890'),
+(51, 'Kafka Bên Bờ Biển', 'Tiểu thuyết siêu thực của Haruki Murakami về cậu bé 15 tuổi bỏ nhà đi tìm mẹ và chị gái.', 165000, 90, '0345678901'),
+(52, 'Vũ Trụ Trong Vỏ Hạt Dẻ', 'Stephen Hawking tiếp tục hành trình khám phá vũ trụ với lý thuyết dây và các chiều không gian.', 210000, 75, '0301234567'),
+(53, 'Homo Deus - Lược Sử Tương Lai', 'Yuval Noah Harari dự đoán tương lai nhân loại với AI, công nghệ sinh học và sự bất tử.', 245000, 110, '0312345678'),
+(54, 'Harry Potter và Phòng Chứa Bí Mật', 'Tập 2 series Harry Potter. Hogwarts bị đe dọa bởi một thế lực bí ẩn từ Phòng Chứa Bí Mật.', 195000, 180, '0323456789'),
+(55, 'Trại Súc Vật', 'Ngụ ngôn chính trị của George Orwell về cuộc cách mạng của các con vật trong trang trại.', 85000, 95, '0334567890'),
+(56, 'Cho Tôi Xin Một Vé Đi Tuổi Thơ', 'Nguyễn Nhật Ánh đưa người đọc trở về với ký ức tuổi thơ hồn nhiên và đáng yêu.', 89000, 150, '0345678901'),
+-- NON-BOOKS (57-66)
+(57, 'Bộ Thước Kẻ Inox 4 Món', 'Thước kẻ, êke, thước đo độ và compa inox không gỉ. Độ chính xác cao cho học sinh và kỹ thuật.', 65000, 150, '0323456789'),
+(58, 'Hộp Bút Chì 2B Staedtler 12 Cây', 'Bút chì gỗ cao cấp từ Đức, độ đậm 2B lý tưởng cho thi cử và vẽ phác thảo.', 78000, 200, '0312345678'),
+(59, 'Giấy In A4 Double A 80gsm (500 tờ)', 'Giấy in văn phòng cao cấp, trắng sáng, không kẹt máy. Tiêu chuẩn Thái Lan.', 125000, 300, '0334567890'),
+(60, 'Kẹp Giấy Kim Loại Hộp 100 Cái', 'Kẹp giấy thép mạ niken chống gỉ, đa kích cỡ. Phù hợp văn phòng và học tập.', 25000, 400, '0345678901'),
+(61, 'Bảng Vẽ Phác Thảo A3 Canson', 'Sketchbook 50 trang giấy Canson 150gsm, bìa cứng. Dành cho học sinh mỹ thuật.', 185000, 80, '0323456789'),
+(62, 'Màu Nước Winsor & Newton 12 Màu', 'Bộ màu nước chuyên nghiệp từ Anh, độ bền màu cao, phù hợp cho họa sĩ và sinh viên mỹ thuật.', 450000, 45, '0312345678'),
+(63, 'Đế Dán Điện Thoại Pop Socket', 'Đế dán lưng điện thoại tiện lợi, có thể làm giá đỡ xem video. Nhiều họa tiết sách và văn học.', 55000, 250, '0345678901'),
+(64, 'Túi Vải Canvas In Hình Sách', 'Túi tote canvas 100% cotton, in hình các tác phẩm văn học kinh điển. Thân thiện môi trường.', 95000, 120, '0334567890'),
+(65, 'Bookmark Kim Loại Mạ Vàng', 'Bộ 5 bookmark kim loại mạ vàng với các biểu tượng văn học. Hộp quà tặng sang trọng.', 125000, 90, '0323456789'),
+(66, 'Flashcard Từ Vựng Tiếng Anh IELTS', 'Bộ 500 flashcard từ vựng IELTS theo chủ đề, kèm ví dụ và phiên âm. In 2 mặt chất lượng cao.', 185000, 150, '0301234567');
+
+INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
+(47, '9786049999031', '2024-01-15', 'Lần 3', 1),
+(48, '9786049999032', '2023-11-20', 'Lần 2', 3),
+(49, '9786049999033', '2024-05-10', 'Lần 1', 2),
+(50, '9786049999034', '2024-02-28', 'Lần 2', 1),
+(51, '9786049999035', '2023-08-15', 'Lần 1', 4),
+(52, '9786049999036', '2024-03-22', 'Lần 2', 3),
+(53, '9786049999037', '2024-06-18', 'Lần 1', 5),
+(54, '9786049999038', '2024-07-01', 'Lần 2', 2),
+(55, '9786049999039', '2024-04-12', 'Lần 1', 4),
+(56, '9786049999040', '2023-12-25', 'Lần 3', 1);
+
+INSERT INTO hardcopy (product_id, print_edition, size, binding_type) VALUES
+(47, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(48, 'Bìa mềm', '13x19cm', 'Gáy keo'),
+(49, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(50, 'Bìa mềm', '13x19cm', 'Gáy keo'),
+(51, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(52, 'Bìa cứng', '19x27cm', 'Gáy chỉ'),
+(53, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(54, 'Bìa cứng', '19x27cm', 'Gáy chỉ'),
+(55, 'Bìa mềm', '13x19cm', 'Gáy keo'),
+(56, 'Bìa mềm', '13x19cm', 'Gáy keo');
+
+INSERT INTO softcopy (product_id, file_format, license_key) VALUES
+(47, 'EPUB', 'Personal License'),
+(48, 'PDF', 'Single Device License'),
+(53, 'EPUB', 'Multi-Device License'),
+(54, 'PDF', 'Personal Use License');
+
+INSERT INTO non_book (product_id, item_type, material, brand) VALUES
+(57, 'Dụng cụ học tập', 'Inox không gỉ', 'Thiên Long'),
+(58, 'Bút viết', 'Gỗ tự nhiên', 'Staedtler'),
+(59, 'Giấy in', 'Bột gỗ nguyên chất', 'Double A'),
+(60, 'Dụng cụ văn phòng', 'Thép mạ niken', 'Plus'),
+(61, 'Dụng cụ vẽ', 'Giấy Canson cao cấp', 'Canson'),
+(62, 'Màu vẽ', 'Màu nước chuyên nghiệp', 'Winsor & Newton'),
+(63, 'Phụ kiện điện thoại', 'Nhựa ABS', 'PopSockets'),
+(64, 'Túi vải', 'Cotton canvas', 'Book Lover'),
+(65, 'Bookmark', 'Kim loại mạ vàng', 'Literary Gifts'),
+(66, 'Flashcard', 'Giấy couché 300gsm', 'IELTS Master');
+
+INSERT INTO book_author (product_id, author_id) VALUES
+(47, 44),  -- Dostoevsky
+(48, 42),  -- Antoine de Saint-Exupéry
+(49, 37),  -- Ngô Tất Tố
+(50, 34),  -- Tô Hoài
+(51, 33),  -- Haruki Murakami
+(52, 36),  -- Stephen Hawking
+(53, 39),  -- Yuval Noah Harari
+(54, 52),  -- J.K. Rowling
+(55, 53),  -- George Orwell
+(56, 1);   -- Nguyễn Nhật Ánh
+
+INSERT INTO product_category (product_id, category) VALUES
+(47, 'Văn học'),
+(47, 'Kinh điển'),
+(48, 'Văn học'),
+(48, 'Triết học'),
+(49, 'Văn học Việt Nam'),
+(49, 'Kinh điển'),
+(50, 'Thiếu nhi'),
+(50, 'Văn học Việt Nam'),
+(51, 'Văn học'),
+(51, 'Tiểu thuyết'),
+(52, 'Khoa học'),
+(52, 'Vật lý'),
+(53, 'Lịch sử'),
+(53, 'Tương lai học'),
+(54, 'Fantasy'),
+(54, 'Thiếu nhi'),
+(55, 'Văn học'),
+(55, 'Kinh điển'),
+(56, 'Văn học'),
+(56, 'Thiếu nhi'),
+(57, 'Dụng cụ học tập'),
+(58, 'Văn phòng phẩm'),
+(59, 'Giấy in'),
+(60, 'Văn phòng phẩm'),
+(61, 'Dụng cụ mỹ thuật'),
+(62, 'Dụng cụ mỹ thuật'),
+(63, 'Phụ kiện lifestyle'),
+(64, 'Quà tặng'),
+(64, 'Túi vải'),
+(65, 'Phụ kiện đọc sách'),
+(65, 'Quà tặng'),
+(66, 'Sản phẩm giáo dục');
+
+-- ============================================================
+-- BATCH 8: 20 MORE PRODUCTS (10 BOOKS + 10 NON-BOOKS)
+-- ============================================================
+INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
+-- BOOKS (67-76)
+(67, 'Số Đỏ', 'Tiểu thuyết trào phúng kinh điển của Vũ Trọng Phụng về xã hội tư sản Việt Nam thập niên 1930.', 95000, 85, '0301234567'),
+(68, 'Chí Phèo', 'Tập truyện ngắn kinh điển của Nam Cao về thân phận người nông dân Việt Nam trước Cách mạng.', 75000, 120, '0312345678'),
+(69, 'Truyện Kiều', 'Kiệt tác thơ lục bát của Đại thi hào Nguyễn Du. Phiên bản song ngữ Việt-Anh với chú thích.', 185000, 100, '0323456789'),
+(70, 'Những Người Khốn Khổ', 'Đại tác phẩm của Victor Hugo về tình yêu, công lý và sự cứu chuộc. Bản dịch đầy đủ 2 tập.', 450000, 60, '0334567890'),
+(71, 'Trăm Năm Cô Đơn', 'Tiểu thuyết huyền ảo của García Márquez về dòng họ Buendía qua bảy thế hệ.', 195000, 75, '0345678901'),
+(72, 'Người Đua Diều', 'Tiểu thuyết cảm động của Khaled Hosseini về tình bạn và sự chuộc lỗi ở Afghanistan.', 135000, 110, '0301234567'),
+(73, 'Cha Giàu Cha Nghèo', 'Cuốn sách tài chính cá nhân bán chạy nhất của Robert Kiyosaki về tư duy làm giàu.', 145000, 200, '0312345678'),
+(74, 'Nghĩ Giàu Làm Giàu', 'Sách self-help kinh điển của Napoleon Hill về 13 nguyên tắc thành công.', 125000, 180, '0323456789'),
+(75, 'Mật Mã Da Vinci', 'Tiểu thuyết thriller hấp dẫn của Dan Brown về bí ẩn tôn giáo và lịch sử.', 175000, 95, '0334567890'),
+(76, 'Và Rồi Núi Vọng', 'Tiểu thuyết xúc động của Khaled Hosseini về số phận hai chị em ly tán ở Afghanistan.', 145000, 85, '0345678901'),
+-- NON-BOOKS (77-86)
+(77, 'Hộp Bút Dạ Stabilo 24 Màu', 'Bút dạ cao cấp từ Đức, đầu bút fiber mềm, màu tươi sáng. Phù hợp cho học sinh và designer.', 185000, 120, '0323456789'),
+(78, 'Bìa Kẹp Hồ Sơ A4 Leitz', 'Bìa kẹp hồ sơ cao cấp từ Đức, có kẹp đàn hồi, bền đẹp. Đa màu sắc cho văn phòng chuyên nghiệp.', 45000, 300, '0312345678'),
+(79, 'Máy Tính Casio FX-580VN X', 'Máy tính khoa học được phép mang vào phòng thi, 521 chức năng, màn hình hiển thị tự nhiên.', 650000, 80, '0345678901'),
+(80, 'Bộ Tẩy Mono Tombow 5 Cái', 'Tẩy cao cấp Nhật Bản, tẩy sạch không để lại vết, không làm rách giấy. Bộ 5 kích cỡ.', 75000, 200, '0334567890'),
+(81, 'Cặp Sách Học Sinh Tiger Family', 'Cặp sách ergonomic từ Đức, chống gù lưng, chất liệu chống thấm nước. Nhiều họa tiết.', 890000, 50, '0323456789'),
+(82, 'Bộ Cọ Vẽ Acrylic 12 Cây', 'Bộ cọ vẽ chuyên nghiệp cho màu acrylic, đầu cọ tổng hợp, cán gỗ tự nhiên.', 145000, 90, '0312345678'),
+(83, 'Đồng Hồ Để Bàn Vintage', 'Đồng hồ để bàn phong cách vintage, kim loại mạ đồng, chạy pin yên lặng. Trang trí bàn làm việc.', 275000, 65, '0334567890'),
+(84, 'Hộp Đựng Bút Gỗ Óc Chó', 'Hộp đựng bút thủ công từ gỗ óc chó Mỹ, thiết kế sang trọng. Quà tặng cao cấp.', 420000, 40, '0345678901'),
+(85, 'Bảng Trắng Mini Để Bàn', 'Bảng trắng từ tính kích thước 30x40cm, kèm bút và nam châm. Tiện cho ghi chú và brainstorm.', 125000, 150, '0323456789'),
+(86, 'Đèn Bàn Học Sinh Philips', 'Đèn bàn LED chống cận 10W, điều chỉnh 3 mức sáng, thiết kế hiện đại. Bảo hành 2 năm.', 385000, 75, '0301234567');
+
+INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
+(67, '9786049999041', '2024-02-15', 'Lần 2', 1),
+(68, '9786049999042', '2024-03-20', 'Lần 1', 2),
+(69, '9786049999043', '2024-01-10', 'Lần 3', 3),
+(70, '9786049999044', '2023-11-25', 'Lần 1', 4),
+(71, '9786049999045', '2024-04-18', 'Lần 2', 5),
+(72, '9786049999046', '2024-05-22', 'Lần 1', 1),
+(73, '9786049999047', '2024-06-10', 'Lần 3', 3),
+(74, '9786049999048', '2024-07-05', 'Lần 2', 5),
+(75, '9786049999049', '2023-12-12', 'Lần 1', 2),
+(76, '9786049999050', '2024-08-01', 'Lần 1', 4);
+
+INSERT INTO hardcopy (product_id, print_edition, size, binding_type) VALUES
+(67, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(68, 'Bìa mềm', '13x19cm', 'Gáy keo'),
+(69, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(70, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(71, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(72, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(73, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(74, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(75, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(76, 'Bìa mềm', '14x20cm', 'Gáy keo');
+
+INSERT INTO softcopy (product_id, file_format, license_key) VALUES
+(72, 'EPUB', 'Personal License'),
+(73, 'PDF', 'Multi-Device License'),
+(74, 'EPUB', 'Single Device License'),
+(75, 'PDF', 'Personal Use License');
+
+INSERT INTO non_book (product_id, item_type, material, brand) VALUES
+(77, 'Bút viết', 'Nhựa cao cấp', 'Stabilo'),
+(78, 'Dụng cụ văn phòng', 'Nhựa PP', 'Leitz'),
+(79, 'Thiết bị học tập', 'Nhựa ABS', 'Casio'),
+(80, 'Dụng cụ học tập', 'Cao su tổng hợp', 'Tombow'),
+(81, 'Cặp sách', 'Polyester chống thấm', 'Tiger Family'),
+(82, 'Dụng cụ vẽ', 'Gỗ và lông tổng hợp', 'Art Pro'),
+(83, 'Đồng hồ', 'Kim loại mạ đồng', 'Vintage Home'),
+(84, 'Hộp đựng bút', 'Gỗ óc chó', 'Wood Craft'),
+(85, 'Bảng viết', 'Kim loại từ tính', 'Board Master'),
+(86, 'Đèn học', 'Nhựa ABS + LED', 'Philips');
+
+INSERT INTO book_author (product_id, author_id) VALUES
+(67, 35),  -- Vũ Trọng Phụng
+(68, 32),  -- Nam Cao
+(69, 31),  -- Nguyễn Du
+(70, 43),  -- Victor Hugo
+(71, 45),  -- García Márquez
+(72, 56),  -- Khaled Hosseini
+(73, 59),  -- Robert Kiyosaki
+(74, 60),  -- Napoleon Hill
+(75, 55),  -- Dan Brown
+(76, 56);  -- Khaled Hosseini
+
+INSERT INTO product_category (product_id, category) VALUES
+(67, 'Văn học Việt Nam'),
+(67, 'Kinh điển'),
+(68, 'Văn học Việt Nam'),
+(68, 'Kinh điển'),
+(69, 'Thơ ca'),
+(69, 'Văn học Việt Nam'),
+(70, 'Văn học'),
+(70, 'Kinh điển'),
+(71, 'Văn học'),
+(71, 'Tiểu thuyết'),
+(72, 'Văn học'),
+(72, 'Tiểu thuyết'),
+(73, 'Tài chính'),
+(73, 'Self-help'),
+(74, 'Self-help'),
+(74, 'Kinh doanh'),
+(75, 'Thriller'),
+(75, 'Tiểu thuyết'),
+(76, 'Văn học'),
+(76, 'Tiểu thuyết'),
+(77, 'Văn phòng phẩm'),
+(78, 'Văn phòng phẩm'),
+(79, 'Thiết bị học tập'),
+(80, 'Dụng cụ học tập'),
+(81, 'Cặp sách'),
+(82, 'Dụng cụ mỹ thuật'),
+(83, 'Trang trí'),
+(83, 'Quà tặng'),
+(84, 'Phụ kiện bàn làm việc'),
+(84, 'Quà tặng'),
+(85, 'Dụng cụ văn phòng'),
+(86, 'Thiết bị học tập');
+
+INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
+-- BOOKS (87-96)
+(87, 'Ông Già và Biển Cả', 'Kiệt tác của Ernest Hemingway về cuộc chiến giữa ngư dân già Santiago và con cá kiếm khổng lồ.', 95000, 90, '0301234567'),
+(88, 'Anna Karenina', 'Tiểu thuyết vĩ đại của Leo Tolstoy về tình yêu, hôn nhân và xã hội Nga thế kỷ 19.', 285000, 65, '0312345678'),
+(89, 'Kiêu Hãnh và Định Kiến', 'Tiểu thuyết lãng mạn kinh điển của Jane Austen về Elizabeth Bennet và Mr. Darcy.', 145000, 110, '0323456789'),
+(90, 'Hóa Thân', 'Truyện ngắn siêu thực của Franz Kafka về Gregor Samsa biến thành côn trùng khổng lồ.', 75000, 85, '0334567890'),
+(91, 'Người Xa Lạ', 'Tiểu thuyết triết học của Albert Camus về sự vô nghĩa và phi lý của cuộc đời.', 85000, 95, '0345678901'),
+(92, 'Thứ Ba Cuối Cùng', 'Mitch Albom viết về những bài học cuộc sống từ người thầy sắp qua đời Morrie Schwartz.', 115000, 140, '0301234567'),
+(93, 'Nhà Lãnh Đạo Không Chức Danh', 'Robin Sharma chia sẻ triết lý lãnh đạo từ bên trong, không cần chức vụ để tạo ảnh hưởng.', 135000, 120, '0312345678'),
+(94, 'Vụ Án Mạng Trên Chuyến Tàu Tốc Hành Phương Đông', 'Tiểu thuyết trinh thám kinh điển của Agatha Christie với thám tử Hercule Poirot.', 125000, 100, '0323456789'),
+(95, 'Thiên Thần và Ác Quỷ', 'Tiểu thuyết thriller của Dan Brown về Illuminati và Vatican. Phần tiền truyện của Mật Mã Da Vinci.', 185000, 85, '0334567890'),
+(96, 'Hà Nội Ba Mươi Sáu Phố Phường', 'Tập tản văn đẹp của Thạch Lam về Hà Nội xưa, những góc phố và con người.', 95000, 75, '0345678901'),
+-- NON-BOOKS (97-106)
+(97, 'Kính Lúp Đọc Sách 3X', 'Kính lúp cầm tay với đèn LED, độ phóng đại 3X. Phù hợp cho người lớn tuổi đọc sách.', 125000, 80, '0323456789'),
+(98, 'Hộp Đựng Name Card Gỗ', 'Hộp đựng danh thiếp gỗ sồi tự nhiên, thiết kế sang trọng cho doanh nhân.', 185000, 60, '0334567890'),
+(99, 'Bút Bi Cao Cấp Montblanc Style', 'Bút bi kim loại mạ chrome, ngòi viết êm. Thiết kế thanh lịch cho doanh nhân.', 450000, 40, '0345678901'),
+(100, 'Giấy Note Dán 3M Post-it 5 Màu', 'Bộ giấy note dán 3M chính hãng, 5 màu pastel, 500 tờ. Dính chắc, không để lại keo.', 85000, 250, '0312345678'),
+(101, 'Bàn Phím Cơ Akko 3068B', 'Bàn phím cơ không dây Bluetooth, switch Gateron, 68 phím compact. Hot-swap.', 1290000, 35, '0345678901'),
+(102, 'Gối Đọc Sách Ergonomic', 'Gối đọc sách đa năng, chất liệu memory foam, hỗ trợ tư thế đọc thoải mái.', 295000, 55, '0334567890'),
+(103, 'Đồng Hồ Cát Trang Trí 15 Phút', 'Đồng hồ cát thủy tinh, cát vàng, thời gian 15 phút. Trang trí bàn làm việc.', 145000, 90, '0323456789'),
+(104, 'Bộ Sticker Trang Trí Sách 200 Cái', 'Bộ sticker vinyl chủ đề văn học, sách và cafe. Chống nước, dán được nhiều bề mặt.', 55000, 200, '0312345678'),
+(105, 'Khay Đựng Bút Đa Năng Xoay 360°', 'Khay đựng bút để bàn xoay 360 độ, 6 ngăn, chất liệu nhựa ABS cao cấp.', 165000, 100, '0334567890'),
+(106, 'Túi Chống Sốc Laptop 14 inch', 'Túi chống sốc laptop 14 inch, lớp đệm dày, chống thấm nước. Phù hợp mang theo sách.', 245000, 70, '0345678901');
+
+INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
+(87, '9786049999051', '2024-01-18', 'Lần 2', 1),
+(88, '9786049999052', '2023-10-25', 'Lần 1', 3),
+(89, '9786049999053', '2024-02-14', 'Lần 2', 4),
+(90, '9786049999054', '2024-03-08', 'Lần 1', 2),
+(91, '9786049999055', '2024-04-22', 'Lần 1', 5),
+(92, '9786049999056', '2024-05-15', 'Lần 3', 1),
+(93, '9786049999057', '2024-06-20', 'Lần 2', 3),
+(94, '9786049999058', '2023-11-30', 'Lần 1', 2),
+(95, '9786049999059', '2024-07-10', 'Lần 1', 4),
+(96, '9786049999060', '2024-08-05', 'Lần 2', 1);
+
+INSERT INTO hardcopy (product_id, print_edition, size, binding_type) VALUES
+(87, 'Bìa mềm', '13x19cm', 'Gáy keo'),
+(88, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(89, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(90, 'Bìa mềm', '13x19cm', 'Gáy keo'),
+(91, 'Bìa mềm', '13x19cm', 'Gáy keo'),
+(92, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(93, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(94, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(95, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(96, 'Bìa mềm', '13x19cm', 'Gáy keo');
+
+INSERT INTO softcopy (product_id, file_format, license_key) VALUES
+(87, 'EPUB', 'Personal License'),
+(92, 'PDF', 'Multi-Device License'),
+(93, 'EPUB', 'Single Device License');
+
+INSERT INTO non_book (product_id, item_type, material, brand) VALUES
+(97, 'Dụng cụ đọc sách', 'Nhựa và kính', 'Vision Plus'),
+(98, 'Phụ kiện văn phòng', 'Gỗ sồi', 'Wood Craft'),
+(99, 'Bút viết', 'Kim loại mạ chrome', 'Premium Pen'),
+(100, 'Giấy note', 'Giấy cao cấp', '3M'),
+(101, 'Thiết bị điện tử', 'Nhựa ABS + PCB', 'Akko'),
+(102, 'Gối đọc sách', 'Memory foam', 'ComfortRead'),
+(103, 'Trang trí', 'Thủy tinh và cát', 'Decor Home'),
+(104, 'Sticker', 'Vinyl chống nước', 'Art Sticker'),
+(105, 'Dụng cụ để bàn', 'Nhựa ABS', 'Office Pro'),
+(106, 'Túi laptop', 'Vải Oxford chống thấm', 'TechBag');
+
+INSERT INTO book_author (product_id, author_id) VALUES
+(87, 48),  -- Ernest Hemingway
+(88, 49),  -- Leo Tolstoy
+(89, 50),  -- Jane Austen
+(90, 47),  -- Franz Kafka
+(91, 46),  -- Albert Camus
+(92, 57),  -- Mitch Albom
+(93, 58),  -- Robin Sharma
+(94, 54),  -- Agatha Christie
+(95, 55),  -- Dan Brown
+(96, 38);  -- Thạch Lam
+
+INSERT INTO product_category (product_id, category) VALUES
+(87, 'Văn học'),
+(87, 'Kinh điển'),
+(88, 'Văn học'),
+(88, 'Kinh điển'),
+(89, 'Văn học'),
+(89, 'Tiểu thuyết'),
+(90, 'Văn học'),
+(90, 'Siêu thực'),
+(91, 'Văn học'),
+(91, 'Triết học'),
+(92, 'Self-help'),
+(92, 'Văn học'),
+(93, 'Self-help'),
+(93, 'Lãnh đạo'),
+(94, 'Trinh thám'),
+(94, 'Kinh điển'),
+(95, 'Thriller'),
+(95, 'Tiểu thuyết'),
+(96, 'Văn học Việt Nam'),
+(96, 'Tản văn'),
+(97, 'Phụ kiện đọc sách'),
+(98, 'Phụ kiện văn phòng'),
+(98, 'Quà tặng'),
+(99, 'Văn phòng phẩm'),
+(99, 'Quà tặng'),
+(100, 'Văn phòng phẩm'),
+(101, 'Thiết bị điện tử'),
+(102, 'Phụ kiện đọc sách'),
+(103, 'Trang trí'),
+(104, 'Phụ kiện lifestyle'),
+(105, 'Dụng cụ văn phòng'),
+(106, 'Phụ kiện công nghệ');
+
+INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
+-- BOOKS (107-116)
+(107, 'Chiến Tranh và Hòa Bình', 'Đại tác phẩm của Leo Tolstoy về xã hội Nga trong thời kỳ Napoleon xâm lược. Bản dịch đầy đủ.', 395000, 55, '0301234567'),
+(108, 'Anh Em Nhà Karamazov', 'Tiểu thuyết triết học cuối cùng của Dostoevsky về đức tin, lý trí và bản chất con người.', 285000, 60, '0312345678'),
+(109, 'Tom Sawyer', 'Tiểu thuyết phiêu lưu của Mark Twain về cậu bé Tom và cuộc sống bên bờ sông Mississippi.', 95000, 120, '0323456789'),
+(110, 'Nhà Thờ Đức Bà Paris', 'Tiểu thuyết lãng mạn của Victor Hugo về Quasimodo và Esmeralda trong Paris thời Trung cổ.', 195000, 75, '0334567890'),
+(111, 'Dịch Hạch', 'Tiểu thuyết của Albert Camus về đại dịch ở thành phố Oran, Algeria. Tác phẩm triết học hiện sinh.', 125000, 85, '0345678901'),
+(112, 'Ngàn Mặt Trời Rực Rỡ', 'Tiểu thuyết của Khaled Hosseini về số phận hai người phụ nữ Afghanistan qua ba thập kỷ.', 155000, 95, '0301234567'),
+(113, '21 Bài Học Cho Thế Kỷ 21', 'Yuval Noah Harari phân tích những thách thức và cơ hội của nhân loại trong thế kỷ 21.', 225000, 100, '0312345678'),
+(114, 'Harry Potter và Tên Tù Nhân Ngục Azkaban', 'Tập 3 series Harry Potter. Sirius Black trốn khỏi ngục Azkaban và truy tìm Harry.', 205000, 150, '0323456789'),
+(115, 'Năm Người Bạn Gặp Trên Thiên Đường', 'Mitch Albom viết về cuộc gặp gỡ của Eddie với 5 người sau khi qua đời. Câu chuyện về ý nghĩa cuộc sống.', 105000, 110, '0334567890'),
+(116, 'Gió Đầu Mùa', 'Tập truyện ngắn của Thạch Lam với văn phong nhẹ nhàng, tinh tế về cuộc sống thường nhật.', 85000, 80, '0345678901'),
+-- NON-BOOKS (117-126)
+(117, 'Móc Khóa Hình Sách Mini', 'Móc khóa kim loại hình cuốn sách có thể mở ra, khắc tên theo yêu cầu. Quà tặng độc đáo.', 65000, 150, '0323456789'),
+(118, 'Hộp Quà Tặng Combo Văn Phòng', 'Bộ combo: bút bi, sổ tay A6, bookmark kim loại. Hộp quà sang trọng.', 285000, 45, '0334567890'),
+(119, 'Thảm Lót Chuột XXL Gaming', 'Thảm lót chuột 80x30cm, bề mặt vải mịn, đế cao su chống trượt. In hình bản đồ thế giới.', 145000, 100, '0345678901'),
+(120, 'Bộ Ghim Giấy Màu 500 Cái', 'Ghim giấy kim loại phủ màu, 5 màu pastel, hộp nhựa trong tiện lợi.', 35000, 300, '0312345678'),
+(121, 'Đế Điện Thoại Gỗ Đa Năng', 'Đế điện thoại gỗ óc chó kết hợp khay đựng bút và giá đỡ tablet. Thiết kế 3 trong 1.', 275000, 60, '0334567890'),
+(122, 'Bộ Mực In Epson 4 Màu', 'Bộ mực in phun Epson chính hãng CMYK, 70ml mỗi màu. Tương thích L series.', 320000, 80, '0345678901'),
+(123, 'Kệ Sách Mini Để Bàn 3 Tầng', 'Kệ sách gỗ ép 3 tầng, kích thước 35x20x40cm. Lắp ráp dễ dàng, tiết kiệm không gian.', 195000, 70, '0323456789'),
+(124, 'Bộ Bút Lông Bảng Stabilo 4 Màu', 'Bút lông bảng Stabilo Plan, mực không phai, dễ xóa. Bộ 4 màu cơ bản.', 95000, 150, '0312345678'),
+(125, 'Tai Nghe Bluetooth Sony WH-1000XM4', 'Tai nghe chống ồn cao cấp, pin 30 giờ, kết nối đa điểm. Lý tưởng cho đọc sách và làm việc.', 5990000, 25, '0345678901'),
+(126, 'Bình Xịt Khử Mùi Sách', 'Bình xịt khử mùi chuyên dụng cho sách cũ, công thức không gây hại giấy. 200ml.', 85000, 120, '0334567890');
+
+INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
+(107, '9786049999061', '2023-09-15', 'Lần 1', 1),
+(108, '9786049999062', '2024-01-28', 'Lần 1', 3),
+(109, '9786049999063', '2024-02-20', 'Lần 2', 2),
+(110, '9786049999064', '2023-11-18', 'Lần 1', 4),
+(111, '9786049999065', '2024-03-25', 'Lần 1', 5),
+(112, '9786049999066', '2024-04-30', 'Lần 2', 1),
+(113, '9786049999067', '2024-05-20', 'Lần 1', 3),
+(114, '9786049999068', '2024-06-15', 'Lần 2', 2),
+(115, '9786049999069', '2024-07-22', 'Lần 3', 4),
+(116, '9786049999070', '2024-08-10', 'Lần 2', 1);
+
+INSERT INTO hardcopy (product_id, print_edition, size, binding_type) VALUES
+(107, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(108, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(109, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(110, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(111, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(112, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(113, 'Bìa cứng', '16x24cm', 'Gáy chỉ'),
+(114, 'Bìa cứng', '19x27cm', 'Gáy chỉ'),
+(115, 'Bìa mềm', '14x20cm', 'Gáy keo'),
+(116, 'Bìa mềm', '13x19cm', 'Gáy keo');
+
+INSERT INTO softcopy (product_id, file_format, license_key) VALUES
+(111, 'EPUB', 'Personal License'),
+(113, 'PDF', 'Multi-Device License'),
+(114, 'PDF', 'Personal Use License');
+
+INSERT INTO non_book (product_id, item_type, material, brand) VALUES
+(117, 'Móc khóa', 'Kim loại mạ bạc', 'Book Charm'),
+(118, 'Bộ quà tặng', 'Đa chất liệu', 'Gift Box'),
+(119, 'Thảm lót chuột', 'Vải và cao su', 'GameZone'),
+(120, 'Ghim giấy', 'Kim loại phủ màu', 'Color Pin'),
+(121, 'Đế điện thoại', 'Gỗ óc chó', 'Wood Stand'),
+(122, 'Mực in', 'Mực nước', 'Epson'),
+(123, 'Kệ sách', 'Gỗ ép MDF', 'Home Decor'),
+(124, 'Bút lông bảng', 'Nhựa và mực', 'Stabilo'),
+(125, 'Tai nghe', 'Nhựa và kim loại', 'Sony'),
+(126, 'Dung dịch bảo quản', 'Hóa chất an toàn', 'Book Care');
+
+INSERT INTO book_author (product_id, author_id) VALUES
+(107, 49),  -- Leo Tolstoy
+(108, 44),  -- Dostoevsky
+(109, 51),  -- Mark Twain
+(110, 43),  -- Victor Hugo
+(111, 46),  -- Albert Camus
+(112, 56),  -- Khaled Hosseini
+(113, 39),  -- Yuval Noah Harari
+(114, 52),  -- J.K. Rowling
+(115, 57),  -- Mitch Albom
+(116, 38);  -- Thạch Lam
+
+INSERT INTO product_category (product_id, category) VALUES
+(107, 'Văn học'),
+(107, 'Kinh điển'),
+(108, 'Văn học'),
+(108, 'Triết học'),
+(109, 'Văn học'),
+(109, 'Thiếu nhi'),
+(110, 'Văn học'),
+(110, 'Kinh điển'),
+(111, 'Văn học'),
+(111, 'Triết học'),
+(112, 'Văn học'),
+(112, 'Tiểu thuyết'),
+(113, 'Lịch sử'),
+(113, 'Tương lai học'),
+(114, 'Fantasy'),
+(114, 'Thiếu nhi'),
+(115, 'Self-help'),
+(115, 'Văn học'),
+(116, 'Văn học Việt Nam'),
+(116, 'Truyện ngắn'),
+(117, 'Quà tặng'),
+(117, 'Phụ kiện'),
+(118, 'Quà tặng'),
+(118, 'Văn phòng phẩm'),
+(119, 'Phụ kiện công nghệ'),
+(120, 'Văn phòng phẩm'),
+(121, 'Phụ kiện bàn làm việc'),
+(122, 'Văn phòng phẩm'),
+(123, 'Nội thất'),
+(123, 'Phụ kiện sách'),
+(124, 'Văn phòng phẩm'),
+(125, 'Thiết bị điện tử'),
+(126, 'Bảo quản sách');

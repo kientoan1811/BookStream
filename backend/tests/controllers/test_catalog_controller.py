@@ -224,3 +224,87 @@ class TestCatalogErrorHandling:
         
         # Service may not enforce uniqueness (200) or may reject (400/409)
         assert response.status_code in [200, 400, 409]
+    
+    def test_update_nonexistent_author(self, client):
+        """Test updating non-existent author."""
+        payload = {
+            "full_name": "Updated Author",
+            "biography": "Updated bio"
+        }
+        
+        response = client.put("/api/authors/999999", json=payload)
+        
+        assert response.status_code == 404
+    
+    def test_delete_nonexistent_author(self, client):
+        """Test deleting non-existent author."""
+        response = client.delete("/api/authors/999999")
+        
+        assert response.status_code == 404
+    
+    def test_update_nonexistent_publisher(self, client):
+        """Test updating non-existent publisher."""
+        payload = {
+            "name": "Updated Publisher",
+            "address": "New Address"
+        }
+        
+        response = client.put("/api/publishers/999999", json=payload)
+        
+        assert response.status_code == 404
+    
+    def test_delete_nonexistent_publisher(self, client):
+        """Test deleting non-existent publisher."""
+        response = client.delete("/api/publishers/999999")
+        
+        assert response.status_code == 404
+    
+    def test_update_nonexistent_manufacturer(self, client):
+        """Test updating non-existent manufacturer."""
+        payload = {
+            "company_name": "Updated Manufacturer",
+            "address": "New Address"
+        }
+        
+        response = client.put("/api/manufacturers/INVALID", json=payload)
+        
+        assert response.status_code == 404
+    
+    def test_delete_nonexistent_manufacturer(self, client):
+        """Test deleting non-existent manufacturer."""
+        response = client.delete("/api/manufacturers/INVALID")
+        
+        assert response.status_code == 404
+    
+    def test_create_author_missing_required_fields(self, client):
+        """Test creating author with missing required fields."""
+        payload = {
+            "biography": "Test bio"
+            # Missing full_name
+        }
+        
+        response = client.post("/api/authors", json=payload)
+        
+        assert response.status_code == 422  # Validation error
+    
+    def test_create_publisher_missing_required_fields(self, client):
+        """Test creating publisher with missing required fields."""
+        payload = {
+            "website": "http://test.com"
+            # Missing name and address
+        }
+        
+        response = client.post("/api/publishers", json=payload)
+        
+        assert response.status_code == 422  # Validation error
+    
+    def test_create_manufacturer_missing_required_fields(self, client):
+        """Test creating manufacturer with missing required fields."""
+        payload = {
+            "company_name": "Test"
+            # Missing tax_id_number, address, phone_no
+        }
+        
+        response = client.post("/api/manufacturers", json=payload)
+        
+        assert response.status_code == 422  # Validation error
