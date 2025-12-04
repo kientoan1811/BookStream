@@ -34,6 +34,9 @@ class TestProductCreate:
             tax_id_number=manufacturer.tax_id_number,
             product_type="product",
             categories=["Electronics"],
+            non_book_brand="Test Brand",
+            non_book_material="Plastic",
+            non_book_type="Electronics",
         )
         
         result = create_product(db, payload)
@@ -148,6 +151,9 @@ class TestProductUpdate:
             tax_id_number=manufacturer.tax_id_number,
             product_type="product",
             categories=["Electronics"],
+            non_book_brand="Updated Brand",
+            non_book_material="Metal",
+            non_book_type="Electronics",
         )
         
         result = update_product(db, product.product_id, payload)
@@ -167,6 +173,9 @@ class TestProductUpdate:
             tax_id_number=manufacturer.tax_id_number,
             product_type="product",
             categories=["Electronics"],
+            non_book_brand="Test Brand",
+            non_book_material="Plastic",
+            non_book_type="Electronics",
         )
         
         with pytest.raises(HTTPException) as exc_info:

@@ -89,7 +89,7 @@ class Book(Base):
         nullable=False,
     )
 
-    product: Mapped[Product] = relationship("Product", back_populates="book")
+    product: Mapped[Product] = relationship("Product", back_populates="book", passive_deletes=True)
     publisher: Mapped[Publisher] = relationship("Publisher", back_populates="books")
     hardcopy: Mapped[Optional["Hardcopy"]] = relationship("Hardcopy", back_populates="book", uselist=False)
     softcopy: Mapped[Optional["Softcopy"]] = relationship("Softcopy", back_populates="book", uselist=False)

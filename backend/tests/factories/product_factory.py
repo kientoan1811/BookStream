@@ -118,8 +118,12 @@ class BookFactory(BaseFactory):
         if categories is None:
             categories = ["Books"]
         
+        # Separate book-specific fields from product fields
+        book_specific_fields = {"isbn", "publication_date", "edition", "publisher_id"}
+        product_kwargs = {k: v for k, v in kwargs.items() if k not in book_specific_fields}
+        
         # Create base product
-        product = ProductFactory.create(db, manufacturer=manufacturer, categories=categories, **kwargs)
+        product = ProductFactory.create(db, manufacturer=manufacturer, categories=categories, **product_kwargs)
         
         # Create book record
         book_defaults = {

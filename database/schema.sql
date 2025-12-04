@@ -17,7 +17,7 @@ CREATE TABLE manufacturer (
 );
 
 CREATE TABLE publisher (
-                           publisher_id INT AUTO_INCREMENT PRIMARY KEY,
+                           publisher_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                            name VARCHAR(150) NOT NULL UNIQUE,
                            website VARCHAR(255),
                            address VARCHAR(255) NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE staff_supervision (
 );
 
 CREATE TABLE customer (
-                          customer_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                          customer_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                           full_name VARCHAR(150) NOT NULL,
                           username VARCHAR(50) NOT NULL UNIQUE,
                           email VARCHAR(150) NOT NULL UNIQUE,
@@ -58,7 +58,7 @@ CREATE TABLE customer (
 );
 
 CREATE TABLE customer_phone (
-                                customer_id BIGINT NOT NULL,
+                                customer_id BIGINT UNSIGNED NOT NULL,
                                 phone_number VARCHAR(20) NOT NULL,
                                 PRIMARY KEY (customer_id, phone_number),
                                 CONSTRAINT fk_customer_phone_customer FOREIGN KEY (customer_id)
@@ -67,7 +67,7 @@ CREATE TABLE customer_phone (
 );
 
 CREATE TABLE voucher (
-                         voucher_id INT AUTO_INCREMENT PRIMARY KEY,
+                         voucher_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                          code VARCHAR(20) NOT NULL UNIQUE,
                          expiration_date DATE NOT NULL,
                          discount_percentage DECIMAL(5,2) NOT NULL CHECK (discount_percentage BETWEEN 0 AND 100),
@@ -75,8 +75,8 @@ CREATE TABLE voucher (
 );
 
 CREATE TABLE customer_voucher (
-                                  voucher_id INT NOT NULL,
-                                  customer_id BIGINT NOT NULL,
+                                  voucher_id INT UNSIGNED NOT NULL,
+                                  customer_id BIGINT UNSIGNED NOT NULL,
                                   quantity INT DEFAULT 1,
                                   PRIMARY KEY (voucher_id, customer_id),
                                   CONSTRAINT fk_customer_voucher_voucher FOREIGN KEY (voucher_id)
@@ -89,7 +89,7 @@ CREATE TABLE customer_voucher (
 );
 
 CREATE TABLE product (
-                         product_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                         product_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                          name VARCHAR(255) NOT NULL UNIQUE,
                          description TEXT,
                          price DECIMAL(12,2) NOT NULL CHECK (price > 0),
@@ -102,7 +102,7 @@ CREATE TABLE product (
 );
 
 CREATE TABLE product_category (
-                                  product_id BIGINT NOT NULL,
+                                  product_id BIGINT UNSIGNED NOT NULL,
                                   category VARCHAR(100) NOT NULL,
                                   PRIMARY KEY (product_id, category),
                                   CONSTRAINT fk_product_category_product FOREIGN KEY (product_id)
@@ -111,11 +111,11 @@ CREATE TABLE product_category (
 );
 
 CREATE TABLE book (
-                      product_id BIGINT PRIMARY KEY,
+                      product_id BIGINT UNSIGNED PRIMARY KEY,
                       isbn VARCHAR(20) UNIQUE NOT NULL,
                       publication_date DATE NOT NULL,
                       edition VARCHAR(50),
-                      publisher_id INT NOT NULL,
+                      publisher_id INT UNSIGNED NOT NULL,
                       CONSTRAINT fk_book_product FOREIGN KEY (product_id)
                           REFERENCES product (product_id)
                           ON DELETE CASCADE,
@@ -124,7 +124,7 @@ CREATE TABLE book (
 );
 
 CREATE TABLE hardcopy (
-                          product_id BIGINT PRIMARY KEY,
+                          product_id BIGINT UNSIGNED PRIMARY KEY,
                           print_edition VARCHAR(100),
                           size VARCHAR(50),
                           binding_type VARCHAR(50),
@@ -134,7 +134,7 @@ CREATE TABLE hardcopy (
 );
 
 CREATE TABLE softcopy (
-                          product_id BIGINT PRIMARY KEY,
+                          product_id BIGINT UNSIGNED PRIMARY KEY,
                           file_format VARCHAR(50) NOT NULL,
                           license_key VARCHAR(100),
                           CONSTRAINT fk_softcopy_book FOREIGN KEY (product_id)
@@ -143,7 +143,7 @@ CREATE TABLE softcopy (
 );
 
 CREATE TABLE non_book (
-                          product_id BIGINT PRIMARY KEY,
+                          product_id BIGINT UNSIGNED PRIMARY KEY,
                           item_type VARCHAR(100) NOT NULL,
                           material VARCHAR(100) NOT NULL,
                           brand VARCHAR(100) NOT NULL,
@@ -153,15 +153,15 @@ CREATE TABLE non_book (
 );
 
 CREATE TABLE authors (
-                         author_id INT AUTO_INCREMENT PRIMARY KEY,
+                         author_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                          full_name VARCHAR(150) NOT NULL,
                          biography TEXT,
                          genre VARCHAR(150)
 );
 
 CREATE TABLE book_author (
-                             product_id BIGINT NOT NULL,
-                             author_id INT NOT NULL,
+                             product_id BIGINT UNSIGNED NOT NULL,
+                             author_id INT UNSIGNED NOT NULL,
                              PRIMARY KEY (product_id, author_id),
                              CONSTRAINT fk_book_author_book FOREIGN KEY (product_id)
                                  REFERENCES book (product_id)
@@ -172,10 +172,10 @@ CREATE TABLE book_author (
 );
 
 CREATE TABLE customer_order (
-                                order_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                                customer_id BIGINT NOT NULL,
+                                order_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                                customer_id BIGINT UNSIGNED NOT NULL,
                                 staff_id CHAR(7) NOT NULL,
-                                voucher_id INT,
+                                voucher_id INT UNSIGNED,
                                 order_status ENUM('Pending','Processing','Completed','Cancelled') NOT NULL DEFAULT 'Pending',
                                 order_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                 CONSTRAINT fk_order_customer FOREIGN KEY (customer_id)
@@ -187,8 +187,8 @@ CREATE TABLE customer_order (
 );
 
 CREATE TABLE order_product (
-                               order_id BIGINT NOT NULL,
-                               product_id BIGINT NOT NULL,
+                               order_id BIGINT UNSIGNED NOT NULL,
+                               product_id BIGINT UNSIGNED NOT NULL,
                                quantity INT NOT NULL CHECK (quantity > 0),
                                PRIMARY KEY (order_id, product_id),
                                CONSTRAINT fk_order_product_order FOREIGN KEY (order_id)
@@ -199,8 +199,8 @@ CREATE TABLE order_product (
 );
 
 CREATE TABLE shipping_record (
-                                 shipping_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                                 order_id BIGINT NOT NULL UNIQUE,
+                                 shipping_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                                 order_id BIGINT UNSIGNED NOT NULL UNIQUE,
                                  company_name VARCHAR(150) NOT NULL,
                                  address VARCHAR(255) NOT NULL,
                                  method ENUM('Standard','Express') NOT NULL,
@@ -215,8 +215,8 @@ CREATE TABLE shipping_record (
 );
 
 CREATE TABLE payment (
-                         payment_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                         order_id BIGINT NOT NULL UNIQUE,
+                         payment_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                         order_id BIGINT UNSIGNED NOT NULL UNIQUE,
                          status ENUM('Pending','Completed','Failed','Refunded') NOT NULL DEFAULT 'Pending',
                          transaction_reference VARCHAR(100) NOT NULL UNIQUE,
                          total_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
@@ -226,7 +226,7 @@ CREATE TABLE payment (
 );
 
 CREATE TABLE online_payment (
-                                payment_id BIGINT PRIMARY KEY,
+                                payment_id BIGINT UNSIGNED PRIMARY KEY,
                                 provider VARCHAR(100) NOT NULL,
                                 timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                 CONSTRAINT fk_online_payment FOREIGN KEY (payment_id)
@@ -235,7 +235,7 @@ CREATE TABLE online_payment (
 );
 
 CREATE TABLE in_person_payment (
-                                   payment_id BIGINT PRIMARY KEY,
+                                   payment_id BIGINT UNSIGNED PRIMARY KEY,
                                    invoice_id VARCHAR(50) UNIQUE NOT NULL,
                                    physical_address VARCHAR(255),
                                    CONSTRAINT fk_in_person_payment FOREIGN KEY (payment_id)
@@ -244,10 +244,10 @@ CREATE TABLE in_person_payment (
 );
 
 CREATE TABLE review (
-                        review_id BIGINT AUTO_INCREMENT NOT NULL UNIQUE,
-                        customer_id BIGINT NOT NULL,
-                        order_id BIGINT NOT NULL,
-                        product_id BIGINT NOT NULL,
+                        review_id BIGINT UNSIGNED AUTO_INCREMENT NOT NULL UNIQUE,
+                        customer_id BIGINT UNSIGNED NOT NULL,
+                        order_id BIGINT UNSIGNED NOT NULL,
+                        product_id BIGINT UNSIGNED NOT NULL,
                         rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
                         content TEXT,
                         review_date DATE NOT NULL DEFAULT (CURRENT_DATE),

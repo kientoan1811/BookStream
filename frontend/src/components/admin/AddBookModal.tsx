@@ -4,7 +4,8 @@ import { apiClient } from '../../services/ApiClient';
 import type { PublisherItem, AuthorItem, ManufacturerItem } from '../../types';
 
 // Transform API errors into friendly user messages for product operations
-const getFriendlyError = (error: string): { icon: string; title: string; message: string } => {
+// Returns null for "required" field errors (handled by field-level validation)
+const getFriendlyError = (error: string): { icon: string; title: string; message: string } | null => {
   const lowerError = error.toLowerCase();
   
   if (lowerError.includes('price') && (lowerError.includes('greater than 0') || lowerError.includes('must be'))) {
@@ -39,47 +40,20 @@ const getFriendlyError = (error: string): { icon: string; title: string; message
     };
   }
   
-  if (lowerError.includes('isbn') && lowerError.includes('required')) {
+  if (lowerError.includes('duplicate') || lowerError.includes('already exists')) {
     return {
-      icon: '📖',
-      title: 'ISBN Missing',
-      message: 'Every book needs an ISBN. It\'s like a book\'s ID card! 🪪'
+      icon: '🔄',
+      title: 'Duplicate Entry',
+      message: 'This item already exists in the system. Please use a different value! 📋'
     };
   }
   
-  if (lowerError.includes('author') && lowerError.includes('required')) {
-    return {
-      icon: '✍️',
-      title: 'Author Needed',
-      message: 'Every book needs at least one author. Who wrote this masterpiece? 📝'
-    };
+  // Return null for missing input errors - these are handled by field-level validation
+  if (lowerError.includes('required') || lowerError.includes('missing')) {
+    return null;
   }
   
-  if (lowerError.includes('manufacturer') && lowerError.includes('required')) {
-    return {
-      icon: '🏭',
-      title: 'Manufacturer Missing',
-      message: 'Please select a manufacturer for this product! 🔧'
-    };
-  }
-  
-  if (lowerError.includes('category') && lowerError.includes('required')) {
-    return {
-      icon: '🏷️',
-      title: 'Category Needed',
-      message: 'Please select at least one category to help customers find this book! 📚'
-    };
-  }
-  
-  if (lowerError.includes('format') && lowerError.includes('required')) {
-    return {
-      icon: '📋',
-      title: 'Format Required',
-      message: 'Please select at least one format (Hardcopy or Softcopy) for this book! 📕'
-    };
-  }
-  
-  // Default friendly error
+  // Default friendly error for actual validation constraint errors
   return {
     icon: '😅',
     title: 'Something went wrong',
@@ -670,6 +644,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
   const [formData, setFormData] = useState<BookFormData>({ ...initialFormData, ...initialData });
   const [selectedAuthors, setSelectedAuthors] = useState<{ id: number; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   
   // Data from API
   const [manufacturers, setManufacturers] = useState<Manufacturer[]>([]);
@@ -780,6 +755,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
     setCreatedPublisher(null);
     setAuthorPendingCreates([]);
     setError(null);
+    setFieldErrors({});
   };
 
   // Create entity handlers
@@ -857,8 +833,46 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
     }
   };
 
+  // Validate required fields and return field-specific errors
+  const validateFields = (): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    
+    if (!formData.name?.trim()) errors.name = 'Product name is required';
+    if (!formData.manufacturerId) errors.manufacturer = 'Manufacturer is required';
+    if (!formData.isbn?.trim()) errors.isbn = 'ISBN is required';
+    if (!formData.publisherId) errors.publisher = 'Publisher is required';
+    if (selectedAuthors.length === 0) errors.authors = 'At least one author is required';
+    if (!formData.categories || formData.categories.length === 0) errors.categories = 'At least one category is required';
+    if (!formData.isHardcopy && !formData.hasSoftcopy) errors.format = 'At least one format is required';
+    
+    // Hardcopy validation
+    if (formData.isHardcopy) {
+      if (!formData.hardcopyPrintEdition?.trim()) errors.hardcopyPrintEdition = 'Print Edition is required';
+      if (!formData.hardcopySize?.trim()) errors.hardcopySize = 'Size is required';
+      if (!formData.hardcopyBinding?.trim()) errors.hardcopyBinding = 'Binding Type is required';
+    }
+    
+    // Softcopy validation
+    if (formData.hasSoftcopy) {
+      if (!formData.softcopyFileFormat?.trim()) errors.softcopyFileFormat = 'File Format is required';
+      if (!formData.softcopyLicenseKey?.trim()) errors.softcopyLicenseKey = 'License Key is required';
+    }
+    
+    return errors;
+  };
+
   const handleSubmit = async () => {
     setError(null);
+    
+    // Validate fields first
+    const errors = validateFields();
+    setFieldErrors(errors);
+    
+    // If there are field errors, don't proceed
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
+    
     try {
       const success = await onSubmit({
         ...formData,
@@ -868,6 +882,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
       if (success) {
         resetForm();
         setError(null);
+        setFieldErrors({});
       }
     } catch (err: any) {
       setError(err?.message || 'Failed to create product');
@@ -892,9 +907,11 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
           </div>
         ) : (
         <div className="modal-body">
-          {/* Error Display */}
+          {/* Error Display - only show fancy UI for validation constraint errors (not required field errors) */}
           {error && (() => {
             const friendly = getFriendlyError(error);
+            // If friendly is null, don't show anything - inline field errors handle required fields
+            if (!friendly) return null;
             return (
               <div style={{
                 backgroundColor: '#fef7ed',
@@ -961,10 +978,15 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, name: e.target.value });
+                    if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+                  }}
                   placeholder="Enter book title"
                   required
+                  style={fieldErrors.name ? { borderColor: '#ef4444' } : {}}
                 />
+                {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
               </div>
               <div className="form-field">
                 <label>Description</label>
@@ -1012,6 +1034,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                     manufacturerName: value,
                     manufacturerId: item?.id ?? null,
                   });
+                  if (fieldErrors.manufacturer) setFieldErrors(prev => ({ ...prev, manufacturer: '' }));
                 }}
                 items={manufacturers.map((m) => ({ id: m.id, title: m.name, subtitle: m.address }))}
                 placeholder="Search manufacturers..."
@@ -1024,6 +1047,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                 isCreating={isCreatingManufacturer}
                 createdEntity={createdManufacturer}
               />
+              {fieldErrors.manufacturer && <span className="field-error">{fieldErrors.manufacturer}</span>}
             </div>
 
             {/* BOOK DETAILS */}
@@ -1051,12 +1075,16 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                     <input
                       type="text"
                       value={formData.isbn}
-                      onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, isbn: e.target.value });
+                        if (fieldErrors.isbn) setFieldErrors(prev => ({ ...prev, isbn: '' }));
+                      }}
                       placeholder="Enter ISBN (e.g., 978-3-16-148410-0)"
-                      style={{ paddingLeft: 36 }}
+                      style={{ paddingLeft: 36, ...(fieldErrors.isbn ? { borderColor: '#ef4444' } : {}) }}
                       required
                     />
                   </div>
+                  {fieldErrors.isbn && <span className="field-error">{fieldErrors.isbn}</span>}
                 </div>
                 <div className="form-field">
                   <label>Publication Date <span style={{ color: '#ef4444' }}>*</span></label>
@@ -1098,6 +1126,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                     publisherName: value,
                     publisherId: item?.id ?? null,
                   });
+                  if (fieldErrors.publisher) setFieldErrors(prev => ({ ...prev, publisher: '' }));
                 }}
                 items={publishers.map((p) => ({ id: p.id, title: p.name, subtitle: p.location }))}
                 placeholder="Search or create publisher..."
@@ -1110,11 +1139,15 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                 isCreating={isCreatingPublisher}
                 createdEntity={createdPublisher}
               />
+              {fieldErrors.publisher && <span className="field-error">{fieldErrors.publisher}</span>}
 
               <MultiSelectDropdown
                 label="Authors"
                 selectedItems={selectedAuthors}
-                onChange={setSelectedAuthors}
+                onChange={(authors) => {
+                  setSelectedAuthors(authors);
+                  if (fieldErrors.authors) setFieldErrors(prev => ({ ...prev, authors: '' }));
+                }}
                 items={authors.map((a) => ({ id: a.id, title: a.name, subtitle: a.bio }))}
                 placeholder="Search or add authors..."
                 required
@@ -1122,6 +1155,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                 onCreateClick={(name) => setCreateAuthorDialog({ isOpen: true, name })}
                 pendingCreates={authorPendingCreates}
               />
+              {fieldErrors.authors && <span className="field-error">{fieldErrors.authors}</span>}
 
               <div className="form-field">
                 <label>Edition</label>
@@ -1135,14 +1169,19 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
 
               <CategoryTags
                 selectedCategories={formData.categories}
-                onChange={(cats) => setFormData({ ...formData, categories: cats })}
+                onChange={(cats) => {
+                  setFormData({ ...formData, categories: cats });
+                  if (fieldErrors.categories) setFieldErrors(prev => ({ ...prev, categories: '' }));
+                }}
                 categories={categories}
               />
+              {fieldErrors.categories && <span className="field-error">{fieldErrors.categories}</span>}
             </div>
 
             {/* FORMAT SPECIFICATIONS */}
             <div className="form-card">
               <h3 className="form-card-title">Format Specifications <span style={{ color: '#ef4444' }}>*</span></h3>
+              {fieldErrors.format && <span className="field-error" style={{ marginBottom: 8, display: 'block' }}>{fieldErrors.format}</span>}
               <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 12px 0' }}>At least one format must be selected</p>
               <div className="format-tabs">
                 <button
@@ -1180,10 +1219,15 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                         <input
                           type="text"
                           value={formData.hardcopyPrintEdition}
-                          onChange={(e) => setFormData({ ...formData, hardcopyPrintEdition: e.target.value })}
+                          onChange={(e) => {
+                            setFormData({ ...formData, hardcopyPrintEdition: e.target.value });
+                            if (fieldErrors.hardcopyPrintEdition) setFieldErrors(prev => ({ ...prev, hardcopyPrintEdition: '' }));
+                          }}
                           placeholder="e.g., Paperback, Hardcover"
                           required
+                          style={fieldErrors.hardcopyPrintEdition ? { borderColor: '#ef4444' } : {}}
                         />
+                        {fieldErrors.hardcopyPrintEdition && <span className="field-error">{fieldErrors.hardcopyPrintEdition}</span>}
                       </div>
                       <div className="form-row">
                         <div className="form-field">
@@ -1191,17 +1235,26 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                           <input
                             type="text"
                             value={formData.hardcopySize}
-                            onChange={(e) => setFormData({ ...formData, hardcopySize: e.target.value })}
+                            onChange={(e) => {
+                              setFormData({ ...formData, hardcopySize: e.target.value });
+                              if (fieldErrors.hardcopySize) setFieldErrors(prev => ({ ...prev, hardcopySize: '' }));
+                            }}
                             placeholder="e.g., 6x9 inches"
                             required
+                            style={fieldErrors.hardcopySize ? { borderColor: '#ef4444' } : {}}
                           />
+                          {fieldErrors.hardcopySize && <span className="field-error">{fieldErrors.hardcopySize}</span>}
                         </div>
                         <div className="form-field">
                           <label>Binding Type <span style={{ color: '#ef4444' }}>*</span></label>
                           <select
                             value={formData.hardcopyBinding}
-                            onChange={(e) => setFormData({ ...formData, hardcopyBinding: e.target.value })}
+                            onChange={(e) => {
+                              setFormData({ ...formData, hardcopyBinding: e.target.value });
+                              if (fieldErrors.hardcopyBinding) setFieldErrors(prev => ({ ...prev, hardcopyBinding: '' }));
+                            }}
                             required
+                            style={fieldErrors.hardcopyBinding ? { borderColor: '#ef4444' } : {}}
                           >
                             <option value="">Select binding type</option>
                             <option value="Perfect">Perfect Binding</option>
@@ -1209,6 +1262,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                             <option value="Case">Case Binding</option>
                             <option value="Spiral">Spiral Binding</option>
                           </select>
+                          {fieldErrors.hardcopyBinding && <span className="field-error">{fieldErrors.hardcopyBinding}</span>}
                         </div>
                       </div>
                     </>
@@ -1234,22 +1288,32 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                         <label>File Format <span style={{ color: '#ef4444' }}>*</span></label>
                         <select
                           value={formData.softcopyFileFormat}
-                          onChange={(e) => setFormData({ ...formData, softcopyFileFormat: e.target.value })}
+                          onChange={(e) => {
+                            setFormData({ ...formData, softcopyFileFormat: e.target.value });
+                            if (fieldErrors.softcopyFileFormat) setFieldErrors(prev => ({ ...prev, softcopyFileFormat: '' }));
+                          }}
                           required
+                          style={fieldErrors.softcopyFileFormat ? { borderColor: '#ef4444' } : {}}
                         >
                           <option value="PDF">PDF</option>
                           <option value="EPUB">EPUB</option>
                         </select>
+                        {fieldErrors.softcopyFileFormat && <span className="field-error">{fieldErrors.softcopyFileFormat}</span>}
                       </div>
                       <div className="form-field">
                         <label>License Key / DRM <span style={{ color: '#ef4444' }}>*</span></label>
                         <input
                           type="text"
                           value={formData.softcopyLicenseKey}
-                          onChange={(e) => setFormData({ ...formData, softcopyLicenseKey: e.target.value })}
+                          onChange={(e) => {
+                            setFormData({ ...formData, softcopyLicenseKey: e.target.value });
+                            if (fieldErrors.softcopyLicenseKey) setFieldErrors(prev => ({ ...prev, softcopyLicenseKey: '' }));
+                          }}
                           placeholder="Enter license key or DRM info"
                           required
+                          style={fieldErrors.softcopyLicenseKey ? { borderColor: '#ef4444' } : {}}
                         />
+                        {fieldErrors.softcopyLicenseKey && <span className="field-error">{fieldErrors.softcopyLicenseKey}</span>}
                       </div>
                     </>
                   )}
@@ -1524,6 +1588,13 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
         .form-field textarea {
           resize: vertical;
           min-height: 80px;
+        }
+
+        .field-error {
+          display: block;
+          color: #ef4444;
+          font-size: 12px;
+          margin-top: 4px;
         }
 
         .form-row {

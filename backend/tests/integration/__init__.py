@@ -1,1 +1,1 @@
-"""Integration tests for BookStream application."""
+"""Integration tests."""

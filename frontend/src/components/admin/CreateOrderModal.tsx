@@ -1,10 +1,18 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { AdminProduct, CreateOrderPayload, CustomerOption, OrderItemInput, OrderCalculation } from '../../types';
 import { apiClient } from '../../services/ApiClient';
 
 // Transform API errors into friendly user messages
-const getFriendlyError = (error: string): { icon: string; title: string; message: string } => {
+// Returns null for simple validation/required field errors
+const getFriendlyError = (error: string): { icon: string; title: string; message: string } | null => {
   const lowerError = error.toLowerCase();
+  
+  // Return null for simple required/missing input errors - show plain error instead
+  if (lowerError.includes('please select') || lowerError.includes('please choose') || 
+      lowerError.includes('required') || lowerError.includes('missing')) {
+    return null;
+  }
   
   if (lowerError.includes('insufficient stock') || lowerError.includes('not enough')) {
     // Extract product name and quantities if available
@@ -79,6 +87,7 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
   const [vouchers, setVouchers] = useState<VoucherOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Form state
   const [customerId, setCustomerId] = useState<number | null>(null);
@@ -164,6 +173,9 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
       setSelectedItems([...selectedItems, { productId: selectedProductId, quantity: selectedQuantity }]);
     }
 
+    // Clear the products field error when a product is added
+    if (fieldErrors.products) setFieldErrors(prev => ({ ...prev, products: '' }));
+
     setSelectedProductId(null);
     setSelectedQuantity(1);
     setShowProductPicker(false);
@@ -174,10 +186,15 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
   };
 
   const handleSubmit = async () => {
-    if (!customerId || selectedItems.length === 0) {
-      setError('Please select a customer and add at least one product');
+    const errors: Record<string, string> = {};
+    if (!customerId) errors.customer = 'Please select a customer';
+    if (selectedItems.length === 0) errors.products = 'Please add at least one product';
+    
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
+    setFieldErrors({});
 
     const staffId = localStorage.getItem('staffId');
     if (!staffId) {
@@ -222,13 +239,14 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
     setShippingAddress('');
     setMarkCompleted(true);
     setError(null);
+    setFieldErrors({});
   };
 
   if (!isOpen) return null;
 
   const selectedCustomer = customers.find((c) => c.customerId === customerId);
 
-  return (
+  return createPortal(
     <div 
       style={{
         position: 'fixed',
@@ -238,7 +256,7 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1000,
+        zIndex: 2000,
         padding: '20px',
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
@@ -273,6 +291,21 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
         <div style={{ padding: '32px', overflowY: 'auto', flex: 1 }}>
           {error && (() => {
             const friendly = getFriendlyError(error);
+            // If friendly is null, show simple error text for required fields
+            if (!friendly) {
+              return (
+                <div style={{
+                  backgroundColor: '#fef2f2',
+                  color: '#dc2626',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  marginBottom: '16px',
+                  fontSize: '14px',
+                }}>
+                  {error}
+                </div>
+              );
+            }
             return (
               <div style={{
                 backgroundColor: '#fef7ed',
@@ -349,12 +382,15 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
             </label>
             <select
               value={customerId ?? ''}
-              onChange={(e) => setCustomerId(e.target.value ? Number(e.target.value) : null)}
+              onChange={(e) => {
+                setCustomerId(e.target.value ? Number(e.target.value) : null);
+                if (fieldErrors.customer) setFieldErrors(prev => ({ ...prev, customer: '' }));
+              }}
               style={{
                 width: '100%',
                 padding: '12px 16px',
                 borderRadius: '12px',
-                border: '2px solid #e5e7eb',
+                border: fieldErrors.customer ? '2px solid #ef4444' : '2px solid #e5e7eb',
                 fontSize: '15px',
                 backgroundColor: '#f9fafb',
                 outline: 'none',
@@ -368,6 +404,11 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
                 </option>
               ))}
             </select>
+            {fieldErrors.customer && (
+              <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                {fieldErrors.customer}
+              </span>
+            )}
             {selectedCustomer && (
               <div style={{ marginTop: '12px', padding: '12px 16px', backgroundColor: '#f0f9ff', borderRadius: '10px', fontSize: '14px', color: '#0369a1' }}>
                 📍 Default Address: {selectedCustomer.defaultAddress || 'Not set'}
@@ -563,9 +604,9 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
                   width: '100%',
                   padding: '16px',
                   borderRadius: '12px',
-                  border: '2px dashed #d1d5db',
+                  border: fieldErrors.products ? '2px dashed #ef4444' : '2px dashed #d1d5db',
                   backgroundColor: 'transparent',
-                  color: '#6b7280',
+                  color: fieldErrors.products ? '#ef4444' : '#6b7280',
                   fontSize: '15px',
                   fontWeight: 500,
                   cursor: 'pointer',
@@ -577,6 +618,11 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
               >
                 <span style={{ fontSize: '20px' }}>+</span> Add Product
               </button>
+            )}
+            {fieldErrors.products && (
+              <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '8px', display: 'block' }}>
+                {fieldErrors.products}
+              </span>
             )}
           </div>
 
@@ -859,6 +905,7 @@ export default function CreateOrderModal({ isOpen, onClose, onOrderCreated }: Pr
           to { transform: rotate(360deg); }
         }
       `}</style>
-    </div>
+    </div>,
+    document.body
   );
 }

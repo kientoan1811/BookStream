@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 // Shared Modal Container
 interface ModalContainerProps {
@@ -11,7 +12,7 @@ interface ModalContainerProps {
 const ModalContainer = ({ isOpen, onClose, title, children }: ModalContainerProps) => {
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -49,7 +50,8 @@ const ModalContainer = ({ isOpen, onClose, title, children }: ModalContainerProp
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -60,6 +62,18 @@ const inputStyle: React.CSSProperties = {
   border: '1px solid #e2e8f0',
   fontSize: 14,
   boxSizing: 'border-box',
+};
+
+const errorInputStyle: React.CSSProperties = {
+  ...inputStyle,
+  borderColor: '#ef4444',
+};
+
+const fieldErrorStyle: React.CSSProperties = {
+  color: '#ef4444',
+  fontSize: 12,
+  marginTop: 4,
+  display: 'block',
 };
 
 const labelStyle: React.CSSProperties = {
@@ -101,6 +115,7 @@ export const AuthorModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Au
     genre: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (isOpen && initialData) {
@@ -108,13 +123,18 @@ export const AuthorModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Au
     } else if (isOpen) {
       setFormData({ fullName: '', biography: '', genre: '' });
     }
+    setFieldErrors({});
   }, [isOpen, initialData]);
 
   const handleSubmit = async () => {
-    if (!formData.fullName.trim()) {
-      alert('Full name is required');
+    const errors: Record<string, string> = {};
+    if (!formData.fullName.trim()) errors.fullName = 'Full name is required';
+    
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
+    setFieldErrors({});
     setIsSubmitting(true);
     const success = await onSubmit(formData);
     setIsSubmitting(false);
@@ -127,14 +147,18 @@ export const AuthorModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Au
     <ModalContainer isOpen={isOpen} onClose={onClose} title={mode === 'add' ? 'Add New Author' : 'Edit Author'}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <label style={labelStyle}>Full Name *</label>
+          <label style={labelStyle}>Full Name <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.fullName}
-            onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, fullName: e.target.value });
+              if (fieldErrors.fullName) setFieldErrors(prev => ({ ...prev, fullName: '' }));
+            }}
+            style={fieldErrors.fullName ? errorInputStyle : inputStyle}
             placeholder="Enter author's full name"
           />
+          {fieldErrors.fullName && <span style={fieldErrorStyle}>{fieldErrors.fullName}</span>}
         </div>
         <div>
           <label style={labelStyle}>Biography</label>
@@ -201,6 +225,7 @@ export const PublisherModal = ({ isOpen, onClose, onSubmit, mode, initialData }:
     specialization: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (isOpen && initialData) {
@@ -208,17 +233,19 @@ export const PublisherModal = ({ isOpen, onClose, onSubmit, mode, initialData }:
     } else if (isOpen) {
       setFormData({ name: '', address: '', website: '', specialization: '' });
     }
+    setFieldErrors({});
   }, [isOpen, initialData]);
 
   const handleSubmit = async () => {
-    if (!formData.name.trim()) {
-      alert('Name is required');
+    const errors: Record<string, string> = {};
+    if (!formData.name.trim()) errors.name = 'Name is required';
+    if (!formData.address.trim()) errors.address = 'Address is required';
+    
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
-    if (!formData.address.trim()) {
-      alert('Address is required');
-      return;
-    }
+    setFieldErrors({});
     setIsSubmitting(true);
     const success = await onSubmit(formData);
     setIsSubmitting(false);
@@ -231,24 +258,32 @@ export const PublisherModal = ({ isOpen, onClose, onSubmit, mode, initialData }:
     <ModalContainer isOpen={isOpen} onClose={onClose} title={mode === 'add' ? 'Add New Publisher' : 'Edit Publisher'}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <label style={labelStyle}>Name *</label>
+          <label style={labelStyle}>Name <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, name: e.target.value });
+              if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+            }}
+            style={fieldErrors.name ? errorInputStyle : inputStyle}
             placeholder="Enter publisher name"
           />
+          {fieldErrors.name && <span style={fieldErrorStyle}>{fieldErrors.name}</span>}
         </div>
         <div>
-          <label style={labelStyle}>Address *</label>
+          <label style={labelStyle}>Address <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.address}
-            onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, address: e.target.value });
+              if (fieldErrors.address) setFieldErrors(prev => ({ ...prev, address: '' }));
+            }}
+            style={fieldErrors.address ? errorInputStyle : inputStyle}
             placeholder="Enter publisher address"
           />
+          {fieldErrors.address && <span style={fieldErrorStyle}>{fieldErrors.address}</span>}
         </div>
         <div>
           <label style={labelStyle}>Website</label>
@@ -318,6 +353,7 @@ export const ManufacturerModal = ({ isOpen, onClose, onSubmit, mode, initialData
     phoneNo: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (isOpen && initialData) {
@@ -325,25 +361,21 @@ export const ManufacturerModal = ({ isOpen, onClose, onSubmit, mode, initialData
     } else if (isOpen) {
       setFormData({ taxIdNumber: '', companyName: '', address: '', website: '', phoneNo: '' });
     }
+    setFieldErrors({});
   }, [isOpen, initialData]);
 
   const handleSubmit = async () => {
-    if (!formData.taxIdNumber.trim()) {
-      alert('Tax ID is required');
+    const errors: Record<string, string> = {};
+    if (!formData.taxIdNumber.trim()) errors.taxIdNumber = 'Tax ID is required';
+    if (!formData.companyName.trim()) errors.companyName = 'Company name is required';
+    if (!formData.address.trim()) errors.address = 'Address is required';
+    if (!formData.phoneNo.trim()) errors.phoneNo = 'Phone number is required';
+    
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
-    if (!formData.companyName.trim()) {
-      alert('Company name is required');
-      return;
-    }
-    if (!formData.address.trim()) {
-      alert('Address is required');
-      return;
-    }
-    if (!formData.phoneNo.trim()) {
-      alert('Phone number is required');
-      return;
-    }
+    setFieldErrors({});
     setIsSubmitting(true);
     const success = await onSubmit(formData);
     setIsSubmitting(false);
@@ -356,38 +388,50 @@ export const ManufacturerModal = ({ isOpen, onClose, onSubmit, mode, initialData
     <ModalContainer isOpen={isOpen} onClose={onClose} title={mode === 'add' ? 'Add New Manufacturer' : 'Edit Manufacturer'}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <label style={labelStyle}>Tax ID Number *</label>
+          <label style={labelStyle}>Tax ID Number <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.taxIdNumber}
-            onChange={(e) => setFormData({ ...formData, taxIdNumber: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, taxIdNumber: e.target.value });
+              if (fieldErrors.taxIdNumber) setFieldErrors(prev => ({ ...prev, taxIdNumber: '' }));
+            }}
+            style={fieldErrors.taxIdNumber ? errorInputStyle : inputStyle}
             placeholder="Enter tax ID number"
             disabled={mode === 'edit'}
           />
+          {fieldErrors.taxIdNumber && <span style={fieldErrorStyle}>{fieldErrors.taxIdNumber}</span>}
           {mode === 'edit' && (
             <small style={{ color: '#64748b', fontSize: 12 }}>Tax ID cannot be changed</small>
           )}
         </div>
         <div>
-          <label style={labelStyle}>Company Name *</label>
+          <label style={labelStyle}>Company Name <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.companyName}
-            onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, companyName: e.target.value });
+              if (fieldErrors.companyName) setFieldErrors(prev => ({ ...prev, companyName: '' }));
+            }}
+            style={fieldErrors.companyName ? errorInputStyle : inputStyle}
             placeholder="Enter company name"
           />
+          {fieldErrors.companyName && <span style={fieldErrorStyle}>{fieldErrors.companyName}</span>}
         </div>
         <div>
-          <label style={labelStyle}>Address *</label>
+          <label style={labelStyle}>Address <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.address}
-            onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, address: e.target.value });
+              if (fieldErrors.address) setFieldErrors(prev => ({ ...prev, address: '' }));
+            }}
+            style={fieldErrors.address ? errorInputStyle : inputStyle}
             placeholder="Enter address"
           />
+          {fieldErrors.address && <span style={fieldErrorStyle}>{fieldErrors.address}</span>}
         </div>
         <div>
           <label style={labelStyle}>Website</label>
@@ -400,14 +444,18 @@ export const ManufacturerModal = ({ isOpen, onClose, onSubmit, mode, initialData
           />
         </div>
         <div>
-          <label style={labelStyle}>Phone Number *</label>
+          <label style={labelStyle}>Phone Number <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.phoneNo}
-            onChange={(e) => setFormData({ ...formData, phoneNo: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, phoneNo: e.target.value });
+              if (fieldErrors.phoneNo) setFieldErrors(prev => ({ ...prev, phoneNo: '' }));
+            }}
+            style={fieldErrors.phoneNo ? errorInputStyle : inputStyle}
             placeholder="Enter phone number"
           />
+          {fieldErrors.phoneNo && <span style={fieldErrorStyle}>{fieldErrors.phoneNo}</span>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 8 }}>
           <button
@@ -551,6 +599,7 @@ export const SoftcopyModal = ({ isOpen, onClose, onSubmit, initialData, productN
     licenseKey: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (isOpen && initialData) {
@@ -558,13 +607,18 @@ export const SoftcopyModal = ({ isOpen, onClose, onSubmit, initialData, productN
     } else if (isOpen) {
       setFormData({ fileFormat: '', licenseKey: '' });
     }
+    setFieldErrors({});
   }, [isOpen, initialData]);
 
   const handleSubmit = async () => {
-    if (!formData.fileFormat.trim()) {
-      alert('File format is required');
+    const errors: Record<string, string> = {};
+    if (!formData.fileFormat.trim()) errors.fileFormat = 'File format is required';
+    
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
+    setFieldErrors({});
     setIsSubmitting(true);
     const success = await onSubmit(formData);
     setIsSubmitting(false);
@@ -577,11 +631,14 @@ export const SoftcopyModal = ({ isOpen, onClose, onSubmit, initialData, productN
     <ModalContainer isOpen={isOpen} onClose={onClose} title={`Edit Softcopy${productName ? `: ${productName}` : ''}`}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <label style={labelStyle}>File Format *</label>
+          <label style={labelStyle}>File Format <span style={{ color: '#ef4444' }}>*</span></label>
           <select
             value={formData.fileFormat}
-            onChange={(e) => setFormData({ ...formData, fileFormat: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, fileFormat: e.target.value });
+              if (fieldErrors.fileFormat) setFieldErrors(prev => ({ ...prev, fileFormat: '' }));
+            }}
+            style={fieldErrors.fileFormat ? errorInputStyle : inputStyle}
           >
             <option value="">Select file format</option>
             <option value="PDF">PDF</option>
@@ -591,6 +648,7 @@ export const SoftcopyModal = ({ isOpen, onClose, onSubmit, initialData, productN
             <option value="TXT">TXT</option>
             <option value="DOC">DOC</option>
           </select>
+          {fieldErrors.fileFormat && <span style={fieldErrorStyle}>{fieldErrors.fileFormat}</span>}
         </div>
         <div>
           <label style={labelStyle}>License Key</label>
@@ -649,6 +707,7 @@ export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: V
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (isOpen) {
@@ -658,22 +717,21 @@ export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: V
         setFormData({ code: '', expirationDate: '', discountPercentage: 0, dateIssued: new Date().toISOString().split('T')[0] });
       }
       setError(null);
+      setFieldErrors({});
     }
   }, [isOpen, mode, initialData]);
 
   const handleSubmit = async () => {
-    if (!formData.code.trim()) {
-      setError('Voucher code is required');
+    const errors: Record<string, string> = {};
+    if (!formData.code.trim()) errors.code = 'Voucher code is required';
+    if (!formData.expirationDate) errors.expirationDate = 'Expiration date is required';
+    if (formData.discountPercentage < 0 || formData.discountPercentage > 100) errors.discountPercentage = 'Discount must be between 0 and 100';
+    
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
-    if (!formData.expirationDate) {
-      setError('Expiration date is required');
-      return;
-    }
-    if (formData.discountPercentage < 0 || formData.discountPercentage > 100) {
-      setError('Discount must be between 0 and 100');
-      return;
-    }
+    setFieldErrors({});
     setError(null);
     setIsSubmitting(true);
     try {
@@ -697,27 +755,35 @@ export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: V
           </div>
         )}
         <div>
-          <label style={labelStyle}>Voucher Code *</label>
+          <label style={labelStyle}>Voucher Code <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.code}
-            onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, code: e.target.value });
+              if (fieldErrors.code) setFieldErrors(prev => ({ ...prev, code: '' }));
+            }}
+            style={fieldErrors.code ? errorInputStyle : inputStyle}
             placeholder="e.g., SAVE20"
             disabled={mode === 'edit'}
           />
+          {fieldErrors.code && <span style={fieldErrorStyle}>{fieldErrors.code}</span>}
         </div>
         <div>
-          <label style={labelStyle}>Discount Percentage *</label>
+          <label style={labelStyle}>Discount Percentage <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="number"
             value={formData.discountPercentage}
-            onChange={(e) => setFormData({ ...formData, discountPercentage: parseFloat(e.target.value) || 0 })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, discountPercentage: parseFloat(e.target.value) || 0 });
+              if (fieldErrors.discountPercentage) setFieldErrors(prev => ({ ...prev, discountPercentage: '' }));
+            }}
+            style={fieldErrors.discountPercentage ? errorInputStyle : inputStyle}
             min={0}
             max={100}
             step={0.01}
           />
+          {fieldErrors.discountPercentage && <span style={fieldErrorStyle}>{fieldErrors.discountPercentage}</span>}
         </div>
         <div>
           <label style={labelStyle}>Date Issued (when voucher becomes active)</label>
@@ -729,13 +795,17 @@ export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: V
           />
         </div>
         <div>
-          <label style={labelStyle}>Expiration Date *</label>
+          <label style={labelStyle}>Expiration Date <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="date"
             value={formData.expirationDate}
-            onChange={(e) => setFormData({ ...formData, expirationDate: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, expirationDate: e.target.value });
+              if (fieldErrors.expirationDate) setFieldErrors(prev => ({ ...prev, expirationDate: '' }));
+            }}
+            style={fieldErrors.expirationDate ? errorInputStyle : inputStyle}
           />
+          {fieldErrors.expirationDate && <span style={fieldErrorStyle}>{fieldErrors.expirationDate}</span>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 8 }}>
           <button
@@ -790,6 +860,7 @@ export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Sta
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (isOpen) {
@@ -799,36 +870,26 @@ export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Sta
         setFormData({ staffId: '', fullName: '', username: '', email: '', password: '', role: 'Sales', salary: 0 });
       }
       setError(null);
+      setFieldErrors({});
     }
   }, [isOpen, mode, initialData]);
 
   const handleSubmit = async () => {
+    const errors: Record<string, string> = {};
     if (mode === 'add') {
-      if (!formData.staffId.trim()) {
-        setError('Staff ID is required');
-        return;
-      }
-      if (!formData.username.trim()) {
-        setError('Username is required');
-        return;
-      }
-      if (!formData.password) {
-        setError('Password is required');
-        return;
-      }
+      if (!formData.staffId.trim()) errors.staffId = 'Staff ID is required';
+      if (!formData.username.trim()) errors.username = 'Username is required';
+      if (!formData.password) errors.password = 'Password is required';
     }
-    if (!formData.fullName.trim()) {
-      setError('Full name is required');
+    if (!formData.fullName.trim()) errors.fullName = 'Full name is required';
+    if (!formData.email.trim()) errors.email = 'Email is required';
+    if (formData.salary < 0) errors.salary = 'Salary must be non-negative';
+    
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
-    if (!formData.email.trim()) {
-      setError('Email is required');
-      return;
-    }
-    if (formData.salary < 0) {
-      setError('Salary must be non-negative');
-      return;
-    }
+    setFieldErrors({});
     setError(null);
     setIsSubmitting(true);
     try {
@@ -854,60 +915,82 @@ export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Sta
         {mode === 'add' && (
           <>
             <div>
-              <label style={labelStyle}>Staff ID *</label>
+              <label style={labelStyle}>Staff ID <span style={{ color: '#ef4444' }}>*</span></label>
               <input
                 type="text"
                 value={formData.staffId}
-                onChange={(e) => setFormData({ ...formData, staffId: e.target.value })}
-                style={inputStyle}
+                onChange={(e) => {
+                  setFormData({ ...formData, staffId: e.target.value });
+                  if (fieldErrors.staffId) setFieldErrors(prev => ({ ...prev, staffId: '' }));
+                }}
+                style={fieldErrors.staffId ? errorInputStyle : inputStyle}
                 placeholder="e.g., STF0001"
                 maxLength={7}
               />
+              {fieldErrors.staffId && <span style={fieldErrorStyle}>{fieldErrors.staffId}</span>}
             </div>
             <div>
-              <label style={labelStyle}>Username *</label>
+              <label style={labelStyle}>Username <span style={{ color: '#ef4444' }}>*</span></label>
               <input
                 type="text"
                 value={formData.username}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                style={inputStyle}
+                onChange={(e) => {
+                  setFormData({ ...formData, username: e.target.value });
+                  if (fieldErrors.username) setFieldErrors(prev => ({ ...prev, username: '' }));
+                }}
+                style={fieldErrors.username ? errorInputStyle : inputStyle}
                 placeholder="Enter username"
               />
+              {fieldErrors.username && <span style={fieldErrorStyle}>{fieldErrors.username}</span>}
             </div>
           </>
         )}
         <div>
-          <label style={labelStyle}>Full Name *</label>
+          <label style={labelStyle}>Full Name <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="text"
             value={formData.fullName}
-            onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, fullName: e.target.value });
+              if (fieldErrors.fullName) setFieldErrors(prev => ({ ...prev, fullName: '' }));
+            }}
+            style={fieldErrors.fullName ? errorInputStyle : inputStyle}
             placeholder="Enter full name"
           />
+          {fieldErrors.fullName && <span style={fieldErrorStyle}>{fieldErrors.fullName}</span>}
         </div>
         <div>
-          <label style={labelStyle}>Email *</label>
+          <label style={labelStyle}>Email <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="email"
             value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, email: e.target.value });
+              if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
+            }}
+            style={fieldErrors.email ? errorInputStyle : inputStyle}
             placeholder="Enter email"
           />
+          {fieldErrors.email && <span style={fieldErrorStyle}>{fieldErrors.email}</span>}
         </div>
         <div>
-          <label style={labelStyle}>{mode === 'add' ? 'Password *' : 'New Password (leave blank to keep current)'}</label>
+          <label style={labelStyle}>
+            {mode === 'add' ? <>Password <span style={{ color: '#ef4444' }}>*</span></> : 'New Password (leave blank to keep current)'}
+          </label>
           <input
             type="password"
             value={formData.password}
-            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, password: e.target.value });
+              if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: '' }));
+            }}
+            style={fieldErrors.password ? errorInputStyle : inputStyle}
             placeholder={mode === 'add' ? 'Enter password' : 'Enter new password (optional)'}
           />
+          {fieldErrors.password && <span style={fieldErrorStyle}>{fieldErrors.password}</span>}
         </div>
         <div>
-          <label style={labelStyle}>Role *</label>
+          <label style={labelStyle}>Role <span style={{ color: '#ef4444' }}>*</span></label>
           <select
             value={formData.role}
             onChange={(e) => setFormData({ ...formData, role: e.target.value })}
@@ -919,15 +1002,19 @@ export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Sta
           </select>
         </div>
         <div>
-          <label style={labelStyle}>Salary *</label>
+          <label style={labelStyle}>Salary <span style={{ color: '#ef4444' }}>*</span></label>
           <input
             type="number"
             value={formData.salary}
-            onChange={(e) => setFormData({ ...formData, salary: parseFloat(e.target.value) || 0 })}
-            style={inputStyle}
+            onChange={(e) => {
+              setFormData({ ...formData, salary: parseFloat(e.target.value) || 0 });
+              if (fieldErrors.salary) setFieldErrors(prev => ({ ...prev, salary: '' }));
+            }}
+            style={fieldErrors.salary ? errorInputStyle : inputStyle}
             min={0}
             step={0.01}
           />
+          {fieldErrors.salary && <span style={fieldErrorStyle}>{fieldErrors.salary}</span>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 8 }}>
           <button

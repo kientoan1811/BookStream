@@ -3,6 +3,45 @@ import { createPortal } from 'react-dom';
 import { apiClient } from '../../services/ApiClient';
 import type { ManufacturerItem } from '../../types';
 
+// Helper function to determine if we should show a user-friendly error
+const getFriendlyError = (err: any): string | null => {
+  const message = err?.response?.data?.detail || err?.message || '';
+  
+  // Don't show friendly error for missing/required field checks (these have inline validation)
+  const requiredPatterns = [
+    /required/i,
+    /missing/i,
+    /cannot be null/i,
+    /cannot be empty/i,
+    /must be provided/i,
+    /is required/i,
+  ];
+  
+  for (const pattern of requiredPatterns) {
+    if (pattern.test(message)) {
+      return null; // Don't show toast for required field errors
+    }
+  }
+  
+  // Show friendly error for constraint/validation errors
+  const constraintPatterns = [
+    { pattern: /duplicate/i, message: 'This item already exists' },
+    { pattern: /unique constraint/i, message: 'A record with these details already exists' },
+    { pattern: /foreign key/i, message: 'Referenced item does not exist' },
+    { pattern: /check constraint/i, message: 'Invalid value provided' },
+    { pattern: /out of range/i, message: 'Value is out of acceptable range' },
+  ];
+  
+  for (const { pattern, message: friendlyMsg } of constraintPatterns) {
+    if (pattern.test(message)) {
+      return friendlyMsg;
+    }
+  }
+  
+  // Return the original message for other errors
+  return message || 'An unexpected error occurred';
+};
+
 // Types
 interface Manufacturer {
   id: string;
@@ -362,6 +401,8 @@ const CategoryTags = ({ selectedCategories, onChange, categories }: CategoryTags
 // Main Modal Component
 const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: AddNonBookModalProps) => {
   const [formData, setFormData] = useState<NonBookFormData>({ ...initialFormData, ...initialData });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   
   // Data from API
   const [manufacturers, setManufacturers] = useState<Manufacturer[]>([]);
@@ -453,18 +494,49 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
   useEffect(() => {
     if (isOpen) {
       setFormData({ ...initialFormData, ...initialData });
+      setFieldErrors({});
+      setSubmitError(null);
     }
   }, [isOpen, initialData]);
 
   const resetForm = () => {
     setFormData({ ...initialFormData });
+    setFieldErrors({});
+    setSubmitError(null);
+  };
+
+  const validateFields = (): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    if (!formData.name.trim()) errors.name = 'Product name is required';
+    if (!formData.manufacturerId && !formData.manufacturerName.trim()) errors.manufacturer = 'Manufacturer is required';
+    if (!formData.nonBookType) errors.nonBookType = 'Product type is required';
+    if (!formData.nonBookBrand.trim()) errors.nonBookBrand = 'Brand is required';
+    if (!formData.nonBookMaterial.trim()) errors.nonBookMaterial = 'Material is required';
+    if (formData.categories.length === 0) errors.categories = 'At least one category is required';
+    return errors;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await onSubmit(formData);
-    if (success) {
-      resetForm();
+    
+    const errors = validateFields();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
+    setSubmitError(null);
+    
+    try {
+      const success = await onSubmit(formData);
+      if (success) {
+        resetForm();
+      }
+    } catch (err: any) {
+      const friendlyError = getFriendlyError(err);
+      if (friendlyError) {
+        setSubmitError(friendlyError);
+      }
     }
   };
 
@@ -487,6 +559,12 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
         ) : (
         <div className="modal-body">
           <form onSubmit={handleSubmit} id="add-nonbook-form" className="modal-form">
+            {/* Submit Error Display */}
+            {submitError && (
+              <div className="error-banner">
+                {submitError}
+              </div>
+            )}
             {/* GENERAL INFORMATION */}
             <div className="form-card">
               <h3 className="form-card-title">General Information</h3>
@@ -497,10 +575,14 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, name: e.target.value });
+                    if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+                  }}
                   placeholder="Enter product name"
-                  required
+                  className={fieldErrors.name ? 'input-error' : ''}
                 />
+                {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
               </div>
               <div className="form-field">
                 <label>Description</label>
@@ -548,6 +630,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                     manufacturerName: value,
                     manufacturerId: item?.id ?? null,
                   });
+                  if (fieldErrors.manufacturer) setFieldErrors(prev => ({ ...prev, manufacturer: '' }));
                 }}
                 items={manufacturers.map((m) => ({ id: m.id, title: m.name, subtitle: m.address }))}
                 placeholder="Search manufacturers..."
@@ -560,6 +643,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                 isCreating={isCreatingManufacturer}
                 createdEntity={createdManufacturer}
               />
+              {fieldErrors.manufacturer && <span className="field-error">{fieldErrors.manufacturer}</span>}
             </div>
 
             {/* NON-BOOK DETAILS */}
@@ -572,8 +656,11 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                   </label>
                   <select
                     value={formData.nonBookType}
-                    onChange={(e) => setFormData({ ...formData, nonBookType: e.target.value })}
-                    required
+                    onChange={(e) => {
+                      setFormData({ ...formData, nonBookType: e.target.value });
+                      if (fieldErrors.nonBookType) setFieldErrors(prev => ({ ...prev, nonBookType: '' }));
+                    }}
+                    className={fieldErrors.nonBookType ? 'input-error' : ''}
                   >
                     <option value="">Select type</option>
                     <option value="Accessory">Accessory</option>
@@ -584,15 +671,21 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                     <option value="Art Supply">Art Supply</option>
                     <option value="Other">Other</option>
                   </select>
+                  {fieldErrors.nonBookType && <span className="field-error">{fieldErrors.nonBookType}</span>}
                 </div>
                 <div className="form-field">
                   <label>Brand <span style={{ color: '#ef4444' }}>*</span></label>
                   <input
                     type="text"
                     value={formData.nonBookBrand}
-                    onChange={(e) => setFormData({ ...formData, nonBookBrand: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, nonBookBrand: e.target.value });
+                      if (fieldErrors.nonBookBrand) setFieldErrors(prev => ({ ...prev, nonBookBrand: '' }));
+                    }}
                     placeholder="Enter brand name"
+                    className={fieldErrors.nonBookBrand ? 'input-error' : ''}
                   />
+                  {fieldErrors.nonBookBrand && <span className="field-error">{fieldErrors.nonBookBrand}</span>}
                 </div>
               </div>
               <div className="form-field">
@@ -600,16 +693,25 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                 <input
                   type="text"
                   value={formData.nonBookMaterial}
-                  onChange={(e) => setFormData({ ...formData, nonBookMaterial: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, nonBookMaterial: e.target.value });
+                    if (fieldErrors.nonBookMaterial) setFieldErrors(prev => ({ ...prev, nonBookMaterial: '' }));
+                  }}
                   placeholder="e.g., Plastic, Metal, Wood, Paper"
+                  className={fieldErrors.nonBookMaterial ? 'input-error' : ''}
                 />
+                {fieldErrors.nonBookMaterial && <span className="field-error">{fieldErrors.nonBookMaterial}</span>}
               </div>
 
               <CategoryTags
                 selectedCategories={formData.categories}
-                onChange={(cats) => setFormData({ ...formData, categories: cats })}
+                onChange={(cats) => {
+                  setFormData({ ...formData, categories: cats });
+                  if (fieldErrors.categories) setFieldErrors(prev => ({ ...prev, categories: '' }));
+                }}
                 categories={categories}
               />
+              {fieldErrors.categories && <span className="field-error">{fieldErrors.categories}</span>}
             </div>
           </form>
         </div>
@@ -918,6 +1020,27 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
           background: #f8fafc;
           border-radius: 0 0 16px 16px;
           flex-shrink: 0;
+        }
+
+        /* Error styles */
+        .error-banner {
+          background: #fef2f2;
+          color: #dc2626;
+          padding: 12px 16px;
+          border-radius: 8px;
+          font-size: 14px;
+          margin-bottom: 16px;
+        }
+
+        .input-error {
+          border-color: #ef4444 !important;
+        }
+
+        .field-error {
+          color: #ef4444;
+          font-size: 12px;
+          margin-top: 4px;
+          display: block;
         }
       `}</style>
     </div>,

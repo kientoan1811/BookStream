@@ -47,7 +47,7 @@ def test_engine():
     # Create all tables
     Base.metadata.create_all(engine)
     
-    # Create database functions
+    # Create database functions and stored procedures
     with engine.connect() as conn:
         # Create get_sold_a_product_type function
         conn.execute(text("""
@@ -75,6 +75,70 @@ def test_engine():
                   AND pay.status = 'Completed';
                 
                 RETURN v_qty;
+            END
+        """))
+        
+        # Create sp_get_admin_product_details stored procedure
+        conn.execute(text("""
+            DROP PROCEDURE IF EXISTS sp_get_admin_product_details
+        """))
+        conn.execute(text("""
+            CREATE PROCEDURE sp_get_admin_product_details(
+                IN p_product_id BIGINT,
+                IN p_filter_type VARCHAR(20)
+            )
+            BEGIN
+                SELECT
+                    p.product_id,
+                    p.name,
+                    p.price,
+                    p.stock_quantity,
+                    p.tax_id_number,
+                    CASE
+                        WHEN b.product_id IS NOT NULL THEN 'book'
+                        WHEN nb.product_id IS NOT NULL THEN 'non_book'
+                        ELSE 'product'
+                    END AS product_type,
+                    pub.name AS publisher,
+                    m.company_name AS manufacturer,
+                    nb.item_type AS non_book_type,
+                    nb.material AS non_book_material,
+                    nb.brand AS non_book_brand,
+                    GROUP_CONCAT(DISTINCT pc.category) AS category_names,
+                    GROUP_CONCAT(DISTINCT a.full_name) AS author_names,
+                    COALESCE(get_sold_a_product_type(p.product_id), 0) AS sold_quantity,
+                    CASE
+                        WHEN p.stock_quantity = 0 THEN 'out_of_stock'
+                        WHEN p.stock_quantity < 10 THEN 'low_stock'
+                        ELSE 'ok'
+                    END AS stock_status
+                FROM product p
+                LEFT JOIN book b ON b.product_id = p.product_id
+                LEFT JOIN publisher pub ON pub.publisher_id = b.publisher_id
+                LEFT JOIN manufacturer m ON m.tax_id_number = p.tax_id_number
+                LEFT JOIN non_book nb ON nb.product_id = p.product_id
+                LEFT JOIN product_category pc ON pc.product_id = p.product_id
+                LEFT JOIN book_author ba ON ba.product_id = p.product_id
+                LEFT JOIN authors a ON a.author_id = ba.author_id
+                WHERE
+                    (p_product_id IS NULL OR p.product_id = p_product_id)
+                    AND (p_filter_type IS NULL OR p_filter_type = '' 
+                         OR (p_filter_type = 'book' AND b.product_id IS NOT NULL)
+                         OR (p_filter_type = 'non_book' AND nb.product_id IS NOT NULL))
+                GROUP BY
+                    p.product_id,
+                    p.name,
+                    p.price,
+                    p.stock_quantity,
+                    p.tax_id_number,
+                    b.product_id,
+                    nb.product_id,
+                    pub.name,
+                    m.company_name,
+                    nb.item_type,
+                    nb.material,
+                    nb.brand
+                ORDER BY p.product_id;
             END
         """))
         conn.commit()
