@@ -398,8 +398,66 @@ def query_orders(db: Session, params: OrderQueryParams) -> List[dict]:
 def calculate_order_totals(db: Session, request: OrderCalculationRequest) -> OrderCalculationResponse:
     """
     Calculate order subtotal, discount, and total.
-    ALL calculation logic is here in backend - frontend just displays results.
+    Uses stored procedure: sp_calculate_order_totals
     """
+    # Build comma-separated lists for the stored procedure
+    product_ids = ','.join(str(item.get('productId') or item.get('product_id')) for item in request.items)
+    quantities = ','.join(str(item.get('quantity', 0)) for item in request.items)
+    
+    if not product_ids:
+        # No items - return zeros
+        return OrderCalculationResponse(
+            subtotal=0.0,
+            subtotal_formatted=format_currency_vnd(0),
+            discount_amount=0.0,
+            discount_amount_formatted=format_currency_vnd(0),
+            discount_percentage=0.0,
+            total=0.0,
+            total_formatted=format_currency_vnd(0),
+            item_count=0,
+            unit_count=0,
+            voucher_code=None
+        )
+    
+    try:
+        # Call the stored procedure
+        rows = fetch_all(
+            db,
+            "CALL sp_calculate_order_totals(:voucher_id, :product_ids, :quantities)",
+            {
+                "voucher_id": request.voucher_id,
+                "product_ids": product_ids,
+                "quantities": quantities
+            }
+        )
+        
+        if rows:
+            row = rows[0]
+            subtotal = float(row.get('subtotal') or 0)
+            discount_amount = float(row.get('discount_amount') or 0)
+            discount_percentage = float(row.get('discount_percentage') or 0)
+            total = float(row.get('total') or 0)
+            item_count = int(row.get('item_count') or 0)
+            unit_count = int(row.get('unit_count') or 0)
+            voucher_code = row.get('voucher_code')
+            
+            return OrderCalculationResponse(
+                subtotal=subtotal,
+                subtotal_formatted=format_currency_vnd(subtotal),
+                discount_amount=discount_amount,
+                discount_amount_formatted=format_currency_vnd(discount_amount),
+                discount_percentage=discount_percentage,
+                total=total,
+                total_formatted=format_currency_vnd(total),
+                item_count=item_count,
+                unit_count=unit_count,
+                voucher_code=voucher_code
+            )
+    except Exception:
+        # Fallback to Python calculation if stored procedure fails
+        pass
+    
+    # Fallback: Python calculation
     subtotal = Decimal('0')
     item_count = len(request.items)
     unit_count = 0

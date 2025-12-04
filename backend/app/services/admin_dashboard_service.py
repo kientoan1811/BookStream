@@ -280,6 +280,10 @@ def get_sales_summary(
     """
     Get sales summary by product within a date range.
     Uses stored procedure: sp_manager_sales_summary
+    
+    Returns:
+    - grossRevenue: total quantity * price (before discount)
+    - netRevenue: revenue after voucher discount (allocated per product)
     """
     rows = fetch_all(
         db,
@@ -297,6 +301,7 @@ def get_sales_summary(
             "totalOrders": row["total_orders"],
             "totalQuantity": int(row["total_quantity"] or 0),
             "grossRevenue": float(row["gross_revenue"] or 0),
+            "netRevenue": float(row.get("associated_net_revenue") or 0),
         }
         for row in rows
     ]
