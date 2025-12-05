@@ -512,6 +512,8 @@ def query_orders(db: Session, params: OrderQueryParams) -> List[dict]:
             "shippingAddress": row.get("shipping_address"),
             "shippingMethod": row.get("shipping_method"),
             "shippingStatus": row.get("shipping_status"),
+            "voucherCode": row.get("voucher_code"),
+            "voucherDiscount": float(row["voucher_discount"]) if row.get("voucher_discount") else None,
             "itemCount": row.get("item_count") or 0,
             "itemsTotal": total,
             "itemsTotalFormatted": format_currency_vnd(total),

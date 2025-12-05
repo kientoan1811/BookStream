@@ -379,7 +379,7 @@ def get_related_books(db: Session, product_id: int) -> List[BookSummary]:
     response = list_books(
         db=db,
         categories=categories[:1],
-        publisher=None,
+        publishers=None,
         min_price=None,
         max_price=None,
         min_rating=None,
