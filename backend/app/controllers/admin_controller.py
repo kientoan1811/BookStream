@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -206,67 +205,3 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)):
 @router.get("/dashboard/summary", response_model=AdminDashboardOverview)
 def dashboard_overview(db: Session = Depends(get_db)):
     return admin_dashboard_service.get_dashboard_overview(db)
-
-
-# =============================================================================
-# MANAGER REPORTS - Uses stored procedures for complex analytics
-# =============================================================================
-
-@router.get("/reports/sales-summary")
-def get_sales_summary_report(
-    start_date: date = Query(..., description="Start date for the report"),
-    end_date: date = Query(..., description="End date for the report"),
-    min_revenue: float = Query(0, description="Minimum gross revenue filter"),
-    db: Session = Depends(get_db),
-):
-    """
-    Get sales summary by product within a date range.
-    Uses stored procedure: sp_manager_sales_summary
-    
-    Returns gross revenue and net revenue (after voucher) per product.
-    """
-    if start_date > end_date:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Start date cannot be after end date"
-        )
-    return admin_dashboard_service.get_sales_summary(db, start_date, end_date, min_revenue)
-
-
-@router.get("/reports/customer-segmentation")
-def get_customer_segmentation_report(
-    start_date: date = Query(..., description="Start date for the report"),
-    end_date: date = Query(..., description="End date for the report"),
-    min_total: float = Query(0, description="Minimum total spent filter"),
-    min_orders: int = Query(1, description="Minimum number of orders filter"),
-    db: Session = Depends(get_db),
-):
-    """
-    Get customer segmentation (Gold/Silver/Bronze) based on spending.
-    Uses stored procedure: sp_manager_customer_segmentation
-    
-    Segments:
-    - Gold: >= 1,000,000 VND
-    - Silver: >= 200,000 VND
-    - Bronze: < 200,000 VND
-    """
-    if start_date > end_date:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Start date cannot be after end date"
-        )
-    return admin_customer_service.get_customer_segmentation(
-        db, start_date, end_date, min_total, min_orders
-    )
-
-
-@router.get("/reports/young-customers")
-def get_young_customers_report(
-    max_age: int = Query(..., description="Maximum age of customers to include", ge=1),
-    db: Session = Depends(get_db),
-):
-    """
-    Get customers younger than specified age.
-    Uses stored procedure: sp_get_young_customers
-    """
-    return admin_customer_service.get_young_customers(db, max_age)

@@ -85,10 +85,34 @@ The following stored procedures from `database/stored_procedures.sql` are integr
 | `sp_list_orders(search, status_filter, sort_by, sort_dir)` | `admin_order_service.py` - `list_orders()`, `query_orders()` | List orders with search, filter, and sort |
 | `sp_get_order_details(order_id)` | `admin_order_service.py` - `get_order_by_id()` | Get detailed order information |
 | `sp_get_order_items(order_id)` | `admin_order_service.py` - `get_order_by_id()` | Get order line items |
-| `sp_update_order_status(order_id, new_status)` | `admin_order_service.py` - `update_order_status()` | Update order and payment status |
-| `sp_create_order(customer_id, staff_id, voucher_id, ...)` | `admin_order_service.py` - `create_order_for_customer()` | Create new order with payment and shipping (transactional) |
-| `sp_add_order_item(order_id, product_id, quantity)` | `admin_order_service.py` - `create_order_for_customer()` | Add item to order with stock validation |
+| `sp_update_order_status(order_id, new_status)` | `admin_order_service.py` - `update_order_status()` | Update order and payment status (transactional) |
 | `sp_calculate_order_totals(voucher_id, product_ids, quantities)` | `admin_order_service.py` - `calculate_order_totals()` | Calculate order subtotal, discount, and total |
+| `sp_create_product_full(name, desc, price, stock, ...)` | `admin_product_service.py` - `create_product()` | Create product (book/non-book) with categories, authors, formats (transactional) |
+| `sp_update_product_full(product_id, name, desc, price, ...)` | `admin_product_service.py` - `update_product()` | Update product with all related data (transactional) |
+| `sp_delete_product(product_id)` | `admin_product_service.py` - `delete_product()` | Delete product (CASCADE handles child tables, transactional) |
+| `sp_create_order_full(customer_id, staff_id, voucher_id, ..., item_list)` | `admin_order_service.py` - `create_order_for_customer()` | **Atomic** order creation: order + items + payment + shipping in single transaction. Item list format: `"product_id:quantity,..."` |
+| `sp_update_order_full(order_id, new_status, shipping_address, shipping_method, item_list)` | `admin_order_service.py` - `update_order_status()`, `update_order_full()` | **Atomic** order update: status, shipping, and item replacement (restores old stock, deducts new) |
+| `sp_delete_order(order_id)` | `admin_order_service.py` - `delete_order()` | **Atomic** order deletion: restores stock for all items, deletes order and related records |
+| `sp_list_customers()` | `admin_customer_service.py` - `list_customers()` | List all customers with order count and total spent |
+| `sp_delete_customer(customer_id)` | `admin_customer_service.py` - `delete_customer()` | **Atomic** customer deletion: removes customer and all related records |
+| `sp_list_reviews()` | `admin_review_service.py` - `list_reviews()` | List all reviews with customer and product info |
+| `sp_delete_review(review_id)` | `admin_review_service.py` - `delete_review()` | Delete a review |
+| `sp_list_staff()` | `admin_staff_service.py` - `list_staff()` | List all staff members |
+| `sp_query_staff(search, role_filter, sort_by, sort_dir)` | `admin_staff_service.py` - `query_staff()` | Query staff with filtering and sorting |
+| `sp_create_staff(staff_id, full_name, username, ...)` | `admin_staff_service.py` - `create_staff()` | Create a new staff member |
+| `sp_update_staff(staff_id, email, full_name, ...)` | `admin_staff_service.py` - `update_staff()` | Update staff details |
+| `sp_delete_staff(staff_id, force)` | `admin_staff_service.py` - `delete_staff()` | **Atomic** staff deletion with dependency handling |
+| `sp_list_vouchers()` | `admin_voucher_service.py` - `list_vouchers()` | List all vouchers |
+| `sp_query_vouchers(search, status_filter, sort_by, sort_dir)` | `admin_voucher_service.py` - `query_vouchers()` | Query vouchers with filtering and sorting |
+| `sp_create_voucher(code, expiration_date, discount, date_issued)` | `admin_voucher_service.py` - `create_voucher()` | Create a new voucher |
+| `sp_update_voucher(voucher_id, code, expiration_date, ...)` | `admin_voucher_service.py` - `update_voucher()` | Update voucher details |
+| `sp_delete_voucher(voucher_id, force)` | `admin_voucher_service.py` - `delete_voucher()` | **Atomic** voucher deletion with dependency handling |
+| `sp_assign_voucher_to_customer(voucher_id, customer_id, quantity)` | `admin_voucher_service.py` - `assign_voucher_to_customer()` | Assign/update voucher for customer |
+| `sp_unassign_voucher_from_customer(voucher_id, customer_id)` | `admin_voucher_service.py` - `unassign_voucher_from_customer()` | Remove voucher assignment |
+| `sp_authenticate_staff(username)` | `auth_service.py` - `authenticate_staff()` | Get staff credentials for authentication |
+| `sp_change_staff_password(staff_id, new_password_hash)` | `auth_service.py` - `change_staff_password()` | Change staff password |
+| `sp_get_staff_profile(staff_id)` | `auth_service.py` - `get_staff_profile()` | Get staff profile by ID |
+| `sp_update_staff_profile(staff_id, full_name, email, salary)` | `auth_service.py` - `update_staff_profile()` | Update staff profile (limited fields) |
 
 ## 7. Database Indexes
 
