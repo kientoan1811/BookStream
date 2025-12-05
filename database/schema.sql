@@ -175,14 +175,15 @@ CREATE TABLE book_author (
 CREATE TABLE customer_order (
                                 order_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                                 customer_id BIGINT UNSIGNED NOT NULL,
-                                staff_id CHAR(7) NOT NULL,
+                                staff_id CHAR(7),
                                 voucher_id INT UNSIGNED,
                                 order_status ENUM('Pending','Processing','Completed','Cancelled') NOT NULL DEFAULT 'Pending',
                                 order_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                 CONSTRAINT fk_order_customer FOREIGN KEY (customer_id)
                                     REFERENCES customer (customer_id),
                                 CONSTRAINT fk_order_staff FOREIGN KEY (staff_id)
-                                    REFERENCES staff (staff_id),
+                                    REFERENCES staff (staff_id)
+                                    ON DELETE SET NULL,
                                 CONSTRAINT fk_order_voucher FOREIGN KEY (voucher_id)
                                     REFERENCES voucher (voucher_id)
 );

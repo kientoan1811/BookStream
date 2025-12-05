@@ -36,11 +36,11 @@ const LoginPage = () => {
       <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           Username
-          <input value={staffLogin.username} onChange={(event) => setStaffLogin({ ...staffLogin, username: event.target.value })} />
+          <input value={staffLogin.username} onChange={(event) => setStaffLogin({ ...staffLogin, username: event.target.value })} maxLength={50} />
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           Password
-          <input type="password" value={staffLogin.password} onChange={(event) => setStaffLogin({ ...staffLogin, password: event.target.value })} />
+          <input type="password" value={staffLogin.password} onChange={(event) => setStaffLogin({ ...staffLogin, password: event.target.value })} maxLength={255} />
         </label>
         {staffError && <p style={{ color: '#dc2626', marginTop: 4 }}>{staffError}</p>}
         <button className="btn btn-primary" style={{ width: '100%', marginTop: 8 }} onClick={handleStaffLogin} disabled={submitting}>

@@ -26,17 +26,11 @@ CREATE TRIGGER trg_format_staff_id
 BEFORE INSERT ON customer_order
 FOR EACH ROW
 BEGIN
-    DECLARE next_suffix INT;
-
-    IF NEW.staff_id IS NULL OR NEW.staff_id = '' THEN
-        SELECT COALESCE(MAX(CAST(SUBSTRING(staff_id, 4) AS UNSIGNED)), 0) + 1
-        INTO next_suffix
-        FROM staff;
-        SET NEW.staff_id = CONCAT('EMP', LPAD(next_suffix, 3, '0'));
-
-    ELSEIF NEW.staff_id REGEXP '^[0-9]+$' THEN
+    -- Only format staff_id if it's a numeric string (e.g., '2' -> 'EMP002')
+    -- Allow NULL values (for orders where staff was deleted)
+    IF NEW.staff_id IS NOT NULL AND NEW.staff_id <> '' AND NEW.staff_id REGEXP '^[0-9]+$' THEN
         SET NEW.staff_id = CONCAT('EMP', LPAD(NEW.staff_id, 3, '0'));
-        END IF;
+    END IF;
 END$$
 DELIMITER ;
 

@@ -153,9 +153,58 @@ def update_staff(db: Session, staff_id: str, payload: StaffUpdateRequest) -> Sta
     )
 
 
-def delete_staff(db: Session, staff_id: str) -> None:
+def delete_staff(db: Session, staff_id: str, force: bool = False) -> None:
+    """
+    Delete a staff member.
+    
+    If force=False and staff has related records (orders or supervisions), raise an error with info.
+    If force=True, delete anyway (CASCADE will remove supervisions, SET NULL on orders).
+    """
     exists = fetch_one(db, "SELECT staff_id FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id})
     if not exists:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    
+    # Check for related orders
+    order_check = fetch_all(
+        db,
+        """
+        SELECT order_id 
+        FROM customer_order 
+        WHERE staff_id = :staff_id
+        ORDER BY order_id
+        LIMIT 10
+        """,
+        {"staff_id": staff_id}
+    )
+    
+    # Check for supervision relationships (as supervisor or supervisee)
+    supervision_check = fetch_all(
+        db,
+        """
+        SELECT supervisor_id, supervisee_id 
+        FROM staff_supervision 
+        WHERE supervisor_id = :staff_id OR supervisee_id = :staff_id
+        LIMIT 10
+        """,
+        {"staff_id": staff_id}
+    )
+    
+    if (order_check or supervision_check) and not force:
+        details = []
+        if order_check:
+            order_ids = [str(row["order_id"]) for row in order_check]
+            order_list = ", ".join(order_ids)
+            if len(order_check) >= 10:
+                order_list += "..."
+            details.append(f"orders #{order_list}")
+        if supervision_check:
+            sup_count = len(supervision_check)
+            details.append(f"{sup_count} supervision relationship(s)")
+        
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Staff is related to: {'; '.join(details)}"
+        )
+    
     execute(db, "DELETE FROM staff WHERE staff_id = :staff_id", {"staff_id": staff_id})
     db.commit()

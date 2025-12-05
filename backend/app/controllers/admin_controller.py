@@ -176,8 +176,8 @@ def update_staff(
 
 
 @router.delete("/staff/{staff_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_staff_member(staff_id: str, db: Session = Depends(get_db)):
-    admin_staff_service.delete_staff(db, staff_id)
+def delete_staff_member(staff_id: str, force: bool = False, db: Session = Depends(get_db)):
+    admin_staff_service.delete_staff(db, staff_id, force=force)
     return None
 
 

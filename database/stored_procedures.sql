@@ -248,7 +248,8 @@ BEGIN
     FROM order_product op
     JOIN product p ON p.product_id = op.product_id
     JOIN customer_order co ON co.order_id = op.order_id
-    WHERE co.order_status = 'Completed'
+    JOIN payment pay ON pay.order_id = co.order_id
+    WHERE pay.status = 'Completed'
     GROUP BY p.product_id
     ORDER BY quantity DESC
     -- Use the input parameter here

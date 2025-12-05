@@ -89,8 +89,8 @@ interface BookFormData {
   // General Information
   name: string;
   description: string;
-  price: number;
-  stockQuantity: number;
+  price: number | '';
+  stockQuantity: number | '';
   // Manufacturer
   manufacturerId: string | null;
   manufacturerName: string;
@@ -121,8 +121,8 @@ interface BookFormData {
 const initialFormData: BookFormData = {
   name: '',
   description: '',
-  price: 0,
-  stockQuantity: 0,
+  price: '' as any,
+  stockQuantity: '' as any,
   manufacturerId: null,
   manufacturerName: '',
   status: 'active',
@@ -141,7 +141,7 @@ const initialFormData: BookFormData = {
   hardcopySize: '',
   hardcopyBinding: '',
   hasSoftcopy: false,
-  softcopyFileFormat: 'PDF',
+  softcopyFileFormat: '',
   softcopyLicenseKey: '',
 };
 
@@ -838,8 +838,11 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
     const errors: Record<string, string> = {};
     
     if (!formData.name?.trim()) errors.name = 'Product name is required';
+    if (formData.price === '' || formData.price === null || formData.price === undefined) errors.price = 'Price is required';
+    if (formData.stockQuantity === '' || formData.stockQuantity === null || formData.stockQuantity === undefined) errors.stock = 'Stock quantity is required';
     if (!formData.manufacturerId) errors.manufacturer = 'Manufacturer is required';
     if (!formData.isbn?.trim()) errors.isbn = 'ISBN is required';
+    if (!formData.publicationDate) errors.publicationDate = 'Publication date is required';
     if (!formData.publisherId) errors.publisher = 'Publisher is required';
     if (selectedAuthors.length === 0) errors.authors = 'At least one author is required';
     if (!formData.categories || formData.categories.length === 0) errors.categories = 'At least one category is required';
@@ -983,7 +986,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                     if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
                   }}
                   placeholder="Enter book title"
-                  required
+                  maxLength={255}
                   style={fieldErrors.name ? { borderColor: '#ef4444' } : {}}
                 />
                 {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
@@ -1005,11 +1008,15 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                   <input
                     type="number"
                     value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
-                    placeholder="0"
+                    onChange={(e) => {
+                      setFormData({ ...formData, price: e.target.value === '' ? '' as any : Number(e.target.value) });
+                      if (fieldErrors.price) setFieldErrors(prev => ({ ...prev, price: '' }));
+                    }}
+                    placeholder="Enter price"
                     min={0}
-                    required
+                    style={fieldErrors.price ? { borderColor: '#ef4444' } : {}}
                   />
+                  {fieldErrors.price && <span className="field-error">{fieldErrors.price}</span>}
                 </div>
                 <div className="form-field">
                   <label>
@@ -1018,11 +1025,15 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                   <input
                     type="number"
                     value={formData.stockQuantity}
-                    onChange={(e) => setFormData({ ...formData, stockQuantity: Number(e.target.value) })}
-                    placeholder="0"
+                    onChange={(e) => {
+                      setFormData({ ...formData, stockQuantity: e.target.value === '' ? '' as any : Number(e.target.value) });
+                      if (fieldErrors.stock) setFieldErrors(prev => ({ ...prev, stock: '' }));
+                    }}
+                    placeholder="Enter stock quantity"
                     min={0}
-                    required
+                    style={fieldErrors.stock ? { borderColor: '#ef4444' } : {}}
                   />
+                  {fieldErrors.stock && <span className="field-error">{fieldErrors.stock}</span>}
                 </div>
               </div>
               <SearchableDropdown
@@ -1081,7 +1092,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                       }}
                       placeholder="Enter ISBN (e.g., 978-3-16-148410-0)"
                       style={{ paddingLeft: 36, ...(fieldErrors.isbn ? { borderColor: '#ef4444' } : {}) }}
-                      required
+                      maxLength={20}
                     />
                   </div>
                   {fieldErrors.isbn && <span className="field-error">{fieldErrors.isbn}</span>}
@@ -1109,11 +1120,14 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                     <input
                       type="date"
                       value={formData.publicationDate}
-                      onChange={(e) => setFormData({ ...formData, publicationDate: e.target.value })}
-                      style={{ paddingLeft: 36 }}
-                      required
+                      onChange={(e) => {
+                        setFormData({ ...formData, publicationDate: e.target.value });
+                        if (fieldErrors.publicationDate) setFieldErrors(prev => ({ ...prev, publicationDate: '' }));
+                      }}
+                      style={{ paddingLeft: 36, ...(fieldErrors.publicationDate ? { borderColor: '#ef4444' } : {}) }}
                     />
                   </div>
+                  {fieldErrors.publicationDate && <span className="field-error">{fieldErrors.publicationDate}</span>}
                 </div>
               </div>
 
@@ -1164,6 +1178,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                   value={formData.edition}
                   onChange={(e) => setFormData({ ...formData, edition: e.target.value })}
                   placeholder="e.g., First Edition, Revised"
+                  maxLength={50}
                 />
               </div>
 
@@ -1224,7 +1239,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                             if (fieldErrors.hardcopyPrintEdition) setFieldErrors(prev => ({ ...prev, hardcopyPrintEdition: '' }));
                           }}
                           placeholder="e.g., Paperback, Hardcover"
-                          required
+                          maxLength={100}
                           style={fieldErrors.hardcopyPrintEdition ? { borderColor: '#ef4444' } : {}}
                         />
                         {fieldErrors.hardcopyPrintEdition && <span className="field-error">{fieldErrors.hardcopyPrintEdition}</span>}
@@ -1240,7 +1255,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                               if (fieldErrors.hardcopySize) setFieldErrors(prev => ({ ...prev, hardcopySize: '' }));
                             }}
                             placeholder="e.g., 6x9 inches"
-                            required
+                            maxLength={50}
                             style={fieldErrors.hardcopySize ? { borderColor: '#ef4444' } : {}}
                           />
                           {fieldErrors.hardcopySize && <span className="field-error">{fieldErrors.hardcopySize}</span>}
@@ -1253,7 +1268,6 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                               setFormData({ ...formData, hardcopyBinding: e.target.value });
                               if (fieldErrors.hardcopyBinding) setFieldErrors(prev => ({ ...prev, hardcopyBinding: '' }));
                             }}
-                            required
                             style={fieldErrors.hardcopyBinding ? { borderColor: '#ef4444' } : {}}
                           >
                             <option value="">Select binding type</option>
@@ -1292,9 +1306,9 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                             setFormData({ ...formData, softcopyFileFormat: e.target.value });
                             if (fieldErrors.softcopyFileFormat) setFieldErrors(prev => ({ ...prev, softcopyFileFormat: '' }));
                           }}
-                          required
                           style={fieldErrors.softcopyFileFormat ? { borderColor: '#ef4444' } : {}}
                         >
+                          <option value="">Select file format</option>
                           <option value="PDF">PDF</option>
                           <option value="EPUB">EPUB</option>
                         </select>
@@ -1310,7 +1324,7 @@ const AddBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' }: 
                             if (fieldErrors.softcopyLicenseKey) setFieldErrors(prev => ({ ...prev, softcopyLicenseKey: '' }));
                           }}
                           placeholder="Enter license key or DRM info"
-                          required
+                          maxLength={100}
                           style={fieldErrors.softcopyLicenseKey ? { borderColor: '#ef4444' } : {}}
                         />
                         {fieldErrors.softcopyLicenseKey && <span className="field-error">{fieldErrors.softcopyLicenseKey}</span>}

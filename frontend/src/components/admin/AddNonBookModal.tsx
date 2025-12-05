@@ -58,8 +58,8 @@ interface NonBookFormData {
   // General Information
   name: string;
   description: string;
-  price: number;
-  stockQuantity: number;
+  price: number | '';
+  stockQuantity: number | '';
   // Manufacturer
   manufacturerId: string | null;
   manufacturerName: string;
@@ -74,8 +74,8 @@ interface NonBookFormData {
 const initialFormData: NonBookFormData = {
   name: '',
   description: '',
-  price: 0,
-  stockQuantity: 0,
+  price: '' as any,
+  stockQuantity: '' as any,
   manufacturerId: null,
   manufacturerName: '',
   taxIdNumber: '',
@@ -508,6 +508,8 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
   const validateFields = (): Record<string, string> => {
     const errors: Record<string, string> = {};
     if (!formData.name.trim()) errors.name = 'Product name is required';
+    if (formData.price === '' || formData.price === null || formData.price === undefined) errors.price = 'Price is required';
+    if (formData.stockQuantity === '' || formData.stockQuantity === null || formData.stockQuantity === undefined) errors.stock = 'Stock quantity is required';
     if (!formData.manufacturerId && !formData.manufacturerName.trim()) errors.manufacturer = 'Manufacturer is required';
     if (!formData.nonBookType) errors.nonBookType = 'Product type is required';
     if (!formData.nonBookBrand.trim()) errors.nonBookBrand = 'Brand is required';
@@ -516,9 +518,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
     return errors;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  const handleSubmit = async () => {
     const errors = validateFields();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -558,7 +558,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
           </div>
         ) : (
         <div className="modal-body">
-          <form onSubmit={handleSubmit} id="add-nonbook-form" className="modal-form">
+          <div className="modal-form">
             {/* Submit Error Display */}
             {submitError && (
               <div className="error-banner">
@@ -581,6 +581,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                   }}
                   placeholder="Enter product name"
                   className={fieldErrors.name ? 'input-error' : ''}
+                  maxLength={255}
                 />
                 {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
               </div>
@@ -601,11 +602,15 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                   <input
                     type="number"
                     value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
-                    placeholder="0"
+                    onChange={(e) => {
+                      setFormData({ ...formData, price: e.target.value === '' ? '' as any : Number(e.target.value) });
+                      if (fieldErrors.price) setFieldErrors(prev => ({ ...prev, price: '' }));
+                    }}
+                    placeholder="Enter price"
                     min={0}
-                    required
+                    className={fieldErrors.price ? 'input-error' : ''}
                   />
+                  {fieldErrors.price && <span className="field-error">{fieldErrors.price}</span>}
                 </div>
                 <div className="form-field">
                   <label>
@@ -614,11 +619,15 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                   <input
                     type="number"
                     value={formData.stockQuantity}
-                    onChange={(e) => setFormData({ ...formData, stockQuantity: Number(e.target.value) })}
-                    placeholder="0"
+                    onChange={(e) => {
+                      setFormData({ ...formData, stockQuantity: e.target.value === '' ? '' as any : Number(e.target.value) });
+                      if (fieldErrors.stock) setFieldErrors(prev => ({ ...prev, stock: '' }));
+                    }}
+                    placeholder="Enter stock quantity"
                     min={0}
-                    required
+                    className={fieldErrors.stock ? 'input-error' : ''}
                   />
+                  {fieldErrors.stock && <span className="field-error">{fieldErrors.stock}</span>}
                 </div>
               </div>
               <SearchableDropdown
@@ -684,6 +693,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                     }}
                     placeholder="Enter brand name"
                     className={fieldErrors.nonBookBrand ? 'input-error' : ''}
+                    maxLength={100}
                   />
                   {fieldErrors.nonBookBrand && <span className="field-error">{fieldErrors.nonBookBrand}</span>}
                 </div>
@@ -699,6 +709,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                   }}
                   placeholder="e.g., Plastic, Metal, Wood, Paper"
                   className={fieldErrors.nonBookMaterial ? 'input-error' : ''}
+                  maxLength={100}
                 />
                 {fieldErrors.nonBookMaterial && <span className="field-error">{fieldErrors.nonBookMaterial}</span>}
               </div>
@@ -713,7 +724,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
               />
               {fieldErrors.categories && <span className="field-error">{fieldErrors.categories}</span>}
             </div>
-          </form>
+          </div>
         </div>
         )}
 
@@ -721,7 +732,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" form="add-nonbook-form" className="btn btn-primary">
+          <button type="button" className="btn btn-primary" onClick={handleSubmit}>
             {mode === 'edit' ? 'Save Changes' : 'Add Non-Book'}
           </button>
         </div>
