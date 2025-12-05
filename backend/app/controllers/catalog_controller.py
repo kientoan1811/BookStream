@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 from .deps import get_db
 from ..views.catalog import (
     BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, 
-    ReviewOut, PublisherItem, AuthorItem, ManufacturerItem,
+    ReviewOut, PublisherItem, AuthorItem, ManufacturerItem, HardcopyItem, SoftcopyItem,
     CreateAuthorRequest, CreatePublisherRequest, CreateManufacturerRequest,
     UpdateAuthorRequest, UpdatePublisherRequest, UpdateManufacturerRequest,
+    UpdateHardcopyRequest, UpdateSoftcopyRequest
 )
 from ..services import catalog_service
 
@@ -140,6 +141,52 @@ def create_manufacturer(data: CreateManufacturerRequest, db: Session = Depends(g
     """Create a new manufacturer."""
     try:
         return catalog_service.create_manufacturer(db, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# Hardcopy endpoints
+@router.get("/hardcopies", response_model=list[HardcopyItem])
+def list_hardcopies(db: Session = Depends(get_db)):
+    return catalog_service.list_hardcopies(db)
+
+
+@router.put("/hardcopies/{product_id}", response_model=HardcopyItem)
+def update_hardcopy(product_id: int, data: UpdateHardcopyRequest, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.update_hardcopy(db, product_id, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/hardcopies/{product_id}")
+def delete_hardcopy(product_id: int, db: Session = Depends(get_db)):
+    try:
+        catalog_service.delete_hardcopy(db, product_id)
+        return {"status": "deleted"}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# Softcopy endpoints
+@router.get("/softcopies", response_model=list[SoftcopyItem])
+def list_softcopies(db: Session = Depends(get_db)):
+    return catalog_service.list_softcopies(db)
+
+
+@router.put("/softcopies/{product_id}", response_model=SoftcopyItem)
+def update_softcopy(product_id: int, data: UpdateSoftcopyRequest, db: Session = Depends(get_db)):
+    try:
+        return catalog_service.update_softcopy(db, product_id, data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/softcopies/{product_id}")
+def delete_softcopy(product_id: int, db: Session = Depends(get_db)):
+    try:
+        catalog_service.delete_softcopy(db, product_id)
+        return {"status": "deleted"}
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

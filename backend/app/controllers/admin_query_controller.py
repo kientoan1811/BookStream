@@ -22,11 +22,15 @@ from ..views.catalog import (
     AuthorQueryParams,
     PublisherQueryParams,
     ManufacturerQueryParams,
+    HardcopyQueryParams,
+    SoftcopyQueryParams,
 )
 from ..services.catalog_service import (
     query_authors,
     query_publishers,
     query_manufacturers,
+    query_hardcopies,
+    query_softcopies,
 )
 
 router = APIRouter(prefix="/query", tags=["Query"])
@@ -120,6 +124,30 @@ def get_filtered_manufacturers(
     """Get manufacturers with filtering and sorting - ALL in backend"""
     params = ManufacturerQueryParams(search=search, sort_by=sort_by, sort_dir=sort_dir)
     return query_manufacturers(db, params)
+
+
+@router.get("/hardcopies")
+def get_filtered_hardcopies(
+    search: Optional[str] = Query(None),
+    sort_by: Optional[str] = Query("none"),
+    sort_dir: Optional[str] = Query("asc"),
+    db: Session = Depends(get_db),
+):
+    """Get hardcopies with filtering and sorting - ALL in backend"""
+    params = HardcopyQueryParams(search=search, sort_by=sort_by, sort_dir=sort_dir)
+    return query_hardcopies(db, params)
+
+
+@router.get("/softcopies")
+def get_filtered_softcopies(
+    search: Optional[str] = Query(None),
+    sort_by: Optional[str] = Query("none"),
+    sort_dir: Optional[str] = Query("asc"),
+    db: Session = Depends(get_db),
+):
+    """Get softcopies with filtering and sorting - ALL in backend"""
+    params = SoftcopyQueryParams(search=search, sort_by=sort_by, sort_dir=sort_dir)
+    return query_softcopies(db, params)
 
 
 # =============================================================================

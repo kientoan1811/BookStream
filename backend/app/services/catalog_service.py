@@ -8,10 +8,12 @@ from sqlalchemy.orm import Session
 from ..db.sql_utils import execute, fetch_all, fetch_one
 from ..views.catalog import (
     BookDetail, BookListResponse, BookSummary, CatalogFilters, CategorySummary, 
-    ReviewOut, PublisherItem, AuthorItem, ManufacturerItem,
+    ReviewOut, PublisherItem, AuthorItem, ManufacturerItem, HardcopyItem, SoftcopyItem,
     CreateAuthorRequest, CreatePublisherRequest, CreateManufacturerRequest,
     UpdateAuthorRequest, UpdatePublisherRequest, UpdateManufacturerRequest,
+    UpdateHardcopyRequest, UpdateSoftcopyRequest,
     AuthorQueryParams, PublisherQueryParams, ManufacturerQueryParams,
+    HardcopyQueryParams, SoftcopyQueryParams
 )
 
 # Using get_avg_rating SQL function for average rating calculation
@@ -658,6 +660,129 @@ def create_manufacturer(db: Session, data: CreateManufacturerRequest) -> Manufac
     )
 
 
+# Hardcopy functions
+def list_hardcopies(db: Session) -> List[HardcopyItem]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT h.product_id, p.name AS product_name, h.print_edition, h.size, h.binding_type
+        FROM hardcopy h
+        JOIN product p ON p.product_id = h.product_id
+        ORDER BY p.name
+        """,
+    )
+    return [HardcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        print_edition=row["print_edition"],
+        size=row["size"],
+        binding_type=row["binding_type"],
+    ) for row in rows]
+
+
+def update_hardcopy(db: Session, product_id: int, data: UpdateHardcopyRequest) -> HardcopyItem:
+    """Update a hardcopy entry."""
+    updates = []
+    params = {"product_id": product_id}
+    
+    if data.print_edition is not None:
+        updates.append("print_edition = :print_edition")
+        params["print_edition"] = data.print_edition
+    if data.size is not None:
+        updates.append("size = :size")
+        params["size"] = data.size
+    if data.binding_type is not None:
+        updates.append("binding_type = :binding_type")
+        params["binding_type"] = data.binding_type
+    
+    if updates:
+        execute(db, f"UPDATE hardcopy SET {', '.join(updates)} WHERE product_id = :product_id", params)
+        db.commit()
+    
+    row = fetch_one(
+        db,
+        """
+        SELECT h.product_id, p.name AS product_name, h.print_edition, h.size, h.binding_type
+        FROM hardcopy h
+        JOIN product p ON p.product_id = h.product_id
+        WHERE h.product_id = :product_id
+        """,
+        {"product_id": product_id},
+    )
+    return HardcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        print_edition=row["print_edition"],
+        size=row["size"],
+        binding_type=row["binding_type"],
+    )
+
+
+def delete_hardcopy(db: Session, product_id: int) -> None:
+    """Delete a hardcopy entry."""
+    execute(db, "DELETE FROM hardcopy WHERE product_id = :product_id", {"product_id": product_id})
+    db.commit()
+
+
+# Softcopy functions
+def list_softcopies(db: Session) -> List[SoftcopyItem]:
+    rows = fetch_all(
+        db,
+        """
+        SELECT s.product_id, p.name AS product_name, s.file_format, s.license_key
+        FROM softcopy s
+        JOIN product p ON p.product_id = s.product_id
+        ORDER BY p.name
+        """,
+    )
+    return [SoftcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        file_format=row["file_format"],
+        license_key=row["license_key"],
+    ) for row in rows]
+
+
+def update_softcopy(db: Session, product_id: int, data: UpdateSoftcopyRequest) -> SoftcopyItem:
+    """Update a softcopy entry."""
+    updates = []
+    params = {"product_id": product_id}
+    
+    if data.file_format is not None:
+        updates.append("file_format = :file_format")
+        params["file_format"] = data.file_format
+    if data.license_key is not None:
+        updates.append("license_key = :license_key")
+        params["license_key"] = data.license_key
+    
+    if updates:
+        execute(db, f"UPDATE softcopy SET {', '.join(updates)} WHERE product_id = :product_id", params)
+        db.commit()
+    
+    row = fetch_one(
+        db,
+        """
+        SELECT s.product_id, p.name AS product_name, s.file_format, s.license_key
+        FROM softcopy s
+        JOIN product p ON p.product_id = s.product_id
+        WHERE s.product_id = :product_id
+        """,
+        {"product_id": product_id},
+    )
+    return SoftcopyItem(
+        product_id=row["product_id"],
+        product_name=row["product_name"],
+        file_format=row["file_format"],
+        license_key=row["license_key"],
+    )
+
+
+def delete_softcopy(db: Session, product_id: int) -> None:
+    """Delete a softcopy entry."""
+    execute(db, "DELETE FROM softcopy WHERE product_id = :product_id", {"product_id": product_id})
+    db.commit()
+
+
 # Update/Delete Authors
 def update_author(db: Session, author_id: int, data: UpdateAuthorRequest) -> AuthorItem:
     """Update an author."""
@@ -918,4 +1043,81 @@ def query_manufacturers(db: Session, params: ManufacturerQueryParams) -> List[di
         "address": r.get("address"),
         "website": r.get("website"),
         "phoneNo": r.get("phone_no")
+    } for r in rows]
+
+
+def query_hardcopies(db: Session, params: HardcopyQueryParams) -> List[dict]:
+    """Query hardcopies with filtering and sorting - ALL in SQL"""
+    where_clause = "1=1"
+    query_params = {}
+    
+    if params.search:
+        where_clause = "LOWER(p.name) LIKE LOWER(:search)"
+        query_params["search"] = f"%{params.search}%"
+    
+    order_clause = "h.product_id"
+    if params.sort_by == 'productName':
+        order_clause = "p.name"
+    elif params.sort_by == 'printEdition':
+        order_clause = "h.print_edition"
+    elif params.sort_by == 'bindingType':
+        order_clause = "h.binding_type"
+    elif params.sort_by == 'productId':
+        order_clause = "h.product_id"
+    
+    sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
+    
+    sql = f"""
+        SELECT h.product_id, p.name AS product_name, 
+               h.print_edition, h.binding_type, h.size
+        FROM hardcopy h
+        JOIN product p ON p.product_id = h.product_id
+        WHERE {where_clause}
+        ORDER BY {order_clause} {sort_dir}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [{
+        "productId": r["product_id"],
+        "productName": r["product_name"],
+        "printEdition": r.get("print_edition"),
+        "bindingType": r.get("binding_type"),
+        "size": r.get("size")
+    } for r in rows]
+
+
+def query_softcopies(db: Session, params: SoftcopyQueryParams) -> List[dict]:
+    """Query softcopies with filtering and sorting - ALL in SQL"""
+    where_clause = "1=1"
+    query_params = {}
+    
+    if params.search:
+        where_clause = "LOWER(p.name) LIKE LOWER(:search)"
+        query_params["search"] = f"%{params.search}%"
+    
+    order_clause = "s.product_id"
+    if params.sort_by == 'productName':
+        order_clause = "p.name"
+    elif params.sort_by == 'fileFormat':
+        order_clause = "s.file_format"
+    elif params.sort_by == 'productId':
+        order_clause = "s.product_id"
+    
+    sort_dir = "DESC" if params.sort_dir == "desc" else "ASC"
+    
+    sql = f"""
+        SELECT s.product_id, p.name AS product_name, 
+               s.file_format, s.license_key
+        FROM softcopy s
+        JOIN product p ON p.product_id = s.product_id
+        WHERE {where_clause}
+        ORDER BY {order_clause} {sort_dir}
+    """
+    
+    rows = fetch_all(db, sql, query_params)
+    return [{
+        "productId": r["product_id"],
+        "productName": r["product_name"],
+        "fileFormat": r["file_format"],
+        "licenseKey": r.get("license_key")
     } for r in rows]
