@@ -508,8 +508,16 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
   const validateFields = (): Record<string, string> => {
     const errors: Record<string, string> = {};
     if (!formData.name.trim()) errors.name = 'Product name is required';
-    if (formData.price === '' || formData.price === null || formData.price === undefined) errors.price = 'Price is required';
-    if (formData.stockQuantity === '' || formData.stockQuantity === null || formData.stockQuantity === undefined) errors.stock = 'Stock quantity is required';
+    if (formData.price === '' || formData.price === null || formData.price === undefined) {
+      errors.price = 'Price is required';
+    } else if (Number(formData.price) <= 0) {
+      errors.price = 'Price must be greater than 0';
+    }
+    if (formData.stockQuantity === '' || formData.stockQuantity === null || formData.stockQuantity === undefined) {
+      errors.stock = 'Stock quantity is required';
+    } else if (Number(formData.stockQuantity) < 0) {
+      errors.stock = 'Stock quantity cannot be negative';
+    }
     if (!formData.manufacturerId && !formData.manufacturerName.trim()) errors.manufacturer = 'Manufacturer is required';
     if (!formData.nonBookType) errors.nonBookType = 'Product type is required';
     if (!formData.nonBookBrand.trim()) errors.nonBookBrand = 'Brand is required';
@@ -606,6 +614,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                       setFormData({ ...formData, price: e.target.value === '' ? '' as any : Number(e.target.value) });
                       if (fieldErrors.price) setFieldErrors(prev => ({ ...prev, price: '' }));
                     }}
+                    onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
                     placeholder="Enter price"
                     min={0}
                     className={fieldErrors.price ? 'input-error' : ''}
@@ -623,6 +632,7 @@ const AddNonBookModal = ({ isOpen, onClose, onSubmit, initialData, mode = 'add' 
                       setFormData({ ...formData, stockQuantity: e.target.value === '' ? '' as any : Number(e.target.value) });
                       if (fieldErrors.stock) setFieldErrors(prev => ({ ...prev, stock: '' }));
                     }}
+                    onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
                     placeholder="Enter stock quantity"
                     min={0}
                     className={fieldErrors.stock ? 'input-error' : ''}

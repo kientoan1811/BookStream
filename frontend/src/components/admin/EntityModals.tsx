@@ -740,8 +740,10 @@ export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: V
     if (!formData.code.trim()) errors.code = 'Voucher code is required';
     if (formData.discountPercentage === '' || formData.discountPercentage === null || formData.discountPercentage === undefined) {
       errors.discountPercentage = 'Discount percentage is required';
-    } else if (formData.discountPercentage < 0 || formData.discountPercentage > 100) {
-      errors.discountPercentage = 'Discount must be between 0 and 100';
+    } else if (Number(formData.discountPercentage) < 0) {
+      errors.discountPercentage = 'Discount cannot be negative';
+    } else if (Number(formData.discountPercentage) > 100) {
+      errors.discountPercentage = 'Discount cannot exceed 100%';
     }
     if (!formData.dateIssued) errors.dateIssued = 'Date issued is required';
     if (!formData.expirationDate) errors.expirationDate = 'Expiration date is required';
@@ -798,6 +800,7 @@ export const VoucherModal = ({ isOpen, onClose, onSubmit, mode, initialData }: V
               setFormData({ ...formData, discountPercentage: e.target.value === '' ? '' as any : parseFloat(e.target.value) });
               if (fieldErrors.discountPercentage) setFieldErrors(prev => ({ ...prev, discountPercentage: '' }));
             }}
+            onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
             style={fieldErrors.discountPercentage ? errorInputStyle : inputStyle}
             placeholder="Enter discount percentage"
             min={0}
@@ -911,8 +914,8 @@ export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Sta
     if (!formData.role) errors.role = 'Role is required';
     if (formData.salary === '' || formData.salary === null || formData.salary === undefined) {
       errors.salary = 'Salary is required';
-    } else if (formData.salary < 0) {
-      errors.salary = 'Salary must be non-negative';
+    } else if (Number(formData.salary) < 0) {
+      errors.salary = 'Salary cannot be negative';
     }
     
     if (Object.keys(errors).length > 0) {
@@ -1049,6 +1052,7 @@ export const StaffModal = ({ isOpen, onClose, onSubmit, mode, initialData }: Sta
               setFormData({ ...formData, salary: e.target.value === '' ? '' as any : parseFloat(e.target.value) });
               if (fieldErrors.salary) setFieldErrors(prev => ({ ...prev, salary: '' }));
             }}
+            onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
             style={fieldErrors.salary ? errorInputStyle : inputStyle}
             placeholder="Enter salary"
             min={0}
