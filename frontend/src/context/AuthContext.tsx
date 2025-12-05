@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 import { apiClient } from '../services/ApiClient';
 import type { StaffProfile } from '../types';
@@ -13,42 +13,50 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+// Helper to get stored profile from localStorage
+const getStoredProfile = (): StaffProfile | null => {
+  try {
+    const stored = localStorage.getItem('staffProfile');
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [staffProfile, setStaffProfile] = useState<StaffProfile | null>(null);
-  const [loadingProfile, setLoadingProfile] = useState(true);
+  // Initialize directly from localStorage - no loading needed
+  const [staffProfile, setStaffProfile] = useState<StaffProfile | null>(getStoredProfile());
+  const [loadingProfile, setLoadingProfile] = useState(false);
 
   const clearStaffAuth = () => {
+    localStorage.removeItem('staffProfile');
     localStorage.removeItem('staffId');
     setStaffProfile(null);
   };
 
   const fetchStaffProfile = async () => {
-    const staffId = localStorage.getItem('staffId');
-    if (!staffId) {
+    const stored = getStoredProfile();
+    if (!stored) {
       setStaffProfile(null);
-      setLoadingProfile(false);
       return;
     }
     try {
       setLoadingProfile(true);
-      const data = await apiClient.getStaffProfile(staffId);
+      const data = await apiClient.getStaffProfile(stored.staffId);
+      localStorage.setItem('staffProfile', JSON.stringify(data));
       setStaffProfile(data);
     } catch (error) {
       console.error(error);
-      setStaffProfile(null);
-      localStorage.removeItem('staffId');
+      clearStaffAuth();
     } finally {
       setLoadingProfile(false);
     }
   };
 
-  useEffect(() => {
-    void fetchStaffProfile();
-  }, []);
-
   const loginStaff = async (username: string, password: string) => {
     const profile = await apiClient.loginStaff(username, password);
     localStorage.setItem('staffId', profile.staffId);
+    localStorage.setItem('staffProfile', JSON.stringify(profile));
     setStaffProfile(profile);
   };
 

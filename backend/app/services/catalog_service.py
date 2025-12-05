@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..db.sql_utils import execute, fetch_all, fetch_one
@@ -123,7 +124,7 @@ def _build_book_summary(row: Mapping[str, Any]) -> BookSummary:
 def list_books(
     db: Session,
     categories: Optional[List[str]],
-    publisher: Optional[str],
+    publishers: Optional[List[str]],
     min_price: Optional[float],
     max_price: Optional[float],
     min_rating: Optional[float],
@@ -138,9 +139,8 @@ def list_books(
 
     if categories:
         where_clauses.append(_expand_in_clause("pc.category", categories, params, "category"))
-    if publisher:
-        where_clauses.append("pub.name = :publisher")
-        params["publisher"] = publisher
+    if publishers:
+        where_clauses.append(_expand_in_clause("pub.name", publishers, params, "publisher"))
     if min_price is not None:
         where_clauses.append("p.price >= :min_price")
         params["min_price"] = min_price
@@ -859,8 +859,37 @@ def update_publisher(db: Session, publisher_id: int, data: UpdatePublisherReques
     )
 
 
-def delete_publisher(db: Session, publisher_id: int) -> None:
-    """Delete a publisher."""
+def delete_publisher(db: Session, publisher_id: int, force: bool = False) -> None:
+    """
+    Delete a publisher.
+    
+    If force=False and publisher has books, raise an error with book info.
+    If force=True, delete anyway (CASCADE will remove books).
+    """
+    # Check if publisher has any books
+    book_check = fetch_all(
+        db,
+        """
+        SELECT b.product_id, p.name 
+        FROM book b
+        JOIN product p ON b.product_id = p.product_id
+        WHERE b.publisher_id = :publisher_id
+        ORDER BY p.name
+        LIMIT 10
+        """,
+        {"publisher_id": publisher_id}
+    )
+    
+    if book_check and not force:
+        book_names = [f"'{row['name']}'" for row in book_check]
+        book_list = ", ".join(book_names)
+        if len(book_check) >= 10:
+            book_list += "..."
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Publisher has books: {book_list}"
+        )
+    
     execute(db, "DELETE FROM publisher WHERE publisher_id = :publisher_id", {"publisher_id": publisher_id})
     db.commit()
 

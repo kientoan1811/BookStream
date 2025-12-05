@@ -126,8 +126,8 @@ def update_voucher(
 
 
 @router.delete("/vouchers/{voucher_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_voucher(voucher_id: int, db: Session = Depends(get_db)):
-    admin_voucher_service.delete_voucher(db, voucher_id)
+def delete_voucher(voucher_id: int, force: bool = False, db: Session = Depends(get_db)):
+    admin_voucher_service.delete_voucher(db, voucher_id, force=force)
     return None
 
 

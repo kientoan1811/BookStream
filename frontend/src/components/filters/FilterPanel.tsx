@@ -13,6 +13,7 @@ interface FilterPanelProps {
   onChange: (filters: FilterPanelProps['filters']) => void;
   onSearchDraftChange: (value: string) => void;
   onSubmitSearch: () => void;
+  onSubmitPriceRange: () => void;
 }
 
 const ratingOptions = [5, 4, 3, 0];
@@ -26,6 +27,7 @@ const FilterPanel = ({
   onChange,
   onSearchDraftChange,
   onSubmitSearch,
+  onSubmitPriceRange,
 }: FilterPanelProps) => {
   const toggleCategory = (value: string) => {
     const selected = filters.categories.includes(value)
@@ -92,6 +94,12 @@ const FilterPanel = ({
             min={priceRangeLimit[0]}
             max={priceRangeLimit[1]}
             onChange={(event) => onChange({ ...filters, priceRange: [Number(event.target.value), filters.priceRange[1]] })}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                onSubmitPriceRange();
+              }
+            }}
           />
           <span style={{ color: '#94a3b8' }}>–</span>
           <input
@@ -101,10 +109,16 @@ const FilterPanel = ({
             min={priceRangeLimit[0]}
             max={priceRangeLimit[1]}
             onChange={(event) => onChange({ ...filters, priceRange: [filters.priceRange[0], Number(event.target.value)] })}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                onSubmitPriceRange();
+              }
+            }}
           />
         </div>
         <p className="filter-price-hint">
-          Min: {priceRangeLimit[0].toLocaleString()} – Max: {priceRangeLimit[1].toLocaleString()}
+          Min: {priceRangeLimit[0].toLocaleString()} – Max: {priceRangeLimit[1].toLocaleString()} (Press Enter to apply)
         </p>
       </div>
 

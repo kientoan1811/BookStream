@@ -131,11 +131,12 @@ const AdminDashboardPage = () => {
     onConfirm: () => Promise<void>;
   } | null>(null);
 
-  // Force delete warning modal state
+  // Force delete warning modal state (supports products, publishers, and vouchers)
   const [forceDeleteWarning, setForceDeleteWarning] = useState<{
     isOpen: boolean;
-    productId: number;
-    productName: string;
+    entityType: 'product' | 'publisher' | 'voucher';
+    entityId: number;
+    entityName: string;
     warningMessage: string;
   } | null>(null);
 
@@ -495,8 +496,9 @@ const AdminDashboardPage = () => {
           if (errorMessage.includes('orders #') || errorMessage.includes('order') || errorMessage.includes('referenced')) {
             setForceDeleteWarning({
               isOpen: true,
-              productId,
-              productName,
+              entityType: 'product',
+              entityId: productId,
+              entityName: productName,
               warningMessage: errorMessage,
             });
           } else {
@@ -509,15 +511,25 @@ const AdminDashboardPage = () => {
 
   const handleForceDelete = async () => {
     if (!forceDeleteWarning) return;
-    const { productId, productName } = forceDeleteWarning;
+    const { entityType, entityId, entityName } = forceDeleteWarning;
     try {
-      await apiClient.deleteAdminProduct(productId, true); // force = true
-      await bookProductsState.refresh();
-      showToast('Book deleted successfully');
+      if (entityType === 'product') {
+        await apiClient.deleteAdminProduct(entityId, true); // force = true
+        await bookProductsState.refresh();
+        showToast('Book deleted successfully');
+      } else if (entityType === 'publisher') {
+        await apiClient.deletePublisher(entityId, true); // force = true
+        await publishersState.refresh();
+        showToast('Publisher deleted successfully');
+      } else if (entityType === 'voucher') {
+        await apiClient.deleteVoucher(entityId, true); // force = true
+        await vouchersState.refresh();
+        showToast('Voucher deleted successfully');
+      }
       setForceDeleteWarning(null);
     } catch (error: any) {
-      const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete book';
-      showToast(`Cannot delete "${productName}": ${errorMessage}`, 'error');
+      const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete';
+      showToast(`Cannot delete "${entityName}": ${errorMessage}`, 'error');
       setForceDeleteWarning(null);
     }
   };
@@ -708,16 +720,29 @@ const AdminDashboardPage = () => {
     setDeleteConfirm({
       isOpen: true,
       title: 'Delete Publisher',
-      message: `Are you sure you want to delete "${publisherName}"? This may affect associated books.`,
+      message: `Are you sure you want to delete "${publisherName}"? This action cannot be undone.`,
       onConfirm: async () => {
         try {
           await apiClient.deletePublisher(publisherId);
           await publishersState.refresh();
           showToast('Publisher deleted successfully');
-        } catch (error) {
-          showToast('Failed to delete publisher');
+          setDeleteConfirm(null);
+        } catch (error: any) {
+          setDeleteConfirm(null);
+          const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete publisher';
+          // Check if error mentions books - show warning modal with force delete option
+          if (errorMessage.includes('book') || errorMessage.includes('referenced') || errorMessage.includes('foreign key')) {
+            setForceDeleteWarning({
+              isOpen: true,
+              entityType: 'publisher',
+              entityId: publisherId,
+              entityName: publisherName,
+              warningMessage: errorMessage,
+            });
+          } else {
+            showToast(`Cannot delete "${publisherName}": ${errorMessage}`, 'error');
+          }
         }
-        setDeleteConfirm(null);
       },
     });
   };
@@ -754,16 +779,22 @@ const AdminDashboardPage = () => {
 
   const handleDeleteOrder = async (orderId: number) => {
     if (!staffProfile) return;
-    if (!confirm(`Are you sure you want to delete Order #${orderId}? This will restore product quantities.`)) {
-      return;
-    }
-    try {
-      await apiClient.deleteAdminOrder(orderId);
-      await ordersState.refresh();
-      showToast(`Order #${orderId} deleted successfully`);
-    } catch (error) {
-      showToast('Failed to delete order');
-    }
+    // Show styled confirmation modal (matches other entity delete UX)
+    setDeleteConfirm({
+      isOpen: true,
+      title: `Delete Order #${orderId}`,
+      message: `Are you sure you want to delete Order #${orderId}? This will restore product quantities and remove the order from the system.`,
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteAdminOrder(orderId);
+          await ordersState.refresh();
+          showToast(`Order #${orderId} deleted successfully`);
+        } catch (error) {
+          showToast('Failed to delete order');
+        }
+        setDeleteConfirm(null);
+      },
+    });
   };
 
   // Add/Edit handlers for entities
@@ -911,16 +942,29 @@ const AdminDashboardPage = () => {
     setDeleteConfirm({
       isOpen: true,
       title: 'Delete Voucher',
-      message: `Are you sure you want to delete voucher "${voucherCode}"? This action cannot be undone.`,
+      message: `Are you sure you want to delete voucher "${voucherCode}"? This will also unassign it from all customers.`,
       onConfirm: async () => {
         try {
           await apiClient.deleteVoucher(voucherId);
           await vouchersState.refresh();
           showToast('Voucher deleted successfully');
-        } catch (error) {
-          showToast('Failed to delete voucher');
+          setDeleteConfirm(null);
+        } catch (error: any) {
+          setDeleteConfirm(null);
+          const errorMessage = error?.response?.data?.detail || error?.message || 'Failed to delete voucher';
+          // Check if error mentions orders - show warning modal with force delete option
+          if (errorMessage.includes('orders #') || errorMessage.includes('order')) {
+            setForceDeleteWarning({
+              isOpen: true,
+              entityType: 'voucher',
+              entityId: voucherId,
+              entityName: voucherCode,
+              warningMessage: errorMessage,
+            });
+          } else {
+            showToast(`Cannot delete "${voucherCode}": ${errorMessage}`, 'error');
+          }
         }
-        setDeleteConfirm(null);
       },
     });
   };
@@ -2541,7 +2585,13 @@ const AdminDashboardPage = () => {
         <div className="admin-confirm-overlay" onClick={() => setForceDeleteWarning(null)}>
           <div className="admin-confirm-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 450 }}>
             <div className="admin-confirm-icon" style={{ background: '#fee2e2', color: '#dc2626' }}>⚠</div>
-            <h3 className="admin-confirm-title" style={{ color: '#dc2626' }}>Warning: Product in Orders</h3>
+            <h3 className="admin-confirm-title" style={{ color: '#dc2626' }}>
+              Warning: {forceDeleteWarning.entityType === 'product' 
+                ? 'Product in Orders' 
+                : forceDeleteWarning.entityType === 'publisher' 
+                  ? 'Publisher Has Books' 
+                  : 'Voucher Used in Orders'}
+            </h3>
             <p className="admin-confirm-message" style={{ 
               background: '#fef2f2', 
               padding: '12px 16px', 
@@ -2552,11 +2602,15 @@ const AdminDashboardPage = () => {
               lineHeight: 1.5,
               textAlign: 'left'
             }}>
-              Cannot delete "<strong>{forceDeleteWarning.productName}</strong>":<br/>
+              Cannot delete "<strong>{forceDeleteWarning.entityName}</strong>":<br/>
               {forceDeleteWarning.warningMessage}
             </p>
             <p style={{ fontSize: 12, color: '#6b7280', marginTop: 8 }}>
-              Deleting will remove this product from all associated orders.
+              {forceDeleteWarning.entityType === 'product' 
+                ? 'Deleting will remove this product from all associated orders.'
+                : forceDeleteWarning.entityType === 'publisher'
+                  ? 'Deleting will remove this publisher and all associated books.'
+                  : 'The discount has already been applied to these orders. Deleting will only remove the voucher reference.'}
             </p>
             <div className="admin-confirm-actions" style={{ marginTop: 20 }}>
               <button
@@ -2652,6 +2706,27 @@ const AdminDashboardPage = () => {
                     <div className="order-detail-item">
                       <label>Transaction Ref</label>
                       <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{selectedOrderDetail.transactionReference}</span>
+                    </div>
+                  )}
+                  {selectedOrderDetail.voucherCode && (
+                    <div className="order-detail-item">
+                      <label>Voucher Applied</label>
+                      <span style={{ 
+                        display: 'inline-flex', 
+                        alignItems: 'center', 
+                        gap: 6,
+                        background: '#dcfce7', 
+                        color: '#166534', 
+                        padding: '4px 10px', 
+                        borderRadius: 6,
+                        fontWeight: 500,
+                        fontSize: 13
+                      }}>
+                        🎟️ {selectedOrderDetail.voucherCode}
+                        {selectedOrderDetail.voucherDiscount && (
+                          <span style={{ fontWeight: 600 }}>(-{selectedOrderDetail.voucherDiscount}%)</span>
+                        )}
+                      </span>
                     </div>
                   )}
                 </div>

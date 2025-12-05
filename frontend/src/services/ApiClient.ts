@@ -378,8 +378,9 @@ class ApiClient {
     } as PublisherItem));
   }
 
-  deletePublisher(publisherId: number) {
-    return this.request(`/publishers/${publisherId}`, { method: 'DELETE' });
+  deletePublisher(publisherId: number, force: boolean = false) {
+    const query = force ? '?force=true' : '';
+    return this.request(`/publishers/${publisherId}${query}`, { method: 'DELETE' });
   }
 
   // Manufacturer update/delete
@@ -443,8 +444,9 @@ class ApiClient {
     } as VoucherItem));
   }
 
-  deleteVoucher(voucherId: number) {
-    return this.request(`/admin/vouchers/${voucherId}`, { method: 'DELETE' });
+  deleteVoucher(voucherId: number, force: boolean = false) {
+    const query = force ? '?force=true' : '';
+    return this.request(`/admin/vouchers/${voucherId}${query}`, { method: 'DELETE' });
   }
 
   // Voucher-Customer Assignment
@@ -528,7 +530,7 @@ class ApiClient {
 
   getBooks(params: {
     categories?: string[];
-    publisher?: string;
+    publishers?: string[];
     minPrice?: number;
     maxPrice?: number;
     minRating?: number;
@@ -539,7 +541,7 @@ class ApiClient {
   }) {
     const query = this.buildQuery({
       category: params.categories,
-      publisher: params.publisher,
+      publisher: params.publishers,
       min_price: params.minPrice,
       max_price: params.maxPrice,
       min_rating: params.minRating,
@@ -894,6 +896,8 @@ class ApiClient {
       transactionReference: raw.transactionReference ?? raw.transaction_reference ?? raw.payment_reference ?? raw.payment?.transaction_reference ?? null,
       shippingAddress: raw.shippingAddress ?? raw.shipping_address ?? raw.shipping?.address ?? null,
       shippingMethod: raw.shippingMethod ?? raw.shipping_method ?? raw.shipping?.method ?? null,
+      voucherCode: raw.voucherCode ?? raw.voucher_code ?? null,
+      voucherDiscount: raw.voucherDiscount ?? raw.voucher_discount ?? null,
       itemCount: Number(raw.itemCount ?? raw.item_count ?? raw.items?.length ?? 0),
       itemsTotal: Number(raw.itemsTotal ?? raw.items_total ?? raw.total ?? 0),
       items: Array.isArray(rawItems) ? rawItems.map(this.mapAdminOrderItem) : [],

@@ -166,24 +166,60 @@ def update_voucher(db: Session, voucher_id: int, payload: VoucherUpdateRequest) 
     )
 
 
-def delete_voucher(db: Session, voucher_id: int) -> None:
+def delete_voucher(db: Session, voucher_id: int, force: bool = False) -> None:
+    """
+    Delete a voucher.
+    
+    If force=False and voucher is used in orders, raise an error with order info.
+    If force=True, set voucher_id to NULL on orders (discount already applied in payment.total_amount), then delete.
+    """
     exists = fetch_one(db, "SELECT voucher_id FROM voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
     if not exists:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Voucher not found")
+    
+    # Check if voucher is used in any orders
+    order_check = fetch_all(
+        db,
+        """
+        SELECT order_id 
+        FROM customer_order 
+        WHERE voucher_id = :voucher_id
+        ORDER BY order_id
+        LIMIT 10
+        """,
+        {"voucher_id": voucher_id}
+    )
+    
+    if order_check and not force:
+        order_ids = [str(row["order_id"]) for row in order_check]
+        order_list = ", ".join(order_ids)
+        if len(order_check) >= 10:
+            order_list += "..."
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Voucher is used in orders #{order_list}"
+        )
+    
+    # Set voucher_id to NULL on orders (discount already applied in payment.total_amount)
+    execute(db, "UPDATE customer_order SET voucher_id = NULL WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
+    # Delete customer_voucher assignments (cascade would handle this but explicit is clearer)
     execute(db, "DELETE FROM customer_voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
+    # Delete the voucher
     execute(db, "DELETE FROM voucher WHERE voucher_id = :voucher_id", {"voucher_id": voucher_id})
     db.commit()
 
 
 def list_vouchers_for_customer(db: Session, customer_id: int) -> List[VoucherResponse]:
-    """Get vouchers available to a specific customer (assigned via customer_voucher table with quantity > 0)."""
+    """Get vouchers available to a specific customer (assigned via customer_voucher table with quantity > 0 and not expired)."""
     rows = fetch_all(
         db,
         """
         SELECT v.voucher_id, v.code, v.expiration_date, v.discount_percentage, v.date_issued, cv.quantity
         FROM voucher v
         JOIN customer_voucher cv ON v.voucher_id = cv.voucher_id
-        WHERE cv.customer_id = :customer_id AND cv.quantity > 0
+        WHERE cv.customer_id = :customer_id 
+          AND cv.quantity > 0
+          AND v.expiration_date >= CURDATE()
         ORDER BY v.voucher_id DESC
         """,
         {"customer_id": customer_id},

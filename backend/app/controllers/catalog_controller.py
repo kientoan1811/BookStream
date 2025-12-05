@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional, List
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from .deps import get_db
@@ -42,12 +43,12 @@ def list_categories(db: Session = Depends(get_db)):
 @router.get("/books", response_model=BookListResponse)
 def list_books(
     db: Session = Depends(get_db),
-    category: list[str] | None = None,
-    publisher: str | None = None,
-    min_price: float | None = None,
-    max_price: float | None = None,
-    min_rating: float | None = None,
-    search: str | None = None,
+    category: Optional[List[str]] = Query(None),
+    publisher: Optional[List[str]] = Query(None),
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    min_rating: Optional[float] = None,
+    search: Optional[str] = None,
     sort: str = "popularity",
     page: int = 1,
     page_size: int = 12,
@@ -55,7 +56,7 @@ def list_books(
     return catalog_service.list_books(
         db=db,
         categories=category,
-        publisher=publisher,
+        publishers=publisher,
         min_price=min_price,
         max_price=max_price,
         min_rating=min_rating,
@@ -218,9 +219,9 @@ def update_publisher(publisher_id: int, data: UpdatePublisherRequest, db: Sessio
 
 
 @router.delete("/publishers/{publisher_id}")
-def delete_publisher(publisher_id: int, db: Session = Depends(get_db)):
+def delete_publisher(publisher_id: int, force: bool = False, db: Session = Depends(get_db)):
     try:
-        catalog_service.delete_publisher(db, publisher_id)
+        catalog_service.delete_publisher(db, publisher_id, force=force)
         return {"status": "deleted"}
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

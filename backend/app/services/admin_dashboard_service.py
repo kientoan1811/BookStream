@@ -67,12 +67,14 @@ def get_total_customers(db: Session) -> int:
 
 def get_kpi_summary(db: Session) -> AdminKpiSummary:
     """Get all KPIs as a summary object."""
+    total_books = get_total_books(db)
+    total_non_books = get_total_non_books(db)
     return AdminKpiSummary(
         revenue=get_total_revenue(db),
         total_orders=get_total_orders(db),
-        total_products=get_total_products(db),
-        total_books=get_total_books(db),
-        total_non_books=get_total_non_books(db),
+        total_products=total_books + total_non_books,
+        total_books=total_books,
+        total_non_books=total_non_books,
         unique_customers=get_total_customers(db),
     )
 

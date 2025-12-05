@@ -495,11 +495,14 @@ BEGIN
         sr.address AS shipping_address,
         sr.method AS shipping_method,
         sr.status AS shipping_status,
-        (SELECT SUM(op.quantity) FROM order_product op WHERE op.order_id = co.order_id) AS item_count
+        (SELECT SUM(op.quantity) FROM order_product op WHERE op.order_id = co.order_id) AS item_count,
+        v.code AS voucher_code,
+        v.discount_percentage AS voucher_discount
     FROM customer_order co
     LEFT JOIN customer c ON c.customer_id = co.customer_id
     LEFT JOIN payment py ON py.order_id = co.order_id
     LEFT JOIN shipping_record sr ON sr.order_id = co.order_id
+    LEFT JOIN voucher v ON v.voucher_id = co.voucher_id
     WHERE
         -- Search filter (use COLLATE to avoid collation mismatch)
         (p_search IS NULL OR p_search = '' 

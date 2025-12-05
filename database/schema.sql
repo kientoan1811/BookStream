@@ -121,6 +121,7 @@ CREATE TABLE book (
                           ON DELETE CASCADE,
                       CONSTRAINT fk_book_publisher FOREIGN KEY (publisher_id)
                           REFERENCES publisher (publisher_id)
+                          ON DELETE CASCADE
 );
 
 CREATE TABLE hardcopy (

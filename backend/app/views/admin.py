@@ -48,6 +48,8 @@ class AdminOrderSummary(ORMModel):
     payment_bank: Optional[str] = None
     shipping_address: Optional[str] = None
     shipping_method: Optional[str] = None
+    voucher_code: Optional[str] = None
+    voucher_discount: Optional[float] = None  # discount percentage
     items: List[AdminOrderItem]
     item_count: int = 0
     items_total: float = 0.0

@@ -25,8 +25,13 @@ const CategoriesPage = () => {
   const navigate = useNavigate();
   const searchParam = new URLSearchParams(location.search).get('search') ?? '';
 
+  // Draft state (what user is editing, not yet applied)
   const [filters, setFilters] = useState({ ...defaultFilters, query: searchParam });
   const [searchDraft, setSearchDraft] = useState(searchParam);
+  
+  // Applied price range (only updated when user presses Enter)
+  const [appliedPriceRange, setAppliedPriceRange] = useState<[number, number]>([0, 500000]);
+  
   const [sort, setSort] = useState(sortOptions[0].value);
   const [page, setPage] = useState(1);
   const filtersState = useAsyncData(() => apiClient.getCatalogFilters(), []);
@@ -39,26 +44,44 @@ const CategoriesPage = () => {
 
   useEffect(() => {
     if (!filtersState.data) return;
-    setFilters((prev) => ({
-      ...prev,
-      priceRange: [filtersState.data?.minPrice ?? prev.priceRange[0], filtersState.data?.maxPrice ?? prev.priceRange[1]],
-    }));
+    const newRange: [number, number] = [
+      filtersState.data?.minPrice ?? 0,
+      filtersState.data?.maxPrice ?? 500000,
+    ];
+    setFilters((prev) => ({ ...prev, priceRange: newRange }));
+    setAppliedPriceRange(newRange);
   }, [filtersState.data]);
 
+  // Build query params for API - use appliedPriceRange instead of filters.priceRange
   const booksState = useAsyncData(
-    () =>
-      apiClient.getBooks({
+    () => {
+      // Debug log to help trace publisher filter issues in the browser console
+      // (temporary - can be removed after verification)
+      // eslint-disable-next-line no-console
+      console.debug('[Categories] Fetching books with params:', {
         categories: filters.categories,
-        publisher: filters.publishers[0],
-        minPrice: filters.priceRange[0],
-        maxPrice: filters.priceRange[1],
+        publishers: filters.publishers,
+        minPrice: appliedPriceRange[0],
+        maxPrice: appliedPriceRange[1],
+        minRating: filters.minRating,
+        search: filters.query,
+        sort,
+        page,
+      });
+
+      return apiClient.getBooks({
+        categories: filters.categories.length > 0 ? filters.categories : undefined,
+        publishers: filters.publishers.length > 0 ? filters.publishers : undefined,
+        minPrice: appliedPriceRange[0],
+        maxPrice: appliedPriceRange[1],
         minRating: filters.minRating || undefined,
         search: filters.query || undefined,
         sort,
         page,
         pageSize: 12,
-      }),
-    [filters, sort, page]
+      });
+    },
+    [filters.categories, filters.publishers, filters.minRating, filters.query, appliedPriceRange, sort, page]
   );
 
   if (booksState.loading || !booksState.data) return <p>Loading books...</p>;
@@ -95,12 +118,15 @@ const CategoriesPage = () => {
           }
           navigate(`/categories${params.toString() ? `?${params.toString()}` : ''}`, { replace: true });
         }}
+        onSubmitPriceRange={() => {
+          setAppliedPriceRange(filters.priceRange);
+          setPage(1);
+        }}
       />
       <section className="category-main">
         <div className="category-header">
           <div className="category-header-info">
             <h2>All Books ({booksState.data.total})</h2>
-            <p>Filter and sort the full catalog in real time.</p>
           </div>
           <select className="category-sort-select" value={sort} onChange={(event) => setSort(event.target.value)}>
             {sortOptions.map((option) => (

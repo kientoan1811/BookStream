@@ -164,6 +164,8 @@ export interface AdminOrderSummary {
   transactionReference?: string | null;
   shippingAddress?: string | null;
   shippingMethod?: string | null;
+  voucherCode?: string | null;
+  voucherDiscount?: number | null;  // discount percentage
   itemCount?: number;
   itemsTotal?: number;
   items: AdminOrderItem[];

@@ -197,6 +197,8 @@ def _build_order_summary_from_sp(order: Mapping, items: List[Mapping]) -> AdminO
         payment_bank=None,
         shipping_address=order.get("shipping_address") or order.get("customer_address"),
         shipping_method=order.get("shipping_method"),
+        voucher_code=order.get("voucher_code"),
+        voucher_discount=float(order["discount_percentage"]) if order.get("discount_percentage") else None,
         item_count=sum(item["quantity"] for item in items),
         items_total=round(total, 2),
         items=[
@@ -310,6 +312,8 @@ def list_orders(db: Session) -> List[AdminOrderSummary]:
                 payment_bank=None,
                 shipping_address=order.get("shipping_address") or order.get("customer_address"),
                 shipping_method=order.get("shipping_method"),
+                voucher_code=order.get("voucher_code"),
+                voucher_discount=float(order["voucher_discount"]) if order.get("voucher_discount") else None,
                 item_count=order.get("item_count") or sum(item["quantity"] for item in items),
                 items_total=round(total, 2),
                 items=[

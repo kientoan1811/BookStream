@@ -9,7 +9,14 @@ import LoginPage from './pages/Login';
 import AccountPage from './pages/Account';
 
 const App = () => {
-  const { staffProfile } = useAuth();
+  const { staffProfile, loadingProfile } = useAuth();
+
+  // Show loading while checking auth state to prevent flash redirect
+  const adminElement = loadingProfile 
+    ? <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>Loading...</div>
+    : staffProfile 
+      ? <AdminDashboardPage /> 
+      : <Navigate to="/login" replace />;
 
   return (
     <Layout>
@@ -20,7 +27,7 @@ const App = () => {
         <Route path="/non-books/:productId" element={<ProductDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/account" element={<AccountPage />} />
-        <Route path="/admin" element={staffProfile ? <AdminDashboardPage /> : <Navigate to="/login" replace />} />
+        <Route path="/admin" element={adminElement} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Layout>
