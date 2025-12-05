@@ -2000,3 +2000,706 @@ BEGIN
     COMMIT;
 END$$
 DELIMITER ;
+
+
+/* ============================================================
+   19) sp_list_customers
+       - List all customers with aggregated order data
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_list_customers $$
+CREATE PROCEDURE sp_list_customers()
+BEGIN
+    SELECT
+        c.customer_id,
+        c.full_name,
+        c.email,
+        c.default_address,
+        (
+            SELECT GROUP_CONCAT(cp.phone_number SEPARATOR ', ')
+            FROM customer_phone cp
+            WHERE cp.customer_id = c.customer_id
+        ) AS phone,
+        (
+            SELECT COUNT(*)
+            FROM customer_order co
+            WHERE co.customer_id = c.customer_id
+        ) AS order_count,
+        (
+            SELECT COALESCE(SUM(func_calculate_order_total(co2.order_id)), 0)
+            FROM customer_order co2
+            JOIN payment p ON p.order_id = co2.order_id
+            WHERE co2.customer_id = c.customer_id AND p.status = 'Completed'
+        ) AS total_spent
+    FROM customer c
+    ORDER BY c.customer_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   20) sp_delete_customer
+       - Delete customer and all related records (cascade)
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_delete_customer $$
+CREATE PROCEDURE sp_delete_customer(IN p_customer_id BIGINT)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    
+    -- Validate input
+    IF p_customer_id IS NULL OR p_customer_id <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Invalid customer_id';
+    END IF;
+    
+    -- Check customer exists
+    SELECT COUNT(*) INTO v_exists FROM customer WHERE customer_id = p_customer_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Customer not found';
+    END IF;
+    
+    START TRANSACTION;
+    
+    -- Delete related records (order of deletion matters for FK constraints)
+    DELETE FROM review WHERE customer_id = p_customer_id;
+    DELETE FROM customer_voucher WHERE customer_id = p_customer_id;
+    DELETE FROM cart WHERE customer_id = p_customer_id;
+    DELETE FROM customer_phone WHERE customer_id = p_customer_id;
+    
+    -- Delete order-related data for this customer's orders
+    DELETE op FROM order_product op
+    JOIN customer_order co ON co.order_id = op.order_id
+    WHERE co.customer_id = p_customer_id;
+    
+    DELETE sr FROM shipping_record sr
+    JOIN customer_order co ON co.order_id = sr.order_id
+    WHERE co.customer_id = p_customer_id;
+    
+    DELETE onp FROM online_payment onp
+    JOIN payment p ON p.payment_id = onp.payment_id
+    JOIN customer_order co ON co.order_id = p.order_id
+    WHERE co.customer_id = p_customer_id;
+    
+    DELETE ipp FROM in_person_payment ipp
+    JOIN payment p ON p.payment_id = ipp.payment_id
+    JOIN customer_order co ON co.order_id = p.order_id
+    WHERE co.customer_id = p_customer_id;
+    
+    DELETE p FROM payment p
+    JOIN customer_order co ON co.order_id = p.order_id
+    WHERE co.customer_id = p_customer_id;
+    
+    DELETE FROM customer_order WHERE customer_id = p_customer_id;
+    
+    -- Finally delete the customer
+    DELETE FROM customer WHERE customer_id = p_customer_id;
+    
+    COMMIT;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   21) sp_list_reviews
+       - List all reviews with customer and product info
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_list_reviews $$
+CREATE PROCEDURE sp_list_reviews()
+BEGIN
+    SELECT
+        r.review_id,
+        r.rating,
+        r.review_date,
+        r.content,
+        c.full_name AS customer_name,
+        p.name AS book_name,
+        r.product_id,
+        r.order_id
+    FROM review r
+    JOIN customer c ON c.customer_id = r.customer_id
+    JOIN product p ON p.product_id = r.product_id
+    ORDER BY r.review_date DESC;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   22) sp_delete_review
+       - Delete a review by ID
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_delete_review $$
+CREATE PROCEDURE sp_delete_review(IN p_review_id BIGINT)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    -- Validate input
+    IF p_review_id IS NULL OR p_review_id <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Invalid review_id';
+    END IF;
+    
+    -- Check review exists
+    SELECT COUNT(*) INTO v_exists FROM review WHERE review_id = p_review_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Review not found';
+    END IF;
+    
+    DELETE FROM review WHERE review_id = p_review_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   23) sp_list_staff
+       - List all staff members
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_list_staff $$
+CREATE PROCEDURE sp_list_staff()
+BEGIN
+    SELECT staff_id, username, email, full_name, role, salary
+    FROM staff
+    ORDER BY staff_id DESC;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   24) sp_query_staff
+       - Query staff with filtering and sorting
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_query_staff $$
+CREATE PROCEDURE sp_query_staff(
+    IN p_search VARCHAR(255),
+    IN p_role_filter VARCHAR(50),
+    IN p_sort_by VARCHAR(50),
+    IN p_sort_dir VARCHAR(10)
+)
+BEGIN
+    SET @sql = 'SELECT staff_id, username, email, full_name, role, salary FROM staff WHERE 1=1';
+    
+    -- Search filter
+    IF p_search IS NOT NULL AND p_search != '' THEN
+        SET @sql = CONCAT(@sql, ' AND (LOWER(full_name) LIKE LOWER(''%', p_search, '%'') OR LOWER(username) LIKE LOWER(''%', p_search, '%'') OR LOWER(email) LIKE LOWER(''%', p_search, '%'') OR LOWER(staff_id) LIKE LOWER(''%', p_search, '%''))');
+    END IF;
+    
+    -- Role filter
+    IF p_role_filter IS NOT NULL AND p_role_filter != '' AND p_role_filter != 'all' THEN
+        SET @sql = CONCAT(@sql, ' AND LOWER(role) = LOWER(''', p_role_filter, ''')');
+    END IF;
+    
+    -- Sorting
+    SET @sort_col = 'staff_id';
+    IF p_sort_by = 'staffId' THEN SET @sort_col = 'staff_id';
+    ELSEIF p_sort_by = 'fullName' THEN SET @sort_col = 'full_name';
+    ELSEIF p_sort_by = 'role' THEN SET @sort_col = 'role';
+    ELSEIF p_sort_by = 'salary' THEN SET @sort_col = 'salary';
+    END IF;
+    
+    SET @sort_direction = 'ASC';
+    IF p_sort_dir = 'desc' THEN SET @sort_direction = 'DESC'; END IF;
+    
+    SET @sql = CONCAT(@sql, ' ORDER BY ', @sort_col, ' ', @sort_direction);
+    
+    PREPARE stmt FROM @sql;
+    EXECUTE stmt;
+    DEALLOCATE PREPARE stmt;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   25) sp_create_staff
+       - Create a new staff member
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_create_staff $$
+CREATE PROCEDURE sp_create_staff(
+    IN p_staff_id VARCHAR(20),
+    IN p_full_name VARCHAR(100),
+    IN p_username VARCHAR(50),
+    IN p_email VARCHAR(100),
+    IN p_password_hash VARCHAR(255),
+    IN p_role VARCHAR(20),
+    IN p_salary DECIMAL(15,2)
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    -- Validate required fields
+    IF p_staff_id IS NULL OR p_staff_id = '' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Staff ID is required';
+    END IF;
+    IF p_username IS NULL OR p_username = '' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Username is required';
+    END IF;
+    IF p_email IS NULL OR p_email = '' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Email is required';
+    END IF;
+    
+    -- Check for duplicates
+    SELECT COUNT(*) INTO v_exists FROM staff 
+    WHERE staff_id = p_staff_id OR username = p_username OR email = p_email;
+    IF v_exists > 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Staff already exists (duplicate ID, username, or email)';
+    END IF;
+    
+    INSERT INTO staff (staff_id, full_name, username, email, password_hash, role, salary)
+    VALUES (p_staff_id, p_full_name, p_username, p_email, p_password_hash, p_role, p_salary);
+    
+    SELECT staff_id, username, email, full_name, role, salary
+    FROM staff WHERE staff_id = p_staff_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   26) sp_update_staff
+       - Update an existing staff member
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_update_staff $$
+CREATE PROCEDURE sp_update_staff(
+    IN p_staff_id VARCHAR(20),
+    IN p_email VARCHAR(100),
+    IN p_full_name VARCHAR(100),
+    IN p_role VARCHAR(20),
+    IN p_salary DECIMAL(15,2),
+    IN p_password_hash VARCHAR(255)
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    -- Check staff exists
+    SELECT COUNT(*) INTO v_exists FROM staff WHERE staff_id = p_staff_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Staff not found';
+    END IF;
+    
+    UPDATE staff
+    SET email = COALESCE(p_email, email),
+        full_name = COALESCE(p_full_name, full_name),
+        role = COALESCE(p_role, role),
+        salary = COALESCE(p_salary, salary),
+        password_hash = COALESCE(p_password_hash, password_hash)
+    WHERE staff_id = p_staff_id;
+    
+    SELECT staff_id, username, email, full_name, role, salary
+    FROM staff WHERE staff_id = p_staff_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   27) sp_delete_staff
+       - Delete a staff member with dependency checks
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_delete_staff $$
+CREATE PROCEDURE sp_delete_staff(
+    IN p_staff_id VARCHAR(20),
+    IN p_force BOOLEAN
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    DECLARE v_order_count INT DEFAULT 0;
+    DECLARE v_supervision_count INT DEFAULT 0;
+    
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    
+    -- Check staff exists
+    SELECT COUNT(*) INTO v_exists FROM staff WHERE staff_id = p_staff_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Staff not found';
+    END IF;
+    
+    -- Check for related orders
+    SELECT COUNT(*) INTO v_order_count FROM customer_order WHERE staff_id = p_staff_id;
+    
+    -- Check for supervision relationships
+    SELECT COUNT(*) INTO v_supervision_count FROM staff_supervision 
+    WHERE supervisor_id = p_staff_id OR supervisee_id = p_staff_id;
+    
+    IF (v_order_count > 0 OR v_supervision_count > 0) AND (p_force IS NULL OR p_force = FALSE) THEN
+        SIGNAL SQLSTATE '45000' 
+            SET MESSAGE_TEXT = 'Staff has related records. Use force=true to delete.';
+    END IF;
+    
+    START TRANSACTION;
+    
+    -- Delete supervision relationships
+    DELETE FROM staff_supervision WHERE supervisor_id = p_staff_id OR supervisee_id = p_staff_id;
+    
+    -- Set staff_id to NULL on orders (preserve order history)
+    UPDATE customer_order SET staff_id = NULL WHERE staff_id = p_staff_id;
+    
+    -- Delete staff
+    DELETE FROM staff WHERE staff_id = p_staff_id;
+    
+    COMMIT;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   28) sp_list_vouchers
+       - List all vouchers
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_list_vouchers $$
+CREATE PROCEDURE sp_list_vouchers()
+BEGIN
+    SELECT voucher_id, code, expiration_date, discount_percentage, date_issued
+    FROM voucher
+    ORDER BY voucher_id DESC;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   29) sp_query_vouchers
+       - Query vouchers with filtering and sorting
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_query_vouchers $$
+CREATE PROCEDURE sp_query_vouchers(
+    IN p_search VARCHAR(255),
+    IN p_status_filter VARCHAR(50),
+    IN p_sort_by VARCHAR(50),
+    IN p_sort_dir VARCHAR(10)
+)
+BEGIN
+    SET @sql = 'SELECT voucher_id, code, expiration_date, discount_percentage, date_issued,
+                CASE 
+                    WHEN expiration_date IS NOT NULL AND expiration_date < CURDATE() THEN ''expired''
+                    WHEN date_issued IS NOT NULL AND date_issued > CURDATE() THEN ''pending''
+                    ELSE ''active''
+                END AS status
+                FROM voucher WHERE 1=1';
+    
+    -- Search filter
+    IF p_search IS NOT NULL AND p_search != '' THEN
+        SET @sql = CONCAT(@sql, ' AND LOWER(code) LIKE LOWER(''%', p_search, '%'')');
+    END IF;
+    
+    -- Status filter
+    IF p_status_filter = 'active' THEN
+        SET @sql = CONCAT(@sql, ' AND (date_issued IS NULL OR date_issued <= CURDATE()) AND (expiration_date IS NULL OR expiration_date >= CURDATE())');
+    ELSEIF p_status_filter = 'expired' THEN
+        SET @sql = CONCAT(@sql, ' AND expiration_date < CURDATE()');
+    ELSEIF p_status_filter = 'pending' THEN
+        SET @sql = CONCAT(@sql, ' AND date_issued > CURDATE()');
+    END IF;
+    
+    -- Sorting
+    SET @sort_col = 'voucher_id';
+    IF p_sort_by = 'voucherId' THEN SET @sort_col = 'voucher_id';
+    ELSEIF p_sort_by = 'code' THEN SET @sort_col = 'code';
+    ELSEIF p_sort_by = 'discountPercentage' THEN SET @sort_col = 'discount_percentage';
+    ELSEIF p_sort_by = 'expirationDate' THEN SET @sort_col = 'expiration_date';
+    END IF;
+    
+    SET @sort_direction = 'ASC';
+    IF p_sort_dir = 'desc' THEN SET @sort_direction = 'DESC'; END IF;
+    
+    SET @sql = CONCAT(@sql, ' ORDER BY ', @sort_col, ' ', @sort_direction);
+    
+    PREPARE stmt FROM @sql;
+    EXECUTE stmt;
+    DEALLOCATE PREPARE stmt;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   30) sp_create_voucher
+       - Create a new voucher
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_create_voucher $$
+CREATE PROCEDURE sp_create_voucher(
+    IN p_code VARCHAR(50),
+    IN p_expiration_date DATE,
+    IN p_discount_percentage DECIMAL(5,2),
+    IN p_date_issued DATE,
+    OUT p_voucher_id BIGINT
+)
+BEGIN
+    INSERT INTO voucher (code, expiration_date, discount_percentage, date_issued)
+    VALUES (p_code, p_expiration_date, p_discount_percentage, p_date_issued);
+    
+    SET p_voucher_id = LAST_INSERT_ID();
+    
+    SELECT voucher_id, code, expiration_date, discount_percentage, date_issued
+    FROM voucher WHERE voucher_id = p_voucher_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   31) sp_update_voucher
+       - Update an existing voucher
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_update_voucher $$
+CREATE PROCEDURE sp_update_voucher(
+    IN p_voucher_id BIGINT,
+    IN p_code VARCHAR(50),
+    IN p_expiration_date DATE,
+    IN p_discount_percentage DECIMAL(5,2),
+    IN p_date_issued DATE
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    -- Check voucher exists
+    SELECT COUNT(*) INTO v_exists FROM voucher WHERE voucher_id = p_voucher_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Voucher not found';
+    END IF;
+    
+    UPDATE voucher
+    SET code = COALESCE(p_code, code),
+        expiration_date = COALESCE(p_expiration_date, expiration_date),
+        discount_percentage = COALESCE(p_discount_percentage, discount_percentage),
+        date_issued = COALESCE(p_date_issued, date_issued)
+    WHERE voucher_id = p_voucher_id;
+    
+    SELECT voucher_id, code, expiration_date, discount_percentage, date_issued
+    FROM voucher WHERE voucher_id = p_voucher_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   32) sp_delete_voucher
+       - Delete a voucher with dependency handling
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_delete_voucher $$
+CREATE PROCEDURE sp_delete_voucher(
+    IN p_voucher_id BIGINT,
+    IN p_force BOOLEAN
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    DECLARE v_order_count INT DEFAULT 0;
+    
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    
+    -- Check voucher exists
+    SELECT COUNT(*) INTO v_exists FROM voucher WHERE voucher_id = p_voucher_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Voucher not found';
+    END IF;
+    
+    -- Check for orders using this voucher
+    SELECT COUNT(*) INTO v_order_count FROM customer_order WHERE voucher_id = p_voucher_id;
+    
+    IF v_order_count > 0 AND (p_force IS NULL OR p_force = FALSE) THEN
+        SIGNAL SQLSTATE '45000' 
+            SET MESSAGE_TEXT = 'Voucher is used in orders. Use force=true to delete.';
+    END IF;
+    
+    START TRANSACTION;
+    
+    -- Set voucher_id to NULL on orders (discount already applied in payment)
+    UPDATE customer_order SET voucher_id = NULL WHERE voucher_id = p_voucher_id;
+    
+    -- Delete customer_voucher assignments
+    DELETE FROM customer_voucher WHERE voucher_id = p_voucher_id;
+    
+    -- Delete the voucher
+    DELETE FROM voucher WHERE voucher_id = p_voucher_id;
+    
+    COMMIT;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   33) sp_assign_voucher_to_customer
+       - Assign or update voucher quantity for a customer
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_assign_voucher_to_customer $$
+CREATE PROCEDURE sp_assign_voucher_to_customer(
+    IN p_voucher_id BIGINT,
+    IN p_customer_id BIGINT,
+    IN p_quantity INT
+)
+BEGIN
+    DECLARE v_voucher_exists INT DEFAULT 0;
+    DECLARE v_customer_exists INT DEFAULT 0;
+    DECLARE v_assignment_exists INT DEFAULT 0;
+    
+    -- Check voucher exists
+    SELECT COUNT(*) INTO v_voucher_exists FROM voucher WHERE voucher_id = p_voucher_id;
+    IF v_voucher_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Voucher not found';
+    END IF;
+    
+    -- Check customer exists
+    SELECT COUNT(*) INTO v_customer_exists FROM customer WHERE customer_id = p_customer_id;
+    IF v_customer_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Customer not found';
+    END IF;
+    
+    -- Check if already assigned
+    SELECT COUNT(*) INTO v_assignment_exists FROM customer_voucher 
+    WHERE voucher_id = p_voucher_id AND customer_id = p_customer_id;
+    
+    IF v_assignment_exists > 0 THEN
+        UPDATE customer_voucher SET quantity = p_quantity 
+        WHERE voucher_id = p_voucher_id AND customer_id = p_customer_id;
+    ELSE
+        INSERT INTO customer_voucher (voucher_id, customer_id, quantity) 
+        VALUES (p_voucher_id, p_customer_id, p_quantity);
+    END IF;
+    
+    SELECT c.customer_id, c.full_name, c.email, cv.quantity
+    FROM customer c
+    JOIN customer_voucher cv ON cv.customer_id = c.customer_id
+    WHERE cv.voucher_id = p_voucher_id AND cv.customer_id = p_customer_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   34) sp_unassign_voucher_from_customer
+       - Remove a voucher assignment from a customer
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_unassign_voucher_from_customer $$
+CREATE PROCEDURE sp_unassign_voucher_from_customer(
+    IN p_voucher_id BIGINT,
+    IN p_customer_id BIGINT
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    -- Check assignment exists
+    SELECT COUNT(*) INTO v_exists FROM customer_voucher 
+    WHERE voucher_id = p_voucher_id AND customer_id = p_customer_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Assignment not found';
+    END IF;
+    
+    DELETE FROM customer_voucher 
+    WHERE voucher_id = p_voucher_id AND customer_id = p_customer_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   35) sp_authenticate_staff
+       - Authenticate staff login (returns staff info if valid)
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_authenticate_staff $$
+CREATE PROCEDURE sp_authenticate_staff(IN p_username VARCHAR(50))
+BEGIN
+    SELECT staff_id, username, email, full_name, role, salary, password_hash
+    FROM staff
+    WHERE username = p_username;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   36) sp_change_staff_password
+       - Change staff password (caller verifies old password)
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_change_staff_password $$
+CREATE PROCEDURE sp_change_staff_password(
+    IN p_staff_id VARCHAR(20),
+    IN p_new_password_hash VARCHAR(255)
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    -- Check staff exists
+    SELECT COUNT(*) INTO v_exists FROM staff WHERE staff_id = p_staff_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Staff not found';
+    END IF;
+    
+    UPDATE staff SET password_hash = p_new_password_hash WHERE staff_id = p_staff_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   37) sp_get_staff_profile
+       - Get staff profile by ID
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_get_staff_profile $$
+CREATE PROCEDURE sp_get_staff_profile(IN p_staff_id VARCHAR(20))
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    SELECT COUNT(*) INTO v_exists FROM staff WHERE staff_id = p_staff_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Staff not found';
+    END IF;
+    
+    SELECT staff_id, username, email, full_name, role, salary
+    FROM staff
+    WHERE staff_id = p_staff_id;
+END$$
+DELIMITER ;
+
+
+/* ============================================================
+   38) sp_update_staff_profile
+       - Update staff profile (limited fields)
+   ============================================================ */
+DELIMITER $$
+DROP PROCEDURE IF EXISTS sp_update_staff_profile $$
+CREATE PROCEDURE sp_update_staff_profile(
+    IN p_staff_id VARCHAR(20),
+    IN p_full_name VARCHAR(100),
+    IN p_email VARCHAR(100),
+    IN p_salary DECIMAL(15,2)
+)
+BEGIN
+    DECLARE v_exists INT DEFAULT 0;
+    
+    -- Check staff exists
+    SELECT COUNT(*) INTO v_exists FROM staff WHERE staff_id = p_staff_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Staff not found';
+    END IF;
+    
+    UPDATE staff
+    SET full_name = COALESCE(p_full_name, full_name),
+        email = COALESCE(p_email, email),
+        salary = COALESCE(p_salary, salary)
+    WHERE staff_id = p_staff_id;
+    
+    SELECT staff_id, username, email, full_name, role, salary
+    FROM staff WHERE staff_id = p_staff_id;
+END$$
+DELIMITER ;

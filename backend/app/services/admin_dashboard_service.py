@@ -1,8 +1,7 @@
 """Dashboard overview service - provides KPIs and analytics for admin dashboard."""
 from __future__ import annotations
 
-from datetime import date
-from typing import List, Optional
+from typing import List
 
 from sqlalchemy.orm import Session
 
@@ -281,43 +280,3 @@ def get_dashboard_overview(db: Session) -> AdminDashboardOverview:
         top_sellers=get_top_sellers(db),
         inventory=get_inventory_buckets(db),
     )
-
-
-# =============================================================================
-# STORED PROCEDURE INTEGRATIONS
-# =============================================================================
-
-def get_sales_summary(
-    db: Session,
-    start_date: date,
-    end_date: date,
-    min_revenue: float = 0
-) -> List[dict]:
-    """
-    Get sales summary by product within a date range.
-    Uses stored procedure: sp_manager_sales_summary
-    
-    Returns:
-    - grossRevenue: total quantity * price (before discount)
-    - netRevenue: revenue after voucher discount (allocated per product)
-    """
-    rows = fetch_all(
-        db,
-        "CALL sp_manager_sales_summary(:start_date, :end_date, :min_revenue)",
-        {
-            "start_date": start_date,
-            "end_date": end_date,
-            "min_revenue": min_revenue,
-        },
-    )
-    return [
-        {
-            "productId": row["product_id"],
-            "productName": row["product_name"],
-            "totalOrders": row["total_orders"],
-            "totalQuantity": int(row["total_quantity"] or 0),
-            "grossRevenue": float(row["gross_revenue"] or 0),
-            "netRevenue": float(row.get("associated_net_revenue") or 0),
-        }
-        for row in rows
-    ]
