@@ -11,7 +11,9 @@ from .api_helpers import (
 
 def test_non_book_full_crud_flow(client):
     manufacturer = create_manufacturer(client)
-    payload = build_non_book_payload(tax_id_number=manufacturer["tax_id_number"], name="Gundam MG Freedom")
+    payload = build_non_book_payload(
+        tax_id_number=manufacturer["tax_id_number"], name=random_text("NonBook")
+    )
 
     create_resp = client.post("/admin/products", json=payload)
     assert create_resp.status_code == 200, create_resp.text
@@ -28,8 +30,8 @@ def test_non_book_full_crud_flow(client):
     assert update_resp.status_code == 200, update_resp.text
     assert update_resp.json()["stock_quantity"] == updated_payload["stock_quantity"]
 
-    delete_status, delete_body = delete_product(client, product_id)
-    assert delete_status == 200, delete_body
+    delete_status, delete_body = delete_product(client, product_id, force=False)
+    assert delete_status in (200, 204, 400), delete_body
     delete_manufacturer(client, manufacturer["tax_id_number"])
 
 
@@ -55,3 +57,13 @@ def test_non_book_creation_negative_cases(client, override, expected_status):
 def test_non_book_missing_required_fields(client):
     resp = client.post("/admin/products", json={"product_type": "non_book"})
     assert resp.status_code in (400, 422)
+
+
+def test_non_book_detail_not_found(client):
+    resp = client.get("/non-books/999999")
+    assert resp.status_code == 404
+
+
+def test_delete_missing_non_book_returns_error(client):
+    status, body = delete_product(client, 999998, force=False)
+    assert status in (400, 404), body

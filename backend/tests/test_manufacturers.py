@@ -16,3 +16,19 @@ def test_create_update_delete_manufacturer(client):
 
     delete_status = delete_manufacturer(client, tax_id)
     assert delete_status == 200
+
+
+def test_update_missing_manufacturer_returns_404(client):
+    resp = client.put("/manufacturers/doesnotexist", json={"company_name": "Ghost Co"})
+    assert resp.status_code in (400, 404)
+
+
+def test_list_manufacturers(client):
+    resp = client.get("/manufacturers")
+    assert resp.status_code == 200
+    assert isinstance(resp.json(), list)
+
+
+def test_delete_missing_manufacturer(client):
+    resp = client.delete("/manufacturers/doesnotexist")
+    assert resp.status_code in (200, 400, 404)

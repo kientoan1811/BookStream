@@ -107,8 +107,8 @@ def build_non_book_payload(
     }
 
 
-def delete_product(client: httpx.Client, product_id: int) -> Tuple[int, str]:
-    resp = client.delete(f"/admin/products/{product_id}", params={"force": True})
+def delete_product(client: httpx.Client, product_id: int, *, force: bool = True) -> Tuple[int, str]:
+    resp = client.delete(f"/admin/products/{product_id}", params={"force": force})
     return resp.status_code, resp.text
 
 
