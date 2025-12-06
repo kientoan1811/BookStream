@@ -110,7 +110,7 @@ def parse_sql_with_delimiter(content: str) -> list[str]:
 def execute_sql_file(cursor, filepath: Path, filename: str) -> bool:
     """Execute a SQL file, handling DELIMITER statements."""
     print(f"\n{'='*60}")
-    print(f"📄 Executing: {filename}")
+    print(f"[*] Executing: {filename}")
     print('='*60)
     
     try:
@@ -140,24 +140,28 @@ def execute_sql_file(cursor, filepath: Path, filename: str) -> bool:
                     stmt_preview = stmt[:80].replace('\n', ' ')
                     if len(stmt) > 80:
                         stmt_preview += "..."
-                    print(f"  ⚠️  Error in: {stmt_preview}")
+                    # Handle encoding for Vietnamese characters in terminal
+                    try:
+                        print(f"  [WARNING] Error in: {stmt_preview}")
+                    except (UnicodeEncodeError, UnicodeDecodeError):
+                        print(f"  [WARNING] Error in statement (encoding issue)")
                     print(f"      {e}")
                     errors += 1
         
-        print(f"✅ {filename}: {executed} statements executed, {errors} errors")
+        print(f"[SUCCESS] {filename}: {executed} statements executed, {errors} errors")
         return errors == 0
         
     except FileNotFoundError:
-        print(f"❌ File not found: {filepath}")
+        print(f"[ERROR] File not found: {filepath}")
         return False
     except Exception as e:
-        print(f"❌ Error executing {filename}: {e}")
+        print(f"[ERROR] Error executing {filename}: {e}")
         return False
 
 
 def main():
     print("="*60)
-    print("🚀 BookStream Database Setup Script")
+    print("BookStream Database Setup Script")
     print("="*60)
     print(f"Host: {MYSQL_HOST}:{MYSQL_PORT}")
     print(f"User: {MYSQL_USER}")
@@ -175,9 +179,9 @@ def main():
             autocommit=True,
             client_flag=pymysql.constants.CLIENT.MULTI_STATEMENTS
         )
-        print("✅ Connected to MySQL server")
+        print("[SUCCESS] Connected to MySQL server")
     except pymysql.Error as e:
-        print(f"❌ Failed to connect to MySQL: {e}")
+        print(f"[ERROR] Failed to connect to MySQL: {e}")
         sys.exit(1)
     
     cursor = connection.cursor()
@@ -192,7 +196,7 @@ def main():
             try:
                 cursor.execute(f"USE `{MYSQL_DB}`")
             except pymysql.Error as e:
-                print(f"❌ Failed to switch to database {MYSQL_DB}: {e}")
+                print(f"[ERROR] Failed to switch to database {MYSQL_DB}: {e}")
                 break
         
         if execute_sql_file(cursor, filepath, sql_file):
@@ -204,17 +208,17 @@ def main():
     connection.close()
     
     print("\n" + "="*60)
-    print("📊 Summary")
+    print("[*] Summary")
     print("="*60)
-    print(f"✅ Successful: {success_count}/{len(SQL_FILES)}")
+    print(f"[SUCCESS] Successful: {success_count}/{len(SQL_FILES)}")
     if fail_count > 0:
-        print(f"❌ Failed: {fail_count}/{len(SQL_FILES)}")
+        print(f"[ERROR] Failed: {fail_count}/{len(SQL_FILES)}")
     print("="*60)
     
     if fail_count == 0:
-        print("🎉 All SQL files executed successfully!")
+        print("[*] All SQL files executed successfully!")
     else:
-        print("⚠️  Some files failed. Check the output above.")
+        print("[WARNING] Some files failed. Check the output above.")
     
     return 0 if fail_count == 0 else 1
 

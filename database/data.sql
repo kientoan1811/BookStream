@@ -39,7 +39,122 @@ INSERT INTO product (product_id, name, description, price, stock_quantity, tax_i
 (8, 'Sổ Tay Da Thủ Công A5', 'Sổ tay bìa da bò thật handmade, 200 trang giấy kraft. Thiết kế vintage sang trọng.', 89000, 150, '0334567890'),
 (9, 'Bộ Bút Thư Pháp 12 Màu', 'Bộ bút thư pháp cao cấp 12 màu, đầu bút linh hoạt. Phù hợp cho calligraphy và hand lettering.', 129000, 180, '0323456789'),
 (10, 'Gối Tựa Lưng Thổ Cẩm Tây Bắc', 'Gối trang trí họa tiết thổ cẩm dân tộc Thái. Chất liệu cotton tự nhiên, màu sắc bền đẹp.', 215000, 95, '0334567890'),
-(11, 'Loa Bluetooth Sài Gòn Beat Mini', 'Loa bluetooth di động công suất 20W, pin 12 giờ. Thiết kế retro phong cách Sài Gòn.', 690000, 40, '0345678901');
+(11, 'Loa Bluetooth Sài Gòn Beat Mini', 'Loa bluetooth di động công suất 20W, pin 12 giờ. Thiết kế retro phong cách Sài Gòn.', 690000, 40, '0345678901'),
+(12, 'Bí Ẩn Thành Phố Sương Mù', 'Tiểu thuyết trinh thám ly kỳ lấy bối cảnh Đà Lạt những năm 1960. Một vụ án mạng bí ẩn và cuộc điều tra đầy bất ngờ.', 135000, 75, '0301234567'),
+(13, 'Thuật Toán Cho Người Bận Rộn', 'Giải thích các thuật toán phức tạp bằng ví dụ đời sống đơn giản. Phù hợp cho cả lập trình viên và người không chuyên.', 175000, 120, '0312345678'),
+(14, 'Hành Trình Khám Phá Vũ Trụ', 'Sách khoa học phổ thông về thiên văn học. Từ Hệ Mặt Trời đến các thiên hà xa xôi, viết dễ hiểu và hấp dẫn.', 220000, 95, '0301234567'),
+(15, 'Nghệ Thuật Nấu Ăn Với Gia Vị Việt', 'Cẩm nang sử dụng 50 loại gia vị Việt Nam trong nấu ăn. Bí quyết tạo nên hương vị đậm đà chuẩn Việt.', 155000, 60, '0334567890'),
+(16, 'Tư Duy Lập Trình Hiện Đại', 'Clean Code, Design Patterns và Best Practices cho lập trình viên chuyên nghiệp năm 2025.', 199000, 140, '0312345678'),
+(17, 'Vùng Đất Rồng Thiêng', 'Tiểu thuyết fantasy sử thi về truyền thuyết loài rồng Việt Nam. Kết hợp văn hóa dân gian với yếu tố giả tưởng hiện đại.', 145000, 80, '0323456789'),
+(18, 'Trí Tuệ Nhân Tạo Thời Đại Mới', 'Tổng quan về AI, Machine Learning và Deep Learning. Từ lý thuyết đến ứng dụng thực tế trong đời sống.', 260000, 110, '0312345678'),
+(19, 'Cẩm Nang Kỹ Năng Sinh Tồn', 'Hướng dẫn kỹ năng ngoài trời, tự vệ cơ bản và xử lý tình huống khẩn cấp. Sách gối đầu giường cho người yêu phiêu lưu.', 89000, 95, '0334567890'),
+(20, 'Khởi Nghiệp 4.0', 'Chiến lược kinh doanh thời chuyển đổi số. Case study từ các startup Việt Nam thành công.', 175000, 105, '0345678901'),
+(21, 'Tâm Lý Học Đám Đông', 'Phân tích hành vi tập thể và tâm lý xã hội. Hiểu rõ cách con người hành động trong nhóm.', 135000, 75, '0301234567'),
+(22, 'Hành Trình Của Những Vì Sao', 'Sách khoa học vũ trụ dành cho thiếu nhi 8-14 tuổi. Hình ảnh tuyệt đẹp và thông tin hấp dẫn.', 210000, 200, '0323456789'),
+(23, 'Nhà Giả Kim - Phiên Bản Đặc Biệt', 'Phiên bản bìa cứng với tranh minh họa độc quyền. Câu chuyện kinh điển về hành trình theo đuổi ước mơ.', 195000, 90, '0334567890'),
+(24, 'Lịch Sử Thế Giới Tối Giản', 'Lược sử thế giới từ thời tiền sử đến hiện đại dưới dạng infographic. 500 trang kiến thức cô đọng.', 175000, 85, '0312345678'),
+(25, 'Nghệ Thuật Sống Tối Giản', 'Phương pháp KonMari và các bí quyết xây dựng cuộc sống tinh gọn, hạnh phúc hơn.', 125000, 65, '0345678901'),
+(26, 'Kiến Trúc Xanh Cho Tương Lai', 'Nguyên lý thiết kế công trình bền vững. Từ lý thuyết đến các dự án thực tế của KTS Việt Nam.', 245000, 100, '0334567890'),
+(27, 'Bí Quyết Giao Tiếp Đa Văn Hóa', 'Kỹ năng giao tiếp hiệu quả trong môi trường quốc tế. Phù hợp cho người đi làm và du học sinh.', 99000, 130, '0312345678'),
+(28, 'Chiến Binh Bầu Trời - Tập 1', 'Manga action shonen về những anh hùng bảo vệ bầu trời. Phong cách vẽ đẹp mắt, cốt truyện hấp dẫn.', 65000, 70, '0323456789'),
+(29, 'Học Viện Phép Thuật Alpha - Tập 1', 'Light novel fantasy học đường. Một sinh viên bình thường bất ngờ có siêu năng lực và bước vào thế giới phép thuật.', 115000, 150, '0323456789'),
+(30, 'Giáo Trình Cơ Sở Trí Tuệ Nhân Tạo', 'Giáo trình chính thức cho sinh viên CNTT. Lý thuyết AI từ cơ bản đến nâng cao với bài tập thực hành.', 180000, 90, '0301234567'),
+(31, 'Machine Learning Nâng Cao', 'Kỹ thuật ML cho người có nền tảng. Deep Learning, Reinforcement Learning và các thuật toán tiên tiến.', 295000, 85, '0312345678'),
+(32, 'Phân Tích Dữ Liệu Thực Chiến', 'Data Analysis với Python và SQL. 20 case study thực tế từ các doanh nghiệp Việt Nam.', 245000, 75, '0345678901'),
+(33, 'Bách Khoa Nghề Nghiệp', 'Cẩm nang hướng nghiệp toàn diện cho học sinh THPT. Giới thiệu 50 ngành nghề hot nhất hiện nay.', 160000, 95, '0334567890'),
+(34, 'Sổ Tay Kiến Thức Mỹ Thuật', 'Tổng hợp kiến thức hội họa, phối màu, bố cục dành cho người mới học vẽ.', 99000, 60, '0312345678'),
+(35, 'Món Chay Sáng Tạo', 'Cookbook với 50 món chay theo phong cách fusion Á-Âu. Ngon miệng, đẹp mắt và bổ dưỡng.', 145000, 70, '0334567890'),
+(36, 'Ký Ức Đà Lạt Xưa', 'Artbook tranh minh họa về Đà Lạt thập niên 1950-1970. Bộ sưu tập 100 bức tranh màu nước tuyệt đẹp.', 210000, 150, '0323456789'),
+(37, 'Rừng Na-uy', 'Tiểu thuyết kinh điển của Haruki Murakami về tình yêu, mất mát và sự trưởng thành. Bản dịch tiếng Việt được đánh giá cao.', 175000, 120, '0323456789'),
+(38, 'Lược Sử Thời Gian', 'Stephen Hawking giải thích vũ trụ từ Big Bang đến lỗ đen. Sách khoa học bán chạy nhất mọi thời đại.', 195000, 85, '0301234567'),
+(39, 'Sapiens - Lược Sử Loài Người', 'Yuval Noah Harari viết về hành trình 70.000 năm của nhân loại từ người vượn đến thời đại công nghệ.', 235000, 150, '0312345678'),
+(40, 'Harry Potter và Hòn Đá Phù Thủy', 'Tập 1 series phép thuật huyền thoại của J.K. Rowling. Phiên bản bìa cứng kỷ niệm 25 năm.', 185000, 200, '0323456789'),
+(41, '1984', 'Tiểu thuyết dystopia kinh điển của George Orwell về chế độ toàn trị. Bản dịch mới nhất 2024.', 125000, 90, '0334567890'),
+(42, 'Bút Máy Parker IM Premium', 'Bút máy cao cấp thương hiệu Parker, thân nhôm anodized, ngòi thép không gỉ. Phù hợp làm quà tặng.', 850000, 45, '0345678901'),
+(43, 'Bình Giữ Nhiệt Lock&Lock 500ml', 'Bình giữ nhiệt inox 304, giữ nóng 12h/lạnh 24h. Nắp thông minh, thiết kế gọn nhẹ.', 320000, 60, '0334567890'),
+(44, 'Bộ Bút Màu Faber-Castell 48 Màu', 'Bộ bút chì màu cao cấp từ Đức, chống nước, lên màu mịn. Dành cho học sinh và họa sĩ.', 295000, 80, '0323456789'),
+(45, 'Đèn Đọc Sách LED Xiaomi', 'Đèn bàn LED bảo vệ mắt, 3 chế độ ánh sáng, pin sạc USB-C. Thiết kế tối giản hiện đại.', 285000, 100, '0345678901'),
+(46, 'Giá Đỡ Sách Gỗ Tre Tự Nhiên', 'Book stand gỗ tre organic, điều chỉnh được góc nghiêng. Thân thiện môi trường, bền đẹp.', 145000, 75, '0334567890'),
+(47, 'Tội Ác và Trừng Phạt', 'Tiểu thuyết kinh điển của Dostoevsky về tội lỗi, cứu rỗi và bản chất con người. Bản dịch mới nhất.', 185000, 80, '0301234567'),
+(48, 'Hoàng Tử Bé', 'Câu chuyện triết lý về tình bạn và ý nghĩa cuộc sống. Tác phẩm được dịch ra nhiều ngôn ngữ nhất thế giới.', 85000, 200, '0312345678'),
+(49, 'Tắt Đèn', 'Tiểu thuyết hiện thực phê phán nổi tiếng của Ngô Tất Tố về cuộc sống nông thôn Việt Nam trước Cách mạng.', 75000, 120, '0323456789'),
+(50, 'Dế Mèn Phiêu Lưu Ký', 'Tác phẩm kinh điển của Tô Hoài về cuộc phiêu lưu của chú Dế Mèn. Sách thiếu nhi được yêu thích nhất Việt Nam.', 78000, 180, '0334567890'),
+(51, 'Kafka Bên Bờ Biển', 'Tiểu thuyết siêu thực của Haruki Murakami về cậu bé 15 tuổi bỏ nhà đi tìm mẹ và chị gái.', 165000, 90, '0345678901'),
+(52, 'Vũ Trụ Trong Vỏ Hạt Dẻ', 'Stephen Hawking tiếp tục hành trình khám phá vũ trụ với lý thuyết dây và các chiều không gian.', 210000, 75, '0301234567'),
+(53, 'Homo Deus - Lược Sử Tương Lai', 'Yuval Noah Harari dự đoán tương lai nhân loại với AI, công nghệ sinh học và sự bất tử.', 245000, 110, '0312345678'),
+(54, 'Harry Potter và Phòng Chứa Bí Mật', 'Tập 2 series Harry Potter. Hogwarts bị đe dọa bởi một thế lực bí ẩn từ Phòng Chứa Bí Mật.', 195000, 180, '0323456789'),
+(55, 'Trại Súc Vật', 'Ngụ ngôn chính trị của George Orwell về cuộc cách mạng của các con vật trong trang trại.', 85000, 95, '0334567890'),
+(56, 'Cho Tôi Xin Một Vé Đi Tuổi Thơ', 'Nguyễn Nhật Ánh đưa người đọc trở về với ký ức tuổi thơ hồn nhiên và đáng yêu.', 89000, 150, '0345678901'),
+(57, 'Bộ Thước Kẻ Inox 4 Món', 'Thước kẻ, êke, thước đo độ và compa inox không gỉ. Độ chính xác cao cho học sinh và kỹ thuật.', 65000, 150, '0323456789'),
+(58, 'Hộp Bút Chì 2B Staedtler 12 Cây', 'Bút chì gỗ cao cấp từ Đức, độ đậm 2B lý tưởng cho thi cử và vẽ phác thảo.', 78000, 200, '0312345678'),
+(59, 'Giấy In A4 Double A 80gsm (500 tờ)', 'Giấy in văn phòng cao cấp, trắng sáng, không kẹt máy. Tiêu chuẩn Thái Lan.', 125000, 300, '0334567890'),
+(60, 'Kẹp Giấy Kim Loại Hộp 100 Cái', 'Kẹp giấy thép mạ niken chống gỉ, đa kích cỡ. Phù hợp văn phòng và học tập.', 25000, 400, '0345678901'),
+(61, 'Bảng Vẽ Phác Thảo A3 Canson', 'Sketchbook 50 trang giấy Canson 150gsm, bìa cứng. Dành cho học sinh mỹ thuật.', 185000, 80, '0323456789'),
+(62, 'Màu Nước Winsor & Newton 12 Màu', 'Bộ màu nước chuyên nghiệp từ Anh, độ bền màu cao, phù hợp cho họa sĩ và sinh viên mỹ thuật.', 450000, 45, '0312345678'),
+(63, 'Đế Dán Điện Thoại Pop Socket', 'Đế dán lưng điện thoại tiện lợi, có thể làm giá đỡ xem video. Nhiều họa tiết sách và văn học.', 55000, 250, '0345678901'),
+(64, 'Túi Vải Canvas In Hình Sách', 'Túi tote canvas 100% cotton, in hình các tác phẩm văn học kinh điển. Thân thiện môi trường.', 95000, 120, '0334567890'),
+(65, 'Bookmark Kim Loại Mạ Vàng', 'Bộ 5 bookmark kim loại mạ vàng với các biểu tượng văn học. Hộp quà tặng sang trọng.', 125000, 90, '0323456789'),
+(66, 'Flashcard Từ Vựng Tiếng Anh IELTS', 'Bộ 500 flashcard từ vựng IELTS theo chủ đề, kèm ví dụ và phiên âm. In 2 mặt chất lượng cao.', 185000, 150, '0301234567'),
+(67, 'Số Đỏ', 'Tiểu thuyết trào phúng kinh điển của Vũ Trọng Phụng về xã hội tư sản Việt Nam thập niên 1930.', 95000, 85, '0301234567'),
+(68, 'Chí Phèo', 'Tập truyện ngắn kinh điển của Nam Cao về thân phận người nông dân Việt Nam trước Cách mạng.', 75000, 120, '0312345678'),
+(69, 'Truyện Kiều', 'Kiệt tác thơ lục bát của Đại thi hào Nguyễn Du. Phiên bản song ngữ Việt-Anh với chú thích.', 185000, 100, '0323456789'),
+(70, 'Những Người Khốn Khổ', 'Đại tác phẩm của Victor Hugo về tình yêu, công lý và sự cứu chuộc. Bản dịch đầy đủ 2 tập.', 450000, 60, '0334567890'),
+(71, 'Trăm Năm Cô Đơn', 'Tiểu thuyết huyền ảo của García Márquez về dòng họ Buendía qua bảy thế hệ.', 195000, 75, '0345678901'),
+(72, 'Người Đua Diều', 'Tiểu thuyết cảm động của Khaled Hosseini về tình bạn và sự chuộc lỗi ở Afghanistan.', 135000, 110, '0301234567'),
+(73, 'Cha Giàu Cha Nghèo', 'Cuốn sách tài chính cá nhân bán chạy nhất của Robert Kiyosaki về tư duy làm giàu.', 145000, 200, '0312345678'),
+(74, 'Nghĩ Giàu Làm Giàu', 'Sách self-help kinh điển của Napoleon Hill về 13 nguyên tắc thành công.', 125000, 180, '0323456789'),
+(75, 'Mật Mã Da Vinci', 'Tiểu thuyết thriller hấp dẫn của Dan Brown về bí ẩn tôn giáo và lịch sử.', 175000, 95, '0334567890'),
+(76, 'Và Rồi Núi Vọng', 'Tiểu thuyết xúc động của Khaled Hosseini về số phận hai chị em ly tán ở Afghanistan.', 145000, 85, '0345678901'),
+(77, 'Hộp Bút Dạ Stabilo 24 Màu', 'Bút dạ cao cấp từ Đức, đầu bút fiber mềm, màu tươi sáng. Phù hợp cho học sinh và designer.', 185000, 120, '0323456789'),
+(78, 'Bìa Kẹp Hồ Sơ A4 Leitz', 'Bìa kẹp hồ sơ cao cấp từ Đức, có kẹp đàn hồi, bền đẹp. Đa màu sắc cho văn phòng chuyên nghiệp.', 45000, 300, '0312345678'),
+(79, 'Máy Tính Casio FX-580VN X', 'Máy tính khoa học được phép mang vào phòng thi, 521 chức năng, màn hình hiển thị tự nhiên.', 650000, 80, '0345678901'),
+(80, 'Bộ Tẩy Mono Tombow 5 Cái', 'Tẩy cao cấp Nhật Bản, tẩy sạch không để lại vết, không làm rách giấy. Bộ 5 kích cỡ.', 75000, 200, '0334567890'),
+(81, 'Cặp Sách Học Sinh Tiger Family', 'Cặp sách ergonomic từ Đức, chống gù lưng, chất liệu chống thấm nước. Nhiều họa tiết.', 890000, 50, '0323456789'),
+(82, 'Bộ Cọ Vẽ Acrylic 12 Cây', 'Bộ cọ vẽ chuyên nghiệp cho màu acrylic, đầu cọ tổng hợp, cán gỗ tự nhiên.', 145000, 90, '0312345678'),
+(83, 'Đồng Hồ Để Bàn Vintage', 'Đồng hồ để bàn phong cách vintage, kim loại mạ đồng, chạy pin yên lặng. Trang trí bàn làm việc.', 275000, 65, '0334567890'),
+(84, 'Hộp Đựng Bút Gỗ Óc Chó', 'Hộp đựng bút thủ công từ gỗ óc chó Mỹ, thiết kế sang trọng. Quà tặng cao cấp.', 420000, 40, '0345678901'),
+(85, 'Bảng Trắng Mini Để Bàn', 'Bảng trắng từ tính kích thước 30x40cm, kèm bút và nam châm. Tiện cho ghi chú và brainstorm.', 125000, 150, '0323456789'),
+(86, 'Đèn Bàn Học Sinh Philips', 'Đèn bàn LED chống cận 10W, điều chỉnh 3 mức sáng, thiết kế hiện đại. Bảo hành 2 năm.', 385000, 75, '0301234567'),
+(87, 'Ông Già và Biển Cả', 'Kiệt tác của Ernest Hemingway về cuộc chiến giữa ngư dân già Santiago và con cá kiếm khổng lồ.', 95000, 90, '0301234567'),
+(88, 'Anna Karenina', 'Tiểu thuyết vĩ đại của Leo Tolstoy về tình yêu, hôn nhân và xã hội Nga thế kỷ 19.', 285000, 65, '0312345678'),
+(89, 'Kiêu Hãnh và Định Kiến', 'Tiểu thuyết lãng mạn kinh điển của Jane Austen về Elizabeth Bennet và Mr. Darcy.', 145000, 110, '0323456789'),
+(90, 'Hóa Thân', 'Truyện ngắn siêu thực của Franz Kafka về Gregor Samsa biến thành côn trùng khổng lồ.', 75000, 85, '0334567890'),
+(91, 'Người Xa Lạ', 'Tiểu thuyết triết học của Albert Camus về sự vô nghĩa và phi lý của cuộc đời.', 85000, 95, '0345678901'),
+(92, 'Thứ Ba Cuối Cùng', 'Mitch Albom viết về những bài học cuộc sống từ người thầy sắp qua đời Morrie Schwartz.', 115000, 140, '0301234567'),
+(93, 'Nhà Lãnh Đạo Không Chức Danh', 'Robin Sharma chia sẻ triết lý lãnh đạo từ bên trong, không cần chức vụ để tạo ảnh hưởng.', 135000, 120, '0312345678'),
+(94, 'Vụ Án Mạng Trên Chuyến Tàu Tốc Hành Phương Đông', 'Tiểu thuyết trinh thám kinh điển của Agatha Christie với thám tử Hercule Poirot.', 125000, 100, '0323456789'),
+(95, 'Thiên Thần và Ác Quỷ', 'Tiểu thuyết thriller của Dan Brown về Illuminati và Vatican. Phần tiền truyện của Mật Mã Da Vinci.', 185000, 85, '0334567890'),
+(96, 'Hà Nội Ba Mươi Sáu Phố Phường', 'Tập tản văn đẹp của Thạch Lam về Hà Nội xưa, những góc phố và con người.', 95000, 75, '0345678901'),
+(97, 'Kính Lúp Đọc Sách 3X', 'Kính lúp cầm tay với đèn LED, độ phóng đại 3X. Phù hợp cho người lớn tuổi đọc sách.', 125000, 80, '0323456789'),
+(98, 'Hộp Đựng Name Card Gỗ', 'Hộp đựng danh thiếp gỗ sồi tự nhiên, thiết kế sang trọng cho doanh nhân.', 185000, 60, '0334567890'),
+(99, 'Bút Bi Cao Cấp Montblanc Style', 'Bút bi kim loại mạ chrome, ngòi viết êm. Thiết kế thanh lịch cho doanh nhân.', 450000, 40, '0345678901'),
+(100, 'Giấy Note Dán 3M Post-it 5 Màu', 'Bộ giấy note dán 3M chính hãng, 5 màu pastel, 500 tờ. Dính chắc, không để lại keo.', 85000, 250, '0312345678'),
+(101, 'Bàn Phím Cơ Akko 3068B', 'Bàn phím cơ không dây Bluetooth, switch Gateron, 68 phím compact. Hot-swap.', 1290000, 35, '0345678901'),
+(102, 'Gối Đọc Sách Ergonomic', 'Gối đọc sách đa năng, chất liệu memory foam, hỗ trợ tư thế đọc thoải mái.', 295000, 55, '0334567890'),
+(103, 'Đồng Hồ Cát Trang Trí 15 Phút', 'Đồng hồ cát thủy tinh, cát vàng, thời gian 15 phút. Trang trí bàn làm việc.', 145000, 90, '0323456789'),
+(104, 'Bộ Sticker Trang Trí Sách 200 Cái', 'Bộ sticker vinyl chủ đề văn học, sách và cafe. Chống nước, dán được nhiều bề mặt.', 55000, 200, '0312345678'),
+(105, 'Khay Đựng Bút Đa Năng Xoay 360°', 'Khay đựng bút để bàn xoay 360 độ, 6 ngăn, chất liệu nhựa ABS cao cấp.', 165000, 100, '0334567890'),
+(106, 'Túi Chống Sốc Laptop 14 inch', 'Túi chống sốc laptop 14 inch, lớp đệm dày, chống thấm nước. Phù hợp mang theo sách.', 245000, 70, '0345678901'),
+(107, 'Chiến Tranh và Hòa Bình', 'Đại tác phẩm của Leo Tolstoy về xã hội Nga trong thời kỳ Napoleon xâm lược. Bản dịch đầy đủ.', 395000, 55, '0301234567'),
+(108, 'Anh Em Nhà Karamazov', 'Tiểu thuyết triết học cuối cùng của Dostoevsky về đức tin, lý trí và bản chất con người.', 285000, 60, '0312345678'),
+(109, 'Tom Sawyer', 'Tiểu thuyết phiêu lưu của Mark Twain về cậu bé Tom và cuộc sống bên bờ sông Mississippi.', 95000, 120, '0323456789'),
+(110, 'Nhà Thờ Đức Bà Paris', 'Tiểu thuyết lãng mạn của Victor Hugo về Quasimodo và Esmeralda trong Paris thời Trung cổ.', 195000, 75, '0334567890'),
+(111, 'Dịch Hạch', 'Tiểu thuyết của Albert Camus về đại dịch ở thành phố Oran, Algeria. Tác phẩm triết học hiện sinh.', 125000, 85, '0345678901'),
+(112, 'Ngàn Mặt Trời Rực Rỡ', 'Tiểu thuyết của Khaled Hosseini về số phận hai người phụ nữ Afghanistan qua ba thập kỷ.', 155000, 95, '0301234567'),
+(113, '21 Bài Học Cho Thế Kỷ 21', 'Yuval Noah Harari phân tích những thách thức và cơ hội của nhân loại trong thế kỷ 21.', 225000, 100, '0312345678'),
+(114, 'Harry Potter và Tên Tù Nhân Ngục Azkaban', 'Tập 3 series Harry Potter. Sirius Black trốn khỏi ngục Azkaban và truy tìm Harry.', 205000, 150, '0323456789'),
+(115, 'Năm Người Bạn Gặp Trên Thiên Đường', 'Mitch Albom viết về cuộc gặp gỡ của Eddie với 5 người sau khi qua đời. Câu chuyện về ý nghĩa cuộc sống.', 105000, 110, '0334567890'),
+(116, 'Gió Đầu Mùa', 'Tập truyện ngắn của Thạch Lam với văn phong nhẹ nhàng, tinh tế về cuộc sống thường nhật.', 85000, 80, '0345678901'),
+(117, 'Móc Khóa Hình Sách Mini', 'Móc khóa kim loại hình cuốn sách có thể mở ra, khắc tên theo yêu cầu. Quà tặng độc đáo.', 65000, 150, '0323456789'),
+(118, 'Hộp Quà Tặng Combo Văn Phòng', 'Bộ combo: bút bi, sổ tay A6, bookmark kim loại. Hộp quà sang trọng.', 285000, 45, '0334567890'),
+(119, 'Thảm Lót Chuột XXL Gaming', 'Thảm lót chuột 80x30cm, bề mặt vải mịn, đế cao su chống trượt. In hình bản đồ thế giới.', 145000, 100, '0345678901'),
+(120, 'Bộ Ghim Giấy Màu 500 Cái', 'Ghim giấy kim loại phủ màu, 5 màu pastel, hộp nhựa trong tiện lợi.', 35000, 300, '0312345678'),
+(121, 'Đế Điện Thoại Gỗ Đa Năng', 'Đế điện thoại gỗ óc chó kết hợp khay đựng bút và giá đỡ tablet. Thiết kế 3 trong 1.', 275000, 60, '0334567890'),
+(122, 'Bộ Mực In Epson 4 Màu', 'Bộ mực in phun Epson chính hãng CMYK, 70ml mỗi màu. Tương thích L series.', 320000, 80, '0345678901'),
+(123, 'Kệ Sách Mini Để Bàn 3 Tầng', 'Kệ sách gỗ ép 3 tầng, kích thước 35x20x40cm. Lắp ráp dễ dàng, tiết kiệm không gian.', 195000, 70, '0323456789'),
+(124, 'Bộ Bút Lông Bảng Stabilo 4 Màu', 'Bút lông bảng Stabilo Plan, mực không phai, dễ xóa. Bộ 4 màu cơ bản.', 95000, 150, '0312345678'),
+(125, 'Tai Nghe Bluetooth Sony WH-1000XM4', 'Tai nghe chống ồn cao cấp, pin 30 giờ, kết nối đa điểm. Lý tưởng cho đọc sách và làm việc.', 5990000, 25, '0345678901'),
+(126, 'Bình Xịt Khử Mùi Sách', 'Bình xịt khử mùi chuyên dụng cho sách cũ, công thức không gây hại giấy. 200ml.', 85000, 120, '0334567890');
 
 INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
                                                                                  (1, '9786042081001', '2019-05-20', 'Lần 7', 1),
@@ -346,36 +461,6 @@ INSERT INTO review (review_id, customer_id, order_id, product_id, rating, conten
 (5, 4, 5, 6, 5, 'Tài liệu lịch sử có chiều sâu, viết khách quan. Rất phù hợp cho sinh viên sử học.', '2024-12-06'),
 (6, 6, 6, 11, 4, 'Âm thanh ổn nhưng bình thường. Thiết kế đẹp, pin dùng khoảng 10 tiếng.', '2024-11-28');
 
--- ============================================================
--- MORE PRODUCTS - BOOKS
--- ============================================================
-INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
-(12, 'Bí Ẩn Thành Phố Sương Mù', 'Tiểu thuyết trinh thám ly kỳ lấy bối cảnh Đà Lạt những năm 1960. Một vụ án mạng bí ẩn và cuộc điều tra đầy bất ngờ.', 135000, 75, '0301234567'),
-(13, 'Thuật Toán Cho Người Bận Rộn', 'Giải thích các thuật toán phức tạp bằng ví dụ đời sống đơn giản. Phù hợp cho cả lập trình viên và người không chuyên.', 175000, 120, '0312345678'),
-(14, 'Hành Trình Khám Phá Vũ Trụ', 'Sách khoa học phổ thông về thiên văn học. Từ Hệ Mặt Trời đến các thiên hà xa xôi, viết dễ hiểu và hấp dẫn.', 220000, 95, '0301234567'),
-(15, 'Nghệ Thuật Nấu Ăn Với Gia Vị Việt', 'Cẩm nang sử dụng 50 loại gia vị Việt Nam trong nấu ăn. Bí quyết tạo nên hương vị đậm đà chuẩn Việt.', 155000, 60, '0334567890'),
-(16, 'Tư Duy Lập Trình Hiện Đại', 'Clean Code, Design Patterns và Best Practices cho lập trình viên chuyên nghiệp năm 2025.', 199000, 140, '0312345678'),
-(17, 'Vùng Đất Rồng Thiêng', 'Tiểu thuyết fantasy sử thi về truyền thuyết loài rồng Việt Nam. Kết hợp văn hóa dân gian với yếu tố giả tưởng hiện đại.', 145000, 80, '0323456789'),
-(18, 'Trí Tuệ Nhân Tạo Thời Đại Mới', 'Tổng quan về AI, Machine Learning và Deep Learning. Từ lý thuyết đến ứng dụng thực tế trong đời sống.', 260000, 110, '0312345678'),
-(19, 'Cẩm Nang Kỹ Năng Sinh Tồn', 'Hướng dẫn kỹ năng ngoài trời, tự vệ cơ bản và xử lý tình huống khẩn cấp. Sách gối đầu giường cho người yêu phiêu lưu.', 89000, 95, '0334567890'),
-(20, 'Khởi Nghiệp 4.0', 'Chiến lược kinh doanh thời chuyển đổi số. Case study từ các startup Việt Nam thành công.', 175000, 105, '0345678901'),
-(21, 'Tâm Lý Học Đám Đông', 'Phân tích hành vi tập thể và tâm lý xã hội. Hiểu rõ cách con người hành động trong nhóm.', 135000, 75, '0301234567'),
-(22, 'Hành Trình Của Những Vì Sao', 'Sách khoa học vũ trụ dành cho thiếu nhi 8-14 tuổi. Hình ảnh tuyệt đẹp và thông tin hấp dẫn.', 210000, 200, '0323456789'),
-(23, 'Nhà Giả Kim - Phiên Bản Đặc Biệt', 'Phiên bản bìa cứng với tranh minh họa độc quyền. Câu chuyện kinh điển về hành trình theo đuổi ước mơ.', 195000, 90, '0334567890'),
-(24, 'Lịch Sử Thế Giới Tối Giản', 'Lược sử thế giới từ thời tiền sử đến hiện đại dưới dạng infographic. 500 trang kiến thức cô đọng.', 175000, 85, '0312345678'),
-(25, 'Nghệ Thuật Sống Tối Giản', 'Phương pháp KonMari và các bí quyết xây dựng cuộc sống tinh gọn, hạnh phúc hơn.', 125000, 65, '0345678901'),
-(26, 'Kiến Trúc Xanh Cho Tương Lai', 'Nguyên lý thiết kế công trình bền vững. Từ lý thuyết đến các dự án thực tế của KTS Việt Nam.', 245000, 100, '0334567890'),
-(27, 'Bí Quyết Giao Tiếp Đa Văn Hóa', 'Kỹ năng giao tiếp hiệu quả trong môi trường quốc tế. Phù hợp cho người đi làm và du học sinh.', 99000, 130, '0312345678'),
-(28, 'Chiến Binh Bầu Trời - Tập 1', 'Manga action shonen về những anh hùng bảo vệ bầu trời. Phong cách vẽ đẹp mắt, cốt truyện hấp dẫn.', 65000, 70, '0323456789'),
-(29, 'Học Viện Phép Thuật Alpha - Tập 1', 'Light novel fantasy học đường. Một sinh viên bình thường bất ngờ có siêu năng lực và bước vào thế giới phép thuật.', 115000, 150, '0323456789'),
-(30, 'Giáo Trình Cơ Sở Trí Tuệ Nhân Tạo', 'Giáo trình chính thức cho sinh viên CNTT. Lý thuyết AI từ cơ bản đến nâng cao với bài tập thực hành.', 180000, 90, '0301234567'),
-(31, 'Machine Learning Nâng Cao', 'Kỹ thuật ML cho người có nền tảng. Deep Learning, Reinforcement Learning và các thuật toán tiên tiến.', 295000, 85, '0312345678'),
-(32, 'Phân Tích Dữ Liệu Thực Chiến', 'Data Analysis với Python và SQL. 20 case study thực tế từ các doanh nghiệp Việt Nam.', 245000, 75, '0345678901'),
-(33, 'Bách Khoa Nghề Nghiệp', 'Cẩm nang hướng nghiệp toàn diện cho học sinh THPT. Giới thiệu 50 ngành nghề hot nhất hiện nay.', 160000, 95, '0334567890'),
-(34, 'Sổ Tay Kiến Thức Mỹ Thuật', 'Tổng hợp kiến thức hội họa, phối màu, bố cục dành cho người mới học vẽ.', 99000, 60, '0312345678'),
-(35, 'Món Chay Sáng Tạo', 'Cookbook với 50 món chay theo phong cách fusion Á-Âu. Ngon miệng, đẹp mắt và bổ dưỡng.', 145000, 70, '0334567890'),
-(36, 'Ký Ức Đà Lạt Xưa', 'Artbook tranh minh họa về Đà Lạt thập niên 1950-1970. Bộ sưu tập 100 bức tranh màu nước tuyệt đẹp.', 210000, 150, '0323456789');
-
 INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
                                                                                  (12, '9786049999001', '2023-10-12', 'Lần 1', 1),
                                                                                  (13, '9786049999002', '2022-05-20', 'Lần 2', 3),
@@ -468,7 +553,6 @@ INSERT INTO authors (author_id, full_name, biography, genre) VALUES
 (28, 'Nguyễn Mỹ Linh', 'Họa sĩ mỹ thuật ứng dụng, giảng viên tại Đại học Mỹ thuật TP.HCM.', 'Mỹ thuật'),
 (29, 'Phạm Bích Thảo', 'Đầu bếp thuần chay chuyên nghiệp, chủ nhà hàng chay cao cấp tại Hà Nội.', 'Ẩm thực'),
 (30, 'Đỗ Hoài Lam', 'Họa sĩ tranh phong cảnh, nổi tiếng với bộ tranh ký ức Đà Lạt xưa.', 'Artbook'),
--- More international and Vietnamese authors
 (31, 'Nguyễn Du', 'Đại thi hào dân tộc Việt Nam, tác giả Truyện Kiều - kiệt tác văn học cổ điển Việt Nam.', 'Thơ ca'),
 (32, 'Nam Cao', 'Nhà văn hiện thực xuất sắc của văn học Việt Nam, tác giả Chí Phèo, Lão Hạc.', 'Văn học hiện thực'),
 (33, 'Haruki Murakami', 'Nhà văn Nhật Bản nổi tiếng thế giới với phong cách siêu thực, tác giả Rừng Na-uy, Kafka Bên Bờ Biển.', 'Tiểu thuyết'),
@@ -556,20 +640,6 @@ INSERT INTO product_category (product_id, category) VALUES
                                                         (36, 'Artbook');
 
 
-INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
--- BOOKS
-(37, 'Rừng Na-uy', 'Tiểu thuyết kinh điển của Haruki Murakami về tình yêu, mất mát và sự trưởng thành. Bản dịch tiếng Việt được đánh giá cao.', 175000, 120, '0323456789'),
-(38, 'Lược Sử Thời Gian', 'Stephen Hawking giải thích vũ trụ từ Big Bang đến lỗ đen. Sách khoa học bán chạy nhất mọi thời đại.', 195000, 85, '0301234567'),
-(39, 'Sapiens - Lược Sử Loài Người', 'Yuval Noah Harari viết về hành trình 70.000 năm của nhân loại từ người vượn đến thời đại công nghệ.', 235000, 150, '0312345678'),
-(40, 'Harry Potter và Hòn Đá Phù Thủy', 'Tập 1 series phép thuật huyền thoại của J.K. Rowling. Phiên bản bìa cứng kỷ niệm 25 năm.', 185000, 200, '0323456789'),
-(41, '1984', 'Tiểu thuyết dystopia kinh điển của George Orwell về chế độ toàn trị. Bản dịch mới nhất 2024.', 125000, 90, '0334567890'),
--- NON-BOOKS (Stationery & Office)
-(42, 'Bút Máy Parker IM Premium', 'Bút máy cao cấp thương hiệu Parker, thân nhôm anodized, ngòi thép không gỉ. Phù hợp làm quà tặng.', 850000, 45, '0345678901'),
-(43, 'Bình Giữ Nhiệt Lock&Lock 500ml', 'Bình giữ nhiệt inox 304, giữ nóng 12h/lạnh 24h. Nắp thông minh, thiết kế gọn nhẹ.', 320000, 60, '0334567890'),
-(44, 'Bộ Bút Màu Faber-Castell 48 Màu', 'Bộ bút chì màu cao cấp từ Đức, chống nước, lên màu mịn. Dành cho học sinh và họa sĩ.', 295000, 80, '0323456789'),
-(45, 'Đèn Đọc Sách LED Xiaomi', 'Đèn bàn LED bảo vệ mắt, 3 chế độ ánh sáng, pin sạc USB-C. Thiết kế tối giản hiện đại.', 285000, 100, '0345678901'),
-(46, 'Giá Đỡ Sách Gỗ Tre Tự Nhiên', 'Book stand gỗ tre organic, điều chỉnh được góc nghiêng. Thân thiện môi trường, bền đẹp.', 145000, 75, '0334567890');
-
 INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
 (37, '9786049999026', '2023-05-15', 'Lần 3', 1),
 (38, '9786049999027', '2024-01-20', 'Lần 2', 3),
@@ -619,30 +689,6 @@ INSERT INTO product_category (product_id, category) VALUES
 (44, 'Dụng cụ mỹ thuật'),
 (45, 'Phụ kiện công nghệ'),
 (46, 'Phụ kiện đọc sách');
-
-INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
--- BOOKS (47-56) - UNIQUE TITLES (not duplicating products 1-11)
-(47, 'Tội Ác và Trừng Phạt', 'Tiểu thuyết kinh điển của Dostoevsky về tội lỗi, cứu rỗi và bản chất con người. Bản dịch mới nhất.', 185000, 80, '0301234567'),
-(48, 'Hoàng Tử Bé', 'Câu chuyện triết lý về tình bạn và ý nghĩa cuộc sống. Tác phẩm được dịch ra nhiều ngôn ngữ nhất thế giới.', 85000, 200, '0312345678'),
-(49, 'Tắt Đèn', 'Tiểu thuyết hiện thực phê phán nổi tiếng của Ngô Tất Tố về cuộc sống nông thôn Việt Nam trước Cách mạng.', 75000, 120, '0323456789'),
-(50, 'Dế Mèn Phiêu Lưu Ký', 'Tác phẩm kinh điển của Tô Hoài về cuộc phiêu lưu của chú Dế Mèn. Sách thiếu nhi được yêu thích nhất Việt Nam.', 78000, 180, '0334567890'),
-(51, 'Kafka Bên Bờ Biển', 'Tiểu thuyết siêu thực của Haruki Murakami về cậu bé 15 tuổi bỏ nhà đi tìm mẹ và chị gái.', 165000, 90, '0345678901'),
-(52, 'Vũ Trụ Trong Vỏ Hạt Dẻ', 'Stephen Hawking tiếp tục hành trình khám phá vũ trụ với lý thuyết dây và các chiều không gian.', 210000, 75, '0301234567'),
-(53, 'Homo Deus - Lược Sử Tương Lai', 'Yuval Noah Harari dự đoán tương lai nhân loại với AI, công nghệ sinh học và sự bất tử.', 245000, 110, '0312345678'),
-(54, 'Harry Potter và Phòng Chứa Bí Mật', 'Tập 2 series Harry Potter. Hogwarts bị đe dọa bởi một thế lực bí ẩn từ Phòng Chứa Bí Mật.', 195000, 180, '0323456789'),
-(55, 'Trại Súc Vật', 'Ngụ ngôn chính trị của George Orwell về cuộc cách mạng của các con vật trong trang trại.', 85000, 95, '0334567890'),
-(56, 'Cho Tôi Xin Một Vé Đi Tuổi Thơ', 'Nguyễn Nhật Ánh đưa người đọc trở về với ký ức tuổi thơ hồn nhiên và đáng yêu.', 89000, 150, '0345678901'),
--- NON-BOOKS (57-66)
-(57, 'Bộ Thước Kẻ Inox 4 Món', 'Thước kẻ, êke, thước đo độ và compa inox không gỉ. Độ chính xác cao cho học sinh và kỹ thuật.', 65000, 150, '0323456789'),
-(58, 'Hộp Bút Chì 2B Staedtler 12 Cây', 'Bút chì gỗ cao cấp từ Đức, độ đậm 2B lý tưởng cho thi cử và vẽ phác thảo.', 78000, 200, '0312345678'),
-(59, 'Giấy In A4 Double A 80gsm (500 tờ)', 'Giấy in văn phòng cao cấp, trắng sáng, không kẹt máy. Tiêu chuẩn Thái Lan.', 125000, 300, '0334567890'),
-(60, 'Kẹp Giấy Kim Loại Hộp 100 Cái', 'Kẹp giấy thép mạ niken chống gỉ, đa kích cỡ. Phù hợp văn phòng và học tập.', 25000, 400, '0345678901'),
-(61, 'Bảng Vẽ Phác Thảo A3 Canson', 'Sketchbook 50 trang giấy Canson 150gsm, bìa cứng. Dành cho học sinh mỹ thuật.', 185000, 80, '0323456789'),
-(62, 'Màu Nước Winsor & Newton 12 Màu', 'Bộ màu nước chuyên nghiệp từ Anh, độ bền màu cao, phù hợp cho họa sĩ và sinh viên mỹ thuật.', 450000, 45, '0312345678'),
-(63, 'Đế Dán Điện Thoại Pop Socket', 'Đế dán lưng điện thoại tiện lợi, có thể làm giá đỡ xem video. Nhiều họa tiết sách và văn học.', 55000, 250, '0345678901'),
-(64, 'Túi Vải Canvas In Hình Sách', 'Túi tote canvas 100% cotton, in hình các tác phẩm văn học kinh điển. Thân thiện môi trường.', 95000, 120, '0334567890'),
-(65, 'Bookmark Kim Loại Mạ Vàng', 'Bộ 5 bookmark kim loại mạ vàng với các biểu tượng văn học. Hộp quà tặng sang trọng.', 125000, 90, '0323456789'),
-(66, 'Flashcard Từ Vựng Tiếng Anh IELTS', 'Bộ 500 flashcard từ vựng IELTS theo chủ đề, kèm ví dụ và phiên âm. In 2 mặt chất lượng cao.', 185000, 150, '0301234567');
 
 INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
 (47, '9786049999031', '2024-01-15', 'Lần 3', 1),
@@ -732,33 +778,6 @@ INSERT INTO product_category (product_id, category) VALUES
 (65, 'Quà tặng'),
 (66, 'Sản phẩm giáo dục');
 
--- ============================================================
--- BATCH 8: 20 MORE PRODUCTS (10 BOOKS + 10 NON-BOOKS)
--- ============================================================
-INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
--- BOOKS (67-76)
-(67, 'Số Đỏ', 'Tiểu thuyết trào phúng kinh điển của Vũ Trọng Phụng về xã hội tư sản Việt Nam thập niên 1930.', 95000, 85, '0301234567'),
-(68, 'Chí Phèo', 'Tập truyện ngắn kinh điển của Nam Cao về thân phận người nông dân Việt Nam trước Cách mạng.', 75000, 120, '0312345678'),
-(69, 'Truyện Kiều', 'Kiệt tác thơ lục bát của Đại thi hào Nguyễn Du. Phiên bản song ngữ Việt-Anh với chú thích.', 185000, 100, '0323456789'),
-(70, 'Những Người Khốn Khổ', 'Đại tác phẩm của Victor Hugo về tình yêu, công lý và sự cứu chuộc. Bản dịch đầy đủ 2 tập.', 450000, 60, '0334567890'),
-(71, 'Trăm Năm Cô Đơn', 'Tiểu thuyết huyền ảo của García Márquez về dòng họ Buendía qua bảy thế hệ.', 195000, 75, '0345678901'),
-(72, 'Người Đua Diều', 'Tiểu thuyết cảm động của Khaled Hosseini về tình bạn và sự chuộc lỗi ở Afghanistan.', 135000, 110, '0301234567'),
-(73, 'Cha Giàu Cha Nghèo', 'Cuốn sách tài chính cá nhân bán chạy nhất của Robert Kiyosaki về tư duy làm giàu.', 145000, 200, '0312345678'),
-(74, 'Nghĩ Giàu Làm Giàu', 'Sách self-help kinh điển của Napoleon Hill về 13 nguyên tắc thành công.', 125000, 180, '0323456789'),
-(75, 'Mật Mã Da Vinci', 'Tiểu thuyết thriller hấp dẫn của Dan Brown về bí ẩn tôn giáo và lịch sử.', 175000, 95, '0334567890'),
-(76, 'Và Rồi Núi Vọng', 'Tiểu thuyết xúc động của Khaled Hosseini về số phận hai chị em ly tán ở Afghanistan.', 145000, 85, '0345678901'),
--- NON-BOOKS (77-86)
-(77, 'Hộp Bút Dạ Stabilo 24 Màu', 'Bút dạ cao cấp từ Đức, đầu bút fiber mềm, màu tươi sáng. Phù hợp cho học sinh và designer.', 185000, 120, '0323456789'),
-(78, 'Bìa Kẹp Hồ Sơ A4 Leitz', 'Bìa kẹp hồ sơ cao cấp từ Đức, có kẹp đàn hồi, bền đẹp. Đa màu sắc cho văn phòng chuyên nghiệp.', 45000, 300, '0312345678'),
-(79, 'Máy Tính Casio FX-580VN X', 'Máy tính khoa học được phép mang vào phòng thi, 521 chức năng, màn hình hiển thị tự nhiên.', 650000, 80, '0345678901'),
-(80, 'Bộ Tẩy Mono Tombow 5 Cái', 'Tẩy cao cấp Nhật Bản, tẩy sạch không để lại vết, không làm rách giấy. Bộ 5 kích cỡ.', 75000, 200, '0334567890'),
-(81, 'Cặp Sách Học Sinh Tiger Family', 'Cặp sách ergonomic từ Đức, chống gù lưng, chất liệu chống thấm nước. Nhiều họa tiết.', 890000, 50, '0323456789'),
-(82, 'Bộ Cọ Vẽ Acrylic 12 Cây', 'Bộ cọ vẽ chuyên nghiệp cho màu acrylic, đầu cọ tổng hợp, cán gỗ tự nhiên.', 145000, 90, '0312345678'),
-(83, 'Đồng Hồ Để Bàn Vintage', 'Đồng hồ để bàn phong cách vintage, kim loại mạ đồng, chạy pin yên lặng. Trang trí bàn làm việc.', 275000, 65, '0334567890'),
-(84, 'Hộp Đựng Bút Gỗ Óc Chó', 'Hộp đựng bút thủ công từ gỗ óc chó Mỹ, thiết kế sang trọng. Quà tặng cao cấp.', 420000, 40, '0345678901'),
-(85, 'Bảng Trắng Mini Để Bàn', 'Bảng trắng từ tính kích thước 30x40cm, kèm bút và nam châm. Tiện cho ghi chú và brainstorm.', 125000, 150, '0323456789'),
-(86, 'Đèn Bàn Học Sinh Philips', 'Đèn bàn LED chống cận 10W, điều chỉnh 3 mức sáng, thiết kế hiện đại. Bảo hành 2 năm.', 385000, 75, '0301234567');
-
 INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
 (67, '9786049999041', '2024-02-15', 'Lần 2', 1),
 (68, '9786049999042', '2024-03-20', 'Lần 1', 2),
@@ -847,30 +866,6 @@ INSERT INTO product_category (product_id, category) VALUES
 (85, 'Dụng cụ văn phòng'),
 (86, 'Thiết bị học tập');
 
-INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
--- BOOKS (87-96)
-(87, 'Ông Già và Biển Cả', 'Kiệt tác của Ernest Hemingway về cuộc chiến giữa ngư dân già Santiago và con cá kiếm khổng lồ.', 95000, 90, '0301234567'),
-(88, 'Anna Karenina', 'Tiểu thuyết vĩ đại của Leo Tolstoy về tình yêu, hôn nhân và xã hội Nga thế kỷ 19.', 285000, 65, '0312345678'),
-(89, 'Kiêu Hãnh và Định Kiến', 'Tiểu thuyết lãng mạn kinh điển của Jane Austen về Elizabeth Bennet và Mr. Darcy.', 145000, 110, '0323456789'),
-(90, 'Hóa Thân', 'Truyện ngắn siêu thực của Franz Kafka về Gregor Samsa biến thành côn trùng khổng lồ.', 75000, 85, '0334567890'),
-(91, 'Người Xa Lạ', 'Tiểu thuyết triết học của Albert Camus về sự vô nghĩa và phi lý của cuộc đời.', 85000, 95, '0345678901'),
-(92, 'Thứ Ba Cuối Cùng', 'Mitch Albom viết về những bài học cuộc sống từ người thầy sắp qua đời Morrie Schwartz.', 115000, 140, '0301234567'),
-(93, 'Nhà Lãnh Đạo Không Chức Danh', 'Robin Sharma chia sẻ triết lý lãnh đạo từ bên trong, không cần chức vụ để tạo ảnh hưởng.', 135000, 120, '0312345678'),
-(94, 'Vụ Án Mạng Trên Chuyến Tàu Tốc Hành Phương Đông', 'Tiểu thuyết trinh thám kinh điển của Agatha Christie với thám tử Hercule Poirot.', 125000, 100, '0323456789'),
-(95, 'Thiên Thần và Ác Quỷ', 'Tiểu thuyết thriller của Dan Brown về Illuminati và Vatican. Phần tiền truyện của Mật Mã Da Vinci.', 185000, 85, '0334567890'),
-(96, 'Hà Nội Ba Mươi Sáu Phố Phường', 'Tập tản văn đẹp của Thạch Lam về Hà Nội xưa, những góc phố và con người.', 95000, 75, '0345678901'),
--- NON-BOOKS (97-106)
-(97, 'Kính Lúp Đọc Sách 3X', 'Kính lúp cầm tay với đèn LED, độ phóng đại 3X. Phù hợp cho người lớn tuổi đọc sách.', 125000, 80, '0323456789'),
-(98, 'Hộp Đựng Name Card Gỗ', 'Hộp đựng danh thiếp gỗ sồi tự nhiên, thiết kế sang trọng cho doanh nhân.', 185000, 60, '0334567890'),
-(99, 'Bút Bi Cao Cấp Montblanc Style', 'Bút bi kim loại mạ chrome, ngòi viết êm. Thiết kế thanh lịch cho doanh nhân.', 450000, 40, '0345678901'),
-(100, 'Giấy Note Dán 3M Post-it 5 Màu', 'Bộ giấy note dán 3M chính hãng, 5 màu pastel, 500 tờ. Dính chắc, không để lại keo.', 85000, 250, '0312345678'),
-(101, 'Bàn Phím Cơ Akko 3068B', 'Bàn phím cơ không dây Bluetooth, switch Gateron, 68 phím compact. Hot-swap.', 1290000, 35, '0345678901'),
-(102, 'Gối Đọc Sách Ergonomic', 'Gối đọc sách đa năng, chất liệu memory foam, hỗ trợ tư thế đọc thoải mái.', 295000, 55, '0334567890'),
-(103, 'Đồng Hồ Cát Trang Trí 15 Phút', 'Đồng hồ cát thủy tinh, cát vàng, thời gian 15 phút. Trang trí bàn làm việc.', 145000, 90, '0323456789'),
-(104, 'Bộ Sticker Trang Trí Sách 200 Cái', 'Bộ sticker vinyl chủ đề văn học, sách và cafe. Chống nước, dán được nhiều bề mặt.', 55000, 200, '0312345678'),
-(105, 'Khay Đựng Bút Đa Năng Xoay 360°', 'Khay đựng bút để bàn xoay 360 độ, 6 ngăn, chất liệu nhựa ABS cao cấp.', 165000, 100, '0334567890'),
-(106, 'Túi Chống Sốc Laptop 14 inch', 'Túi chống sốc laptop 14 inch, lớp đệm dày, chống thấm nước. Phù hợp mang theo sách.', 245000, 70, '0345678901');
-
 INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
 (87, '9786049999051', '2024-01-18', 'Lần 2', 1),
 (88, '9786049999052', '2023-10-25', 'Lần 1', 3),
@@ -957,30 +952,6 @@ INSERT INTO product_category (product_id, category) VALUES
 (104, 'Phụ kiện lifestyle'),
 (105, 'Dụng cụ văn phòng'),
 (106, 'Phụ kiện công nghệ');
-
-INSERT INTO product (product_id, name, description, price, stock_quantity, tax_id_number) VALUES
--- BOOKS (107-116)
-(107, 'Chiến Tranh và Hòa Bình', 'Đại tác phẩm của Leo Tolstoy về xã hội Nga trong thời kỳ Napoleon xâm lược. Bản dịch đầy đủ.', 395000, 55, '0301234567'),
-(108, 'Anh Em Nhà Karamazov', 'Tiểu thuyết triết học cuối cùng của Dostoevsky về đức tin, lý trí và bản chất con người.', 285000, 60, '0312345678'),
-(109, 'Tom Sawyer', 'Tiểu thuyết phiêu lưu của Mark Twain về cậu bé Tom và cuộc sống bên bờ sông Mississippi.', 95000, 120, '0323456789'),
-(110, 'Nhà Thờ Đức Bà Paris', 'Tiểu thuyết lãng mạn của Victor Hugo về Quasimodo và Esmeralda trong Paris thời Trung cổ.', 195000, 75, '0334567890'),
-(111, 'Dịch Hạch', 'Tiểu thuyết của Albert Camus về đại dịch ở thành phố Oran, Algeria. Tác phẩm triết học hiện sinh.', 125000, 85, '0345678901'),
-(112, 'Ngàn Mặt Trời Rực Rỡ', 'Tiểu thuyết của Khaled Hosseini về số phận hai người phụ nữ Afghanistan qua ba thập kỷ.', 155000, 95, '0301234567'),
-(113, '21 Bài Học Cho Thế Kỷ 21', 'Yuval Noah Harari phân tích những thách thức và cơ hội của nhân loại trong thế kỷ 21.', 225000, 100, '0312345678'),
-(114, 'Harry Potter và Tên Tù Nhân Ngục Azkaban', 'Tập 3 series Harry Potter. Sirius Black trốn khỏi ngục Azkaban và truy tìm Harry.', 205000, 150, '0323456789'),
-(115, 'Năm Người Bạn Gặp Trên Thiên Đường', 'Mitch Albom viết về cuộc gặp gỡ của Eddie với 5 người sau khi qua đời. Câu chuyện về ý nghĩa cuộc sống.', 105000, 110, '0334567890'),
-(116, 'Gió Đầu Mùa', 'Tập truyện ngắn của Thạch Lam với văn phong nhẹ nhàng, tinh tế về cuộc sống thường nhật.', 85000, 80, '0345678901'),
--- NON-BOOKS (117-126)
-(117, 'Móc Khóa Hình Sách Mini', 'Móc khóa kim loại hình cuốn sách có thể mở ra, khắc tên theo yêu cầu. Quà tặng độc đáo.', 65000, 150, '0323456789'),
-(118, 'Hộp Quà Tặng Combo Văn Phòng', 'Bộ combo: bút bi, sổ tay A6, bookmark kim loại. Hộp quà sang trọng.', 285000, 45, '0334567890'),
-(119, 'Thảm Lót Chuột XXL Gaming', 'Thảm lót chuột 80x30cm, bề mặt vải mịn, đế cao su chống trượt. In hình bản đồ thế giới.', 145000, 100, '0345678901'),
-(120, 'Bộ Ghim Giấy Màu 500 Cái', 'Ghim giấy kim loại phủ màu, 5 màu pastel, hộp nhựa trong tiện lợi.', 35000, 300, '0312345678'),
-(121, 'Đế Điện Thoại Gỗ Đa Năng', 'Đế điện thoại gỗ óc chó kết hợp khay đựng bút và giá đỡ tablet. Thiết kế 3 trong 1.', 275000, 60, '0334567890'),
-(122, 'Bộ Mực In Epson 4 Màu', 'Bộ mực in phun Epson chính hãng CMYK, 70ml mỗi màu. Tương thích L series.', 320000, 80, '0345678901'),
-(123, 'Kệ Sách Mini Để Bàn 3 Tầng', 'Kệ sách gỗ ép 3 tầng, kích thước 35x20x40cm. Lắp ráp dễ dàng, tiết kiệm không gian.', 195000, 70, '0323456789'),
-(124, 'Bộ Bút Lông Bảng Stabilo 4 Màu', 'Bút lông bảng Stabilo Plan, mực không phai, dễ xóa. Bộ 4 màu cơ bản.', 95000, 150, '0312345678'),
-(125, 'Tai Nghe Bluetooth Sony WH-1000XM4', 'Tai nghe chống ồn cao cấp, pin 30 giờ, kết nối đa điểm. Lý tưởng cho đọc sách và làm việc.', 5990000, 25, '0345678901'),
-(126, 'Bình Xịt Khử Mùi Sách', 'Bình xịt khử mùi chuyên dụng cho sách cũ, công thức không gây hại giấy. 200ml.', 85000, 120, '0334567890');
 
 INSERT INTO book (product_id, isbn, publication_date, edition, publisher_id) VALUES
 (107, '9786049999061', '2023-09-15', 'Lần 1', 1),
