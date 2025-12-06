@@ -12,10 +12,10 @@ BEGIN
         SELECT COALESCE(MAX(CAST(SUBSTRING(staff_id, 4) AS UNSIGNED)), 0) + 1
         INTO next_suffix
         FROM staff;
-        SET NEW.staff_id = CONCAT('EMP', LPAD(next_suffix, 3, '0'));
+        SET NEW.staff_id = CONCAT('STF', LPAD(next_suffix, 3, '0'));
 
     ELSEIF NEW.staff_id REGEXP '^[0-9]+$' THEN
-        SET NEW.staff_id = CONCAT('EMP', LPAD(NEW.staff_id, 3, '0'));
+        SET NEW.staff_id = CONCAT('STF', LPAD(NEW.staff_id, 3, '0'));
         END IF;
 END$$
 DELIMITER ;
@@ -26,10 +26,10 @@ CREATE TRIGGER trg_format_staff_id
 BEFORE INSERT ON customer_order
 FOR EACH ROW
 BEGIN
-    -- Only format staff_id if it's a numeric string (e.g., '2' -> 'EMP002')
+    -- Only format staff_id if it's a numeric string (e.g., '2' -> 'STF002')
     -- Allow NULL values (for orders where staff was deleted)
     IF NEW.staff_id IS NOT NULL AND NEW.staff_id <> '' AND NEW.staff_id REGEXP '^[0-9]+$' THEN
-        SET NEW.staff_id = CONCAT('EMP', LPAD(NEW.staff_id, 3, '0'));
+        SET NEW.staff_id = CONCAT('STF', LPAD(NEW.staff_id, 3, '0'));
     END IF;
 END$$
 DELIMITER ;
@@ -41,11 +41,11 @@ BEFORE INSERT ON staff_supervision
 FOR EACH ROW 
 BEGIN
     IF NEW.supervisor_id REGEXP '^[0-9]+$' THEN
-        SET NEW.supervisor_id = CONCAT('EMP', LPAD(NEW.supervisor_id, 3, '0'));
+        SET NEW.supervisor_id = CONCAT('STF', LPAD(NEW.supervisor_id, 3, '0'));
     END IF;
 
     IF NEW.supervisee_id REGEXP '^[0-9]+$' THEN
-        SET NEW.supervisee_id = CONCAT('EMP', LPAD(NEW.supervisee_id, 3, '0'));
+        SET NEW.supervisee_id = CONCAT('STF', LPAD(NEW.supervisee_id, 3, '0'));
     END IF;
 END$$
 DELIMITER ;
